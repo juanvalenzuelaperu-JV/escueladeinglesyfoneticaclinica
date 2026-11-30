@@ -22720,5 +22720,263 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Panel sencillo de notas del ciclo actual activado.');
 })();
 </script>
+ <!-- ============================================================
+     FIX: Matrícula usa el ÚLTIMO MES del tab Cobros
+     · SUNAT, estado pagado y permiso extemporáneo
+       se toman solo del mes más reciente creado por administración
+     ============================================================ -->
+<script>
+(function () {
+  'use strict';
+  console.log('📅 Matrícula ↔ último mes de Cobros iniciando…');
+
+  // ─────────────────────────────────────────────────────────
+  // 1) Helpers de mes
+  // ─────────────────────────────────────────────────────────
+  function mesDeFila(row) {
+    if (!row) return '';
+    if (row.mes && /^\d{4}-\d{2}$/.test(row.mes)) return row.mes;
+    // id auto_CODE_YYYY-MM
+    if (row.id) {
+      const m = String(row.id).match(/_(\d{4}-\d{2})$/);
+      if (m) return m[1];
+    }
+    if (row.uploadedAt) return String(row.uploadedAt).slice(0, 7);
+    if (row.sunat && row.sunat.uploadedAt) return String(row.sunat.uploadedAt).slice(0, 7);
+    if (row.sunat && row.sunat.at) return String(row.sunat.at).slice(0, 7);
+    return '';
+  }
+
+  function nombreMes(yyyyMm) {
+    if (!yyyyMm || yyyyMm.length < 7) return yyyyMm || '—';
+    const [y, m] = yyyyMm.split('-');
+    const n = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    return (n[parseInt(m, 10) - 1] || m) + ' ' + y;
+  }
+
+  /** Todas las filas de cobro de un alumno (byStudent + fallback byGroup) */
+  function filasCobroAlumno(code) {
+    const out = [];
+    const bs = (state.cobros && state.cobros.byStudent) || {};
+    const bucket = bs[code];
+    if (bucket && Array.isArray(bucket.rows)) {
+      bucket.rows.forEach(r => out.push(r));
+    }
+    // fallback estructura vieja
+    const bg = (state.cobros && state.cobros.byGroup) || {};
+    Object.keys(bg).forEach(gid => {
+      ((bg[gid] && bg[gid].rows) || []).forEach(row => {
+        const codes = row.studentCodes || [];
+        if (codes.includes(code) || row.id === 'row_student_' + code || row.id === 'auto_' + code) {
+          out.push(row);
+        }
+      });
+    });
+    return out;
+  }
+
+  /**
+   * Último mes creado por administración para este alumno.
+   * Si el alumno aún no tiene filas, usa el mes más reciente global de Cobros.
+   */
+  function getUltimoMesCobros(code) {
+    const propias = filasCobroAlumno(code)
+      .map(mesDeFila)
+      .filter(Boolean)
+      .sort()
+      .reverse();
+    if (propias.length) return propias[0];
+
+    // Mes más reciente en todo el sistema (admin ya abrió el mes nuevo)
+    const todos = [];
+    const bs = (state.cobros && state.cobros.byStudent) || {};
+    Object.keys(bs).forEach(sc => {
+      ((bs[sc] && bs[sc].rows) || []).forEach(r => {
+        const m = mesDeFila(r);
+        if (m) todos.push(m);
+      });
+    });
+    todos.sort().reverse();
+    return todos[0] || null;
+  }
+
+  /** Filas del alumno solo del último mes */
+  function filasUltimoMes(code) {
+    const mes = getUltimoMesCobros(code);
+    if (!mes) return { mes: null, rows: [] };
+    const rows = filasCobroAlumno(code).filter(r => mesDeFila(r) === mes);
+    return { mes, rows };
+  }
+
+  /**
+   * Estado de cobro del último mes:
+   *  - pagado
+   *  - permiso_extemporaneo
+   *  - pendiente
+   *  - sin_registro
+   */
+  function estadoCobroUltimoMes(code) {
+    const { mes, rows } = filasUltimoMes(code);
+    if (!mes) return { mes: null, estado: 'sin_registro', row: null, sunat: null };
+
+    // Prioridad: pagado > permiso > pendiente
+    const pagada = rows.find(r => r.estado === 'pagado');
+    if (pagada) {
+      return {
+        mes,
+        estado: 'pagado',
+        row: pagada,
+        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null
+      };
+    }
+    const permiso = rows.find(r => r.estado === 'permiso_extemporaneo');
+    if (permiso) {
+      return {
+        mes,
+        estado: 'permiso_extemporaneo',
+        row: permiso,
+        sunat: (permiso.sunat && permiso.sunat.url) ? permiso.sunat : null
+      };
+    }
+    // Cualquier fila del mes (aunque pendiente) — SUNAT si existe
+    const conSunat = rows.find(r => r.sunat && r.sunat.url);
+    const cualquiera = conSunat || rows[0] || null;
+    return {
+      mes,
+      estado: cualquiera ? (cualquiera.estado || 'pendiente') : 'sin_registro',
+      row: cualquiera,
+      sunat: (cualquiera && cualquiera.sunat && cualquiera.sunat.url) ? cualquiera.sunat : null
+    };
+  }
+
+  // Exponer por si otros scripts lo necesitan
+  window.getUltimoMesCobros = getUltimoMesCobros;
+  window.estadoCobroUltimoMes = estadoCobroUltimoMes;
+
+  // ─────────────────────────────────────────────────────────
+  // 2) findStudentSunat → solo último mes
+  // ─────────────────────────────────────────────────────────
+  window.findStudentSunat = function (studentCode) {
+    const info = estadoCobroUltimoMes(studentCode);
+    return info.sunat || null;
+  };
+
+  // ─────────────────────────────────────────────────────────
+  // 3) tienePermisoExtemporaneo → solo último mes
+  // ─────────────────────────────────────────────────────────
+  window.tienePermisoExtemporaneo = function (code) {
+    const info = estadoCobroUltimoMes(code);
+    return info.estado === 'permiso_extemporaneo';
+  };
+
+  // ─────────────────────────────────────────────────────────
+  // 4) Tras verificar código: forzar SUNAT / mensaje del último mes
+  // ─────────────────────────────────────────────────────────
+  function aplicarUltimoMesTrasVerificar() {
+    const code = window._alumnoVerificado;
+    if (!code) return;
+
+    const info = estadoCobroUltimoMes(code);
+    const msg = document.getElementById('inscEstadoMsg');
+    const datos = document.getElementById('inscDatosAlumno');
+    if (!datos || datos.style.display === 'none') return;
+
+    // Si no está aprobado académicamente, no tocamos (otro script ya bloqueó)
+    const estadoEl = document.getElementById('inscEstadoExistente');
+    if (estadoEl && estadoEl.classList.contains('desaprobado')) return;
+    if (estadoEl && estadoEl.classList.contains('pendiente') &&
+        estadoEl.textContent && /pendiente/i.test(estadoEl.textContent) &&
+        !estadoEl.textContent.includes('Aprobado')) {
+      // puede ser pendiente académico — no forzar cobros
+    }
+
+    // Guardar recibo del ÚLTIMO mes (o null)
+    window._inscSunatRecibo = info.sunat;
+
+    // Mensaje extra sobre el mes de cobro
+    if (msg && info.mes) {
+      const base = msg.innerHTML || msg.textContent || '';
+      const extra =
+        info.estado === 'pagado'
+          ? `<br><span style="color:#15803d;">💵 Cobro <strong>${nombreMes(info.mes)}</strong>: <strong>Pagado</strong>. Se usará el recibo de este mes.</span>`
+          : info.estado === 'permiso_extemporaneo'
+            ? `<br><span style="color:#b45309;">⚠️ Cobro <strong>${nombreMes(info.mes)}</strong>: <strong>Permiso Extemporáneo</strong>.</span>`
+            : info.estado === 'pendiente'
+              ? `<br><span style="color:#b91c1c;">⏳ Cobro <strong>${nombreMes(info.mes)}</strong>: <strong>Pendiente</strong>. Regulariza el pago o solicita permiso en Contabilidad.</span>`
+              : `<br><span style="color:#64748b;">📅 Último periodo de cobros: <strong>${nombreMes(info.mes)}</strong> (sin fila aún para este alumno).</span>`;
+
+      // Evitar duplicar el aviso si el usuario re-verifica
+      if (!/Último periodo de cobros|Cobro <strong>/.test(base)) {
+        if (msg.innerHTML !== undefined) msg.innerHTML = base + extra;
+        else msg.textContent = base + ' ' + extra.replace(/<[^>]+>/g, ' ');
+      }
+    }
+
+    // Si hay SUNAT del mes actual, refrescar preview si existe
+    const previewInner = document.getElementById('inscReciboPreviewInner');
+    const preview = document.getElementById('inscReciboPreview');
+    const noDisp = document.getElementById('inscReciboNoDisponible');
+    const checkLabel = document.getElementById('inscReciboCheckLabel');
+    const infoEl = document.getElementById('inscReciboInfo');
+
+    if (info.sunat && info.sunat.url) {
+      if (noDisp) noDisp.style.display = 'none';
+      if (checkLabel) checkLabel.style.display = 'flex';
+      if (preview) preview.style.display = 'block';
+      if (previewInner && typeof buildSunatPreviewHtml === 'function') {
+        try { previewInner.innerHTML = buildSunatPreviewHtml(info.sunat); } catch (e) {}
+      } else if (previewInner) {
+        previewInner.innerHTML = `<p style="font-size:.9rem;">Recibo del mes ${nombreMes(info.mes)}</p>`;
+      }
+      if (infoEl) {
+        infoEl.textContent = 'Recibo del periodo ' + nombreMes(info.mes) +
+          (info.sunat.name ? ' · ' + info.sunat.name : '') + '.';
+      }
+    } else if (info.estado === 'permiso_extemporaneo') {
+      // El script de permiso extemporáneo se encarga de la UI
+      if (typeof window.aplicarPermisoSiCorresponde === 'function') {
+        try { window.aplicarPermisoSiCorresponde(); } catch (e) {}
+      }
+    } else if (info.estado === 'pendiente' || info.estado === 'sin_registro') {
+      // Sin recibo del mes actual → no usar recibos viejos
+      window._inscSunatRecibo = null;
+      if (preview) preview.style.display = 'none';
+      if (checkLabel) checkLabel.style.display = 'none';
+      if (noDisp) {
+        noDisp.style.display = 'block';
+        noDisp.innerHTML = info.mes
+          ? `📭 No hay recibo SUNAT para el periodo <strong>${nombreMes(info.mes)}</strong>. Contabilidad debe subirlo en Cobros o marcar Permiso Extemporáneo.`
+          : '📭 Aún no hay un mes de cobros creado por administración.';
+      }
+      const btnMat = document.getElementById('btnMatricularExistente');
+      if (btnMat) { btnMat.style.display = 'none'; btnMat.disabled = true; }
+    }
+  }
+
+  // Hook al botón Verificar
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'btnVerificarCodigo') return;
+    // Delays porque hay refresh async de Supabase
+    setTimeout(aplicarUltimoMesTrasVerificar, 700);
+    setTimeout(aplicarUltimoMesTrasVerificar, 1400);
+    setTimeout(aplicarUltimoMesTrasVerificar, 2200);
+  }, true);
+
+  // ─────────────────────────────────────────────────────────
+  // 5) Parchear findStudentSunatSafe si existe en otros scopes
+  // ─────────────────────────────────────────────────────────
+  // Algunos scripts definen findStudentSunatSafe localmente.
+  // Forzamos que cualquier llamada global use el último mes:
+  const _origFind = window.findStudentSunat;
+  window.findStudentSunat = function (code) {
+    const info = estadoCobroUltimoMes(code);
+    if (info.sunat) return info.sunat;
+    // no devolver recibos de meses viejos
+    return null;
+  };
+
+  console.log('✅ Matrícula ahora usa solo el último mes del tab Cobros.');
+})();
+</script>
  </body>
 </html>
