@@ -22978,5 +22978,384 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Matrícula ahora usa solo el último mes del tab Cobros.');
 })();
 </script>
+ <!-- ============================================================
+     MATRÍCULA SEGÚN ÚLTIMO MES DE COBROS
+     · Pagado        → SUNAT del mes actual
+     · Permiso       → solo si el ÚLTIMO mes está en permiso
+     · Pendiente     → bloqueo (sin mensaje de permiso)
+     · Sin registro  → bloqueo
+     ============================================================ -->
+<script>
+(function () {
+  'use strict';
+  console.log('💵 UI matrícula por estado de Cobros (último mes)…');
+
+  // ─────────────────────────────────────────────────────────
+  // Helpers
+  // ─────────────────────────────────────────────────────────
+  function mesDeFila(row) {
+    if (!row) return '';
+    if (row.mes && /^\d{4}-\d{2}$/.test(row.mes)) return row.mes;
+    if (row.id) {
+      const m = String(row.id).match(/_(\d{4}-\d{2})$/);
+      if (m) return m[1];
+    }
+    if (row.uploadedAt) return String(row.uploadedAt).slice(0, 7);
+    if (row.sunat && (row.sunat.uploadedAt || row.sunat.at)) {
+      return String(row.sunat.uploadedAt || row.sunat.at).slice(0, 7);
+    }
+    return '';
+  }
+
+  function nombreMes(yyyyMm) {
+    if (!yyyyMm || yyyyMm.length < 7) return yyyyMm || '—';
+    const [y, m] = yyyyMm.split('-');
+    const n = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    return (n[parseInt(m, 10) - 1] || m) + ' ' + y;
+  }
+
+  function filasCobroAlumno(code) {
+    const out = [];
+    const bs = (state.cobros && state.cobros.byStudent) || {};
+    if (bs[code] && Array.isArray(bs[code].rows)) {
+      bs[code].rows.forEach(r => out.push(r));
+    }
+    const bg = (state.cobros && state.cobros.byGroup) || {};
+    Object.keys(bg).forEach(gid => {
+      ((bg[gid] && bg[gid].rows) || []).forEach(row => {
+        const codes = row.studentCodes || [];
+        if (codes.includes(code) || row.id === 'row_student_' + code || row.id === 'auto_' + code) {
+          out.push(row);
+        }
+      });
+    });
+    return out;
+  }
+
+  function getUltimoMesCobros(code) {
+    const propias = filasCobroAlumno(code).map(mesDeFila).filter(Boolean).sort().reverse();
+    if (propias.length) return propias[0];
+    const todos = [];
+    const bs = (state.cobros && state.cobros.byStudent) || {};
+    Object.keys(bs).forEach(sc => {
+      ((bs[sc] && bs[sc].rows) || []).forEach(r => {
+        const m = mesDeFila(r);
+        if (m) todos.push(m);
+      });
+    });
+    todos.sort().reverse();
+    return todos[0] || null;
+  }
+
+  function estadoCobroUltimoMes(code) {
+    const mes = getUltimoMesCobros(code);
+    if (!mes) return { mes: null, estado: 'sin_registro', row: null, sunat: null, concepto: '', monto: null };
+
+    const rows = filasCobroAlumno(code).filter(r => mesDeFila(r) === mes);
+
+    const pagada = rows.find(r => r.estado === 'pagado');
+    if (pagada) {
+      return {
+        mes, estado: 'pagado', row: pagada,
+        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null,
+        concepto: pagada.concepto || 'Mensualidad',
+        monto: pagada.monto
+      };
+    }
+
+    const permiso = rows.find(r => r.estado === 'permiso_extemporaneo');
+    if (permiso) {
+      return {
+        mes, estado: 'permiso_extemporaneo', row: permiso,
+        sunat: (permiso.sunat && permiso.sunat.url) ? permiso.sunat : null,
+        concepto: permiso.concepto || 'Mensualidad',
+        monto: permiso.monto
+      };
+    }
+
+    const cualquiera = rows[0] || null;
+    return {
+      mes,
+      estado: cualquiera ? (cualquiera.estado || 'pendiente') : 'sin_registro',
+      row: cualquiera,
+      sunat: (cualquiera && cualquiera.sunat && cualquiera.sunat.url) ? cualquiera.sunat : null,
+      concepto: cualquiera ? (cualquiera.concepto || 'Mensualidad') : '',
+      monto: cualquiera ? cualquiera.monto : null
+    };
+  }
+
+  window.getUltimoMesCobros = getUltimoMesCobros;
+  window.estadoCobroUltimoMes = estadoCobroUltimoMes;
+
+  // SUNAT solo del último mes
+  window.findStudentSunat = function (code) {
+    const info = estadoCobroUltimoMes(code);
+    return info.sunat || null;
+  };
+
+  // Permiso SOLO si el último mes está en permiso (no filas viejas)
+  window.tienePermisoExtemporaneo = function (code) {
+    return estadoCobroUltimoMes(code).estado === 'permiso_extemporaneo';
+  };
+
+  // ─────────────────────────────────────────────────────────
+  // UI
+  // ─────────────────────────────────────────────────────────
+  function quitarCaja(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function ocultarBloqueSunat() {
+    ['inscReciboPreview', 'inscReciboCheckLabel', 'inscReciboAcciones', 'inscReciboInfo',
+     'inscReciboNoDisponible', 'inscReconocimientoSunat'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    const check = document.getElementById('inscReciboCheck');
+    if (check) check.checked = false;
+    const btnMat = document.getElementById('btnMatricularExistente');
+    if (btnMat) {
+      btnMat.style.display = 'none';
+      btnMat.disabled = true;
+    }
+    const btnAbrir = document.getElementById('btnAbrirReconocimientoSunat');
+    if (btnAbrir) btnAbrir.style.display = 'none';
+  }
+
+  function mostrarCajaPendiente(info) {
+    quitarCaja('inscPermisoBox');
+    quitarCaja('inscPagoPendienteBox');
+    ocultarBloqueSunat();
+    window._inscSunatRecibo = null;
+    window._inscPermisoAceptado = false;
+    window._inscReciboDescargado = false;
+
+    const reciboBox = document.getElementById('inscReciboBox');
+    const datos = document.getElementById('inscDatosAlumno');
+    const ancla = reciboBox || datos;
+    if (!ancla) return;
+
+    if (reciboBox) reciboBox.style.display = 'block';
+
+    const montoTxt = (info.monto !== null && info.monto !== undefined && info.monto !== '')
+      ? (' · Monto: S/ ' + Number(info.monto).toFixed(2))
+      : '';
+
+    const box = document.createElement('div');
+    box.id = 'inscPagoPendienteBox';
+    box.style.cssText = 'background:#fef2f2;border:2px solid #fecaca;border-left:6px solid #dc2626;border-radius:14px;padding:20px;margin:12px 0 14px;';
+    box.innerHTML = `
+      <div style="text-align:center;margin-bottom:10px;">
+        <div style="font-size:2.2rem;line-height:1;">⏳</div>
+        <h4 style="color:#991b1b;margin:8px 0 0;font-size:1.05rem;font-weight:800;">
+          Pago pendiente — ${nombreMes(info.mes)}
+        </h4>
+      </div>
+      <p style="color:#7f1d1d;font-size:.9rem;line-height:1.55;text-align:center;margin:0 0 12px;">
+        Tu matrícula está bloqueada hasta que Contabilidad registre el pago de este mes.
+        Si ya pagaste, contacta a la escuela para que actualicen tu estado en Cobros.
+      </p>
+      <p style="text-align:center;margin:0;font-size:.82rem;color:#9f1239;font-weight:600;">
+        Concepto: ${info.concepto || 'Mensualidad'} · Estado: Pendiente${montoTxt}
+      </p>
+    `;
+
+    // Insertar al inicio del bloque de recibo, o después de datos del alumno
+    if (reciboBox) {
+      reciboBox.insertBefore(box, reciboBox.firstChild);
+    } else {
+      datos.appendChild(box);
+    }
+
+    const msg = document.getElementById('inscEstadoMsg');
+    if (msg) {
+      msg.style.color = '#b91c1c';
+      msg.innerHTML = `⏳ Cobro de <strong>${nombreMes(info.mes)}</strong> en estado <strong>Pendiente</strong>. No puedes matricularte hasta regularizar el pago.`;
+    }
+  }
+
+  function mostrarCajaSinMes() {
+    quitarCaja('inscPermisoBox');
+    quitarCaja('inscPagoPendienteBox');
+    ocultarBloqueSunat();
+    window._inscSunatRecibo = null;
+    window._inscPermisoAceptado = false;
+
+    const reciboBox = document.getElementById('inscReciboBox');
+    const datos = document.getElementById('inscDatosAlumno');
+    const ancla = reciboBox || datos;
+    if (!ancla) return;
+    if (reciboBox) reciboBox.style.display = 'block';
+
+    const box = document.createElement('div');
+    box.id = 'inscPagoPendienteBox';
+    box.style.cssText = 'background:#f8fafc;border:2px solid #e2e8f0;border-left:6px solid #64748b;border-radius:14px;padding:20px;margin:12px 0 14px;';
+    box.innerHTML = `
+      <div style="text-align:center;">
+        <div style="font-size:2rem;">📭</div>
+        <h4 style="color:#334155;margin:8px 0;font-size:1.05rem;font-weight:800;">Sin cobro del mes actual</h4>
+        <p style="color:#64748b;font-size:.9rem;margin:0;line-height:1.5;">
+          Administración aún no ha registrado un cobro para este periodo.
+          Cuando exista en el tab Cobros, podrás continuar según el estado de pago.
+        </p>
+      </div>
+    `;
+    if (reciboBox) reciboBox.insertBefore(box, reciboBox.firstChild);
+    else datos.appendChild(box);
+  }
+
+  function academicallyAprobado() {
+    const estadoEl = document.getElementById('inscEstadoExistente');
+    if (!estadoEl) return false;
+    if (estadoEl.classList.contains('aprobado')) return true;
+    return /aprobado/i.test(estadoEl.textContent || '');
+  }
+
+  function aplicarSegunCobros() {
+    const code = window._alumnoVerificado;
+    if (!code) return;
+
+    const datos = document.getElementById('inscDatosAlumno');
+    if (!datos || datos.style.display === 'none') return;
+
+    // Si no está aprobado académicamente, no intervenimos
+    if (!academicallyAprobado()) {
+      quitarCaja('inscPagoPendienteBox');
+      return;
+    }
+
+    const info = estadoCobroUltimoMes(code);
+
+    // ── PENDIENTE: bloqueo, sin permiso ──
+    if (info.estado === 'pendiente') {
+      mostrarCajaPendiente(info);
+      return;
+    }
+
+    // ── SIN REGISTRO ──
+    if (info.estado === 'sin_registro') {
+      mostrarCajaSinMes();
+      return;
+    }
+
+    // ── PERMISO: quitar caja pendiente; dejar que scripts de permiso actúen ──
+    if (info.estado === 'permiso_extemporaneo') {
+      quitarCaja('inscPagoPendienteBox');
+      window._inscSunatRecibo = info.sunat;
+      // Forzar que solo el último mes cuente como permiso
+      if (typeof window.aplicarPermisoSiCorresponde === 'function') {
+        try { window.aplicarPermisoSiCorresponde(); } catch (e) {}
+      }
+      return;
+    }
+
+    // ── PAGADO: SUNAT del mes actual ──
+    if (info.estado === 'pagado') {
+      quitarCaja('inscPagoPendienteBox');
+      quitarCaja('inscPermisoBox');
+      window._inscPermisoAceptado = false;
+      window._inscSunatRecibo = info.sunat;
+
+      const reciboBox = document.getElementById('inscReciboBox');
+      if (reciboBox) reciboBox.style.display = 'block';
+
+      const noDisp = document.getElementById('inscReciboNoDisponible');
+      const checkLabel = document.getElementById('inscReciboCheckLabel');
+      const preview = document.getElementById('inscReciboPreview');
+      const previewInner = document.getElementById('inscReciboPreviewInner');
+      const infoEl = document.getElementById('inscReciboInfo');
+      const msg = document.getElementById('inscEstadoMsg');
+
+      if (info.sunat && info.sunat.url) {
+        if (noDisp) noDisp.style.display = 'none';
+        if (checkLabel) checkLabel.style.display = 'flex';
+        if (preview) preview.style.display = 'block';
+        if (previewInner) {
+          if (typeof buildSunatPreviewHtml === 'function') {
+            try { previewInner.innerHTML = buildSunatPreviewHtml(info.sunat); } catch (e) {
+              previewInner.innerHTML = '<p>Recibo SUNAT disponible</p>';
+            }
+          } else {
+            previewInner.innerHTML = '<p>Recibo SUNAT del mes ' + nombreMes(info.mes) + '</p>';
+          }
+        }
+        if (infoEl) {
+          infoEl.textContent = 'Recibo del periodo ' + nombreMes(info.mes) +
+            (info.sunat.name ? ' · ' + info.sunat.name : '') + '.';
+        }
+        if (msg) {
+          msg.style.color = '#15803d';
+          msg.innerHTML = `✅ Cobro de <strong>${nombreMes(info.mes)}</strong>: <strong>Pagado</strong>. Reconoce tu recibo para matricularte.`;
+        }
+      } else {
+        // Pagado pero sin archivo SUNAT subido
+        if (noDisp) {
+          noDisp.style.display = 'block';
+          noDisp.innerHTML = `✅ Pago de <strong>${nombreMes(info.mes)}</strong> registrado, pero aún no hay archivo SUNAT. Contabilidad debe subirlo en Cobros.`;
+        }
+        if (checkLabel) checkLabel.style.display = 'none';
+        if (preview) preview.style.display = 'none';
+        if (msg) {
+          msg.style.color = '#b45309';
+          msg.innerHTML = `✅ Cobro <strong>Pagado</strong> (${nombreMes(info.mes)}), pero falta el recibo SUNAT en el sistema.`;
+        }
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Interceptar scripts viejos de permiso: no aplicar si está pendiente
+  // ─────────────────────────────────────────────────────────
+  const _origAplicarPermiso = window.aplicarPermisoSiCorresponde;
+  window.aplicarPermisoSiCorresponde = function () {
+    const code = window._alumnoVerificado;
+    if (!code) return;
+    const info = estadoCobroUltimoMes(code);
+    if (info.estado !== 'permiso_extemporaneo') {
+      // No mostrar permiso si está pendiente / pagado / sin registro
+      quitarCaja('inscPermisoBox');
+      return;
+    }
+    if (typeof _origAplicarPermiso === 'function') {
+      return _origAplicarPermiso.apply(this, arguments);
+    }
+  };
+
+  // Bloquear click en Matricular si sigue pendiente
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'btnMatricularExistente') return;
+    const code = window._alumnoVerificado;
+    if (!code) return;
+    const info = estadoCobroUltimoMes(code);
+    if (info.estado === 'pendiente' || info.estado === 'sin_registro') {
+      e.preventDefault();
+      e.stopPropagation();
+      alert(info.estado === 'pendiente'
+        ? 'No puedes matricularte: tu pago del mes ' + nombreMes(info.mes) + ' está pendiente.'
+        : 'No puedes matricularte: aún no hay cobro del mes actual en el sistema.');
+    }
+  }, true);
+
+  // Hook al verificar código
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'btnVerificarCodigo') return;
+    setTimeout(aplicarSegunCobros, 500);
+    setTimeout(aplicarSegunCobros, 1100);
+    setTimeout(aplicarSegunCobros, 2000);
+    setTimeout(aplicarSegunCobros, 2800);
+  }, true);
+
+  // Limpiar al cerrar modal
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'btnCerrarInscripcion') {
+      quitarCaja('inscPagoPendienteBox');
+      window._inscPermisoAceptado = false;
+    }
+  }, true);
+
+  console.log('✅ Matrícula: pendiente bloquea · permiso solo si admin lo marcó en el último mes.');
+})();
+</script>
  </body>
 </html>
