@@ -2420,12 +2420,16 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 </p>
 
 <div class="tform admin-form" style="margin-bottom:14px;">
-  <div class="tform-grid" style="grid-template-columns:2fr auto auto;gap:10px;align-items:end;">
+  <div class="tform-grid" style="grid-template-columns:1.4fr 1fr auto auto;gap:10px;align-items:end;">
     <div class="campo" style="margin:0;">
       <label>Alumno</label>
       <select id="cobroGroupSelect">
         <option value="">— Todos los alumnos —</option>
       </select>
+    </div>
+    <div class="campo" style="margin:0;">
+      <label>Mes / Periodo</label>
+      <input type="month" id="cobroMesSelect" style="font-weight:700;color:var(--azul);">
     </div>
     <button type="button" class="btn btn-azul" id="cobroRefresh" style="height:44px;">🔄 Actualizar</button>
     <button type="button" class="btn btn-verde" id="cobroAddManualRow" style="height:44px;">➕ Añadir cargo manual</button>
@@ -12932,15 +12936,16 @@ console.log('Planilla lista y visible');
 })();
 </script>
 <!-- ============================================================
-     MÓDULO COBROS V3 — por alumno (todos los alumnos con cuenta)
+     MÓDULO COBROS V3.1 — por alumno + filtro por MES
      ============================================================ -->
 <script>
 (function () {
   'use strict';
-  console.log('🚀 Cobros V3 iniciando…');
+  console.log('🚀 Cobros V3.1 (filtro por mes) iniciando…');
 
   // ══════════════════════════════════════════════════════════
   // ESTRUCTURA: state.cobros.byStudent[studentCode] = { rows: [] }
+  // Cada fila tiene: mes = "YYYY-MM"
   // ══════════════════════════════════════════════════════════
   function ensureCobros() {
     if (typeof state === 'undefined' || !state) return null;
@@ -12956,7 +12961,43 @@ console.log('Planilla lista y visible');
     return bs[studentCode];
   }
 
-  // Migración opcional: si existían datos de la versión por grupo, moverlos
+  function mesActual() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function getMesSeleccionado() {
+    const inp = document.getElementById('cobroMesSelect');
+    return (inp && inp.value) ? inp.value : mesActual();
+  }
+
+  function nombreMes(yyyyMm) {
+    if (!yyyyMm || yyyyMm.length < 7) return yyyyMm || '';
+    const [y, m] = yyyyMm.split('-');
+    const nombres = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const idx = parseInt(m, 10) - 1;
+    return (nombres[idx] || m) + ' ' + y;
+  }
+
+  // Migración: filas antiguas sin "mes" → mes actual (solo una vez)
+  function migrarMesSiFalta() {
+    const bs = ensureCobros();
+    if (!bs || state.cobros._migratedMes) return;
+    const def = mesActual();
+    let n = 0;
+    Object.keys(bs).forEach(sc => {
+      (bs[sc].rows || []).forEach(r => {
+        if (!r.mes) { r.mes = def; n++; }
+      });
+    });
+    state.cobros._migratedMes = true;
+    if (n) {
+      try { saveState(); } catch (e) {}
+      console.log('📅 ' + n + ' fila(s) de cobro sin mes → asignadas a ' + def);
+    }
+  }
+
+  // Migración byGroup → byStudent (igual que antes)
   function migrarByGroupSiExiste() {
     if (!state || !state.cobros) return;
     if (!state.cobros.byGroup) return;
@@ -12968,11 +13009,11 @@ console.log('Planilla lista y visible');
         (row.studentCodes || []).forEach(sc => {
           let newId = row.id;
           if (newId && (newId.startsWith('row_parent_') || newId.startsWith('row_student_'))) {
-            newId = 'auto_' + sc;
+            newId = 'auto_' + sc + '_' + (row.mes || mesActual());
           }
           if (!bs[sc]) bs[sc] = { rows: [] };
           if (!bs[sc].rows.some(r => r.id === newId)) {
-            bs[sc].rows.push({ ...row, id: newId });
+            bs[sc].rows.push({ ...row, id: newId, mes: row.mes || mesActual() });
           }
         });
       });
@@ -12983,63 +13024,97 @@ console.log('Planilla lista y visible');
   }
 
   // ══════════════════════════════════════════════════════════
-  // GENERAR FILA AUTOMÁTICA PARA UN ALUMNO
+  // FILA AUTOMÁTICA POR ALUMNO + MES
   // ══════════════════════════════════════════════════════════
-  function generateAutoRow(studentCode) {
+  function generateAutoRow(studentCode, mes) {
     const student = state.students[studentCode];
     if (!student) return null;
+    mes = mes || getMesSeleccionado();
 
     const parentEntry = Object.entries(state.padres || {}).find(
       ([, p]) => Array.isArray(p.hijos) && p.hijos.includes(studentCode)
     );
 
-    if (parentEntry) {
-      const [parentUser, parent] = parentEntry;
-      return {
-        id: 'auto_' + studentCode,
-        tipo: 'parent',
-        parentUser,
-        studentCodes: [studentCode],
-        displayName: parent.nombre || parentUser,
-        studentName: student.nombre || studentCode,
-        concepto: 'Mensualidad ' + (student.programa || ''),
-        monto: 0,
-        estado: 'pendiente',
-        voucher: null,
-        sunat: null
-      };
-    }
-
-    return {
-      id: 'auto_' + studentCode,
-      tipo: 'student',
-      parentUser: null,
+    const base = {
+      id: 'auto_' + studentCode + '_' + mes,
+      mes: mes,
       studentCodes: [studentCode],
-      displayName: student.nombre || studentCode,
       studentName: student.nombre || studentCode,
-      concepto: 'Mensualidad ' + (student.programa || ''),
+      concepto: 'Mensualidad ' + nombreMes(mes) + (student.programa ? ' · ' + student.programa : ''),
       monto: 0,
       estado: 'pendiente',
       voucher: null,
       sunat: null
     };
+
+    if (parentEntry) {
+      const [parentUser, parent] = parentEntry;
+      return {
+        ...base,
+        tipo: 'parent',
+        parentUser,
+        displayName: parent.nombre || parentUser
+      };
+    }
+
+    return {
+      ...base,
+      tipo: 'student',
+      parentUser: null,
+      displayName: student.nombre || studentCode
+    };
   }
 
-  // Fusiona la fila automática con la guardada (conserva pagos previos)
-  function mergeRowsForStudent(studentCode) {
+  // Fusiona auto del mes seleccionado + filas manuales de ese mes
+  function mergeRowsForStudent(studentCode, mes) {
     const saved = getStudentCobros(studentCode);
-    const auto = generateAutoRow(studentCode);
+    mes = mes || getMesSeleccionado();
+
+    const auto = generateAutoRow(studentCode, mes);
     if (!auto) return [];
 
-    const savedAuto = saved.rows.find(r => r.id === auto.id);
+    // Buscar fila auto de ESTE mes (por id o por mes)
+    let savedAuto = saved.rows.find(r => r.id === auto.id);
+    if (!savedAuto) {
+      // compat: id viejo "auto_CODE" sin mes
+      savedAuto = saved.rows.find(r =>
+        (r.id === 'auto_' + studentCode || r.id === 'auto_' + studentCode + '_' + mes) &&
+        (!r.mes || r.mes === mes)
+      );
+    }
+
     const mergedAuto = savedAuto
-      ? { ...auto, ...savedAuto, displayName: auto.displayName, studentName: auto.studentName, tipo: auto.tipo, parentUser: auto.parentUser, studentCodes: auto.studentCodes }
+      ? {
+          ...auto,
+          ...savedAuto,
+          id: auto.id,
+          mes: mes,
+          displayName: auto.displayName,
+          studentName: auto.studentName,
+          tipo: auto.tipo,
+          parentUser: auto.parentUser,
+          studentCodes: auto.studentCodes,
+          concepto: savedAuto.concepto || auto.concepto
+        }
       : auto;
 
-    const manualRows = saved.rows.filter(r => r.id && !r.id.startsWith('auto_'));
+    // Solo manuales de este mes
+    const manualRows = saved.rows.filter(r => {
+      if (!r.id || r.id.startsWith('auto_')) return false;
+      return (r.mes || mes) === mes;
+    });
 
-    saved.rows = [mergedAuto, ...manualRows];
-    return saved.rows;
+    // Asegurar que la auto esté en el bucket (sin borrar otros meses)
+    const sinEsteMes = saved.rows.filter(r => {
+      if (r.id && r.id.startsWith('auto_') && (r.mes === mes || r.id === auto.id || r.id === 'auto_' + studentCode)) {
+        return false;
+      }
+      if (r.id && !r.id.startsWith('auto_') && (r.mes || '') === mes) return false;
+      return true;
+    });
+    saved.rows = [...sinEsteMes, mergedAuto, ...manualRows];
+
+    return [mergedAuto, ...manualRows];
   }
 
   // ══════════════════════════════════════════════════════════
@@ -13048,6 +13123,7 @@ console.log('Planilla lista y visible');
   function renderCobro() {
     const sel = document.getElementById('cobroGroupSelect');
     const selected = sel ? sel.value : '';
+    const mes = getMesSeleccionado();
 
     const thead = document.getElementById('cobroThead');
     const tbody = document.getElementById('cobroTbody');
@@ -13062,20 +13138,21 @@ console.log('Planilla lista y visible');
       return;
     }
 
-    const codesToShow = selected ? [selected] : allCodes.slice().sort((a, b) =>
-      (state.students[a].nombre || '').localeCompare(state.students[b].nombre || '')
-    );
+    const codesToShow = selected
+      ? [selected]
+      : allCodes.slice().sort((a, b) =>
+          (state.students[a].nombre || '').localeCompare(state.students[b].nombre || '')
+        );
 
     const allRows = [];
     codesToShow.forEach(code => {
-      const rows = mergeRowsForStudent(code);
+      const rows = mergeRowsForStudent(code, mes);
       rows.forEach(r => {
         r._studentCode = code;
         allRows.push(r);
       });
     });
 
-    // ── HEADER ──
     thead.innerHTML = `<tr>
       <th style="background:var(--azul);color:#fff;padding:10px;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;text-align:left;min-width:230px;">Alumno / Padre</th>
       <th style="background:var(--azul);color:#fff;padding:10px;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;text-align:left;min-width:150px;">Concepto</th>
@@ -13085,48 +13162,46 @@ console.log('Planilla lista y visible');
       <th style="background:var(--azul);color:#fff;padding:10px;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;text-align:center;width:70px;">Acción</th>
     </tr>`;
 
-    // ── BODY ──
     if (!allRows.length) {
       tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--gris);padding:30px;background:#f9fafb;">
-        📋 Sin cobrables para mostrar.
+        📋 Sin cobrables para <strong>${nombreMes(mes)}</strong>.
       </td></tr>`;
     } else {
       tbody.innerHTML = allRows.map(r => renderRow(r)).join('');
     }
 
-    renderResumen(allRows);
-    attachListeners(allRows);
+    renderResumen(allRows, mes);
+    bindCobroEvents();
+  }
+
+  function safe(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
   function renderRow(row) {
-    const safe = v => (v === null || v === undefined ? '' : String(v).replace(/"/g, '&quot;'));
-    const baseStyle = 'width:100%;padding:7px 10px;border:1.5px solid var(--borde);border-radius:8px;font-family:inherit;font-size:.9rem;';
     const studentCode = row._studentCode || (row.studentCodes && row.studentCodes[0]) || '';
+    const baseStyle = 'width:100%;padding:8px 10px;border:1.5px solid var(--borde);border-radius:8px;font-family:inherit;font-size:.88rem;';
 
-    let nameHtml;
+    let nameHtml = '';
     if (row.tipo === 'parent') {
-      nameHtml = `<div>
-        <strong style="color:var(--azul);">👨‍👩‍👧 ${safe(row.displayName)}</strong>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">Alumno: ${safe(row.studentName || '')}</div>
-        <div style="font-size:.72rem;color:var(--morado);margin-top:1px;">Usuario padre: ${safe(row.parentUser)}</div>
-      </div>`;
+      nameHtml = `<div style="font-weight:700;color:var(--slate);">${safe(row.displayName)}</div>
+        <small style="color:var(--gris);">👨‍👩‍👧 Padre/Madre · Alumno: ${safe(row.studentName)}</small>`;
     } else if (row.tipo === 'manual') {
-      nameHtml = `<div>
-        <strong style="color:var(--morado);">✏️ ${safe(row.displayName)}</strong>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">Cargo manual · ${safe(row.studentName || '')}</div>
-      </div>`;
+      nameHtml = `<div style="font-weight:700;color:var(--azul);">${safe(row.displayName || 'Cargo manual')}</div>
+        <small style="color:var(--gris);">📌 Manual · ${safe(row.studentName || studentCode)}</small>`;
     } else {
-      nameHtml = `<div>
-        <strong style="color:var(--verde);">🎓 ${safe(row.displayName)}</strong>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">Sin padre/madre registrado</div>
-        <div style="font-size:.72rem;color:var(--slate-medio);margin-top:1px;">${safe(studentCode)}</div>
-      </div>`;
+      nameHtml = `<div style="font-weight:700;color:var(--azul);">${safe(row.displayName || row.studentName)}</div>
+        <small style="color:var(--gris);">🎓 Alumno · ${safe(studentCode)}</small>`;
     }
 
-    let voucherHtml;
+    let voucherHtml = '';
     if (row.voucher && row.voucher.url) {
-      voucherHtml = `<div style="display:flex;gap:4px;align-items:center;background:#dcfce7;padding:4px 8px;border-radius:6px;font-size:.74rem;">
-        <span style="color:#15803d;font-weight:800;">✓ Voucher</span>
+      voucherHtml = `<div style="display:flex;gap:4px;align-items:center;">
+        <span style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Voucher</span>
         <button type="button" class="cobro-view" data-row-id="${row.id}" data-type="voucher" style="background:transparent;border:none;cursor:pointer;font-size:1rem;" title="Ver">👁️</button>
         <button type="button" class="cobro-del-file" data-row-id="${row.id}" data-type="voucher" style="background:transparent;border:none;cursor:pointer;color:#b91c1c;font-size:.95rem;" title="Eliminar">✕</button>
       </div>`;
@@ -13134,10 +13209,10 @@ console.log('Planilla lista y visible');
       voucherHtml = `<button type="button" class="cobro-up" data-row-id="${row.id}" data-type="voucher" style="background:var(--azul-medio);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:.76rem;font-weight:700;cursor:pointer;width:100%;">📤 Voucher</button>`;
     }
 
-    let sunatHtml;
+    let sunatHtml = '';
     if (row.sunat && row.sunat.url) {
-      sunatHtml = `<div style="display:flex;gap:4px;align-items:center;background:#dcfce7;padding:4px 8px;border-radius:6px;font-size:.74rem;">
-        <span style="color:#15803d;font-weight:800;">✓ Sunat</span>
+      sunatHtml = `<div style="display:flex;gap:4px;align-items:center;">
+        <span style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Sunat</span>
         <button type="button" class="cobro-view" data-row-id="${row.id}" data-type="sunat" style="background:transparent;border:none;cursor:pointer;font-size:1rem;" title="Ver">👁️</button>
         <button type="button" class="cobro-del-file" data-row-id="${row.id}" data-type="sunat" style="background:transparent;border:none;cursor:pointer;color:#b91c1c;font-size:.95rem;" title="Eliminar">✕</button>
       </div>`;
@@ -13168,7 +13243,7 @@ console.log('Planilla lista y visible');
     </tr>`;
   }
 
-  function renderResumen(rows) {
+  function renderResumen(rows, mes) {
     const cont = document.getElementById('cobroResumen');
     if (!cont) return;
 
@@ -13181,120 +13256,132 @@ console.log('Planilla lista y visible');
     const total = pagado + pendiente;
 
     cont.innerHTML = `
+      <div class="resumen-card" style="grid-column:1/-1;border-left:4px solid var(--azul-medio);">
+        <div class="et">Periodo</div>
+        <div class="val" style="font-size:1.15rem;">📅 ${nombreMes(mes || getMesSeleccionado())}</div>
+      </div>
       <div class="resumen-card verde">
-        <div class="et">💰 Total cobrado</div>
+        <div class="et">Cobrado</div>
         <div class="val">S/ ${pagado.toFixed(2)}</div>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">${numPagado} registro(s) pagados</div>
+        <small style="color:var(--gris);">${numPagado} pago(s)</small>
       </div>
       <div class="resumen-card amarillo">
-        <div class="et">⏳ Pagos pendientes</div>
+        <div class="et">Pendiente</div>
         <div class="val">S/ ${pendiente.toFixed(2)}</div>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">${numPendiente} registro(s) pendientes</div>
+        <small style="color:var(--gris);">${numPendiente} pendiente(s)</small>
       </div>
-      <div class="resumen-card azul">
-        <div class="et">📊 Total esperado</div>
+      <div class="resumen-card">
+        <div class="et">Total del mes</div>
         <div class="val">S/ ${total.toFixed(2)}</div>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">${rows.length} registro(s)</div>
-      </div>
-      <div class="resumen-card morado">
-        <div class="et">📈 % Cobrado</div>
-        <div class="val">${total > 0 ? Math.round((pagado / total) * 100) : 0}%</div>
-        <div style="font-size:.78rem;color:var(--gris);margin-top:2px;">sobre el total</div>
       </div>`;
   }
 
-  function attachListeners(rows) {
+  function findRow(rowId, studentCode) {
     const bs = ensureCobros();
-    if (!bs) return;
-
-    function findRow(rowId, studentCode) {
-      const bucket = bs[studentCode];
-      if (!bucket) return null;
-      return bucket.rows.find(r => r.id === rowId);
+    if (!bs) return null;
+    if (studentCode && bs[studentCode]) {
+      return (bs[studentCode].rows || []).find(r => r.id === rowId) || null;
     }
+    for (const sc of Object.keys(bs)) {
+      const found = (bs[sc].rows || []).find(r => r.id === rowId);
+      if (found) return found;
+    }
+    return null;
+  }
 
+  function bindCobroEvents() {
     document.querySelectorAll('#cobroTbody [data-cobro-field]').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const row = findRow(inp.dataset.rowId, inp.dataset.student);
-        if (!row) return;
+      inp.oninput = inp.onchange = () => {
+        const rowId = inp.dataset.rowId;
+        const sc = inp.dataset.student;
         const f = inp.dataset.cobroField;
-        let v = inp.value;
-        if (inp.type === 'number') v = parseFloat(v) || 0;
-        row[f] = v;
-        saveState();
-        renderResumen(rows);
-      });
+        const row = findRow(rowId, sc);
+        if (!row) return;
+        if (f === 'monto') row.monto = parseFloat(inp.value) || 0;
+        else row[f] = inp.value;
+        if (!row.mes) row.mes = getMesSeleccionado();
+        try { saveState(); } catch (e) {}
+        // Actualizar solo el resumen (sin re-render completo para no perder foco)
+        const allVisible = [];
+        document.querySelectorAll('#cobroTbody tr').forEach(() => {});
+        // Re-calcular resumen rápido
+        const mes = getMesSeleccionado();
+        const sel = document.getElementById('cobroGroupSelect');
+        const selected = sel ? sel.value : '';
+        const codes = selected ? [selected] : Object.keys(state.students || {});
+        const rows = [];
+        codes.forEach(c => mergeRowsForStudent(c, mes).forEach(r => rows.push(r)));
+        renderResumen(rows, mes);
+      };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-row').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const sc = btn.dataset.student;
+      btn.onclick = () => {
+        if (!confirm('¿Eliminar esta fila de cobro?')) return;
         const rowId = btn.dataset.rowId;
-        const bucket = bs[sc];
-        if (!bucket) return;
-        const row = bucket.rows.find(r => r.id === rowId);
-        if (!row) return;
-        if (row.tipo !== 'manual') {
-          if (!confirm('¿Eliminar esta fila?\n\n(Si vuelves a actualizar, volverá a aparecer porque es la fila automática del alumno).')) return;
-        } else {
-          if (!confirm('¿Eliminar este cargo manual?')) return;
-        }
-        bucket.rows = bucket.rows.filter(r => r.id !== rowId);
+        const sc = btn.dataset.student;
+        const bucket = getStudentCobros(sc);
+        bucket.rows = (bucket.rows || []).filter(r => r.id !== rowId);
         saveState();
         renderCobro();
-      });
+      };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-up').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.onclick = () => {
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/*,.pdf';
+        input.accept = 'image/*,application/pdf';
         input.onchange = async () => {
-          const file = input.files[0];
+          const file = input.files && input.files[0];
           if (!file) return;
-          if (file.size > 5 * 1024 * 1024) { alert('Máximo 5 MB.'); return; }
           try {
             let url;
-            if (typeof procesarArchivo === 'function') url = await procesarArchivo(file, 'cobros-' + tipo);
-            else if (typeof procesarImagen === 'function' && file.type.startsWith('image/')) url = await procesarImagen(file, 'cobros-' + tipo);
-            else if (typeof fileToBase64 === 'function') url = await fileToBase64(file);
-            else throw new Error('No hay función para procesar archivos.');
-
+            if (typeof procesarImagen === 'function' && file.type.startsWith('image/')) {
+              url = await procesarImagen(file, 'cobros');
+            } else if (typeof fileToBase64 === 'function') {
+              url = await fileToBase64(file);
+            } else {
+              url = URL.createObjectURL(file);
+            }
             const row = findRow(rowId, sc);
-            if (!row) return;
-            row[tipo] = { url, name: file.name, uploadedAt: new Date().toISOString() };
-            try { saveState(); } catch (se) { console.warn('saveState:', se); }
-            try { renderCobro(); } catch (re) { console.warn('renderCobro:', re); }
-          } catch (e) { alert('Error al subir: ' + e.message); }
+            if (row) {
+              row[tipo] = { url, name: file.name, at: new Date().toISOString() };
+              if (!row.mes) row.mes = getMesSeleccionado();
+              saveState();
+              renderCobro();
+            }
+          } catch (e) {
+            alert('Error al subir archivo: ' + (e.message || e));
+          }
         };
         input.click();
-      });
+      };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-view').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.onclick = () => {
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
         if (!row || !row[tipo] || !row[tipo].url) return;
         abrirArchivo(row[tipo].url);
-      });
+      };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-file').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.onclick = () => {
         if (!confirm('¿Eliminar este archivo?')) return;
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
         if (row) { row[tipo] = null; saveState(); renderCobro(); }
-      });
+      };
     });
   }
 
@@ -13355,14 +13442,22 @@ console.log('Planilla lista y visible');
     if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
   }
 
+  function initMesSelect() {
+    const inp = document.getElementById('cobroMesSelect');
+    if (!inp) return;
+    if (!inp.value) inp.value = mesActual();
+  }
+
   // ══════════════════════════════════════════════════════════
-  // BOTONES
+  // BOTONES / EVENTOS
   // ══════════════════════════════════════════════════════════
   document.getElementById('cobroGroupSelect')?.addEventListener('change', renderCobro);
+  document.getElementById('cobroMesSelect')?.addEventListener('change', renderCobro);
 
   document.getElementById('cobroRefresh')?.addEventListener('click', () => {
     const cur = document.getElementById('cobroGroupSelect')?.value;
     fillStudentSelect();
+    initMesSelect();
     if (cur) document.getElementById('cobroGroupSelect').value = cur;
     renderCobro();
   });
@@ -13373,17 +13468,19 @@ console.log('Planilla lista y visible');
       alert('Selecciona un alumno específico arriba (no "Todos los alumnos") para agregar cargos manuales.');
       return;
     }
+    const mes = getMesSeleccionado();
     const nombre = prompt('Nombre del cargo manual (ej: "Material didáctico", "Uniforme", "Cobro especial"):');
     if (!nombre || !nombre.trim()) return;
     const bucket = getStudentCobros(selected);
     bucket.rows.push({
       id: 'manual_' + Date.now(),
+      mes: mes,
       tipo: 'manual',
       parentUser: null,
       displayName: nombre.trim(),
       studentName: state.students[selected]?.nombre || selected,
       studentCodes: [selected],
-      concepto: 'Cargo adicional',
+      concepto: 'Cargo adicional · ' + nombreMes(mes),
       monto: 0,
       estado: 'pendiente',
       voucher: null,
@@ -13397,18 +13494,26 @@ console.log('Planilla lista y visible');
   // HOOKS
   // ══════════════════════════════════════════════════════════
   document.querySelectorAll('[data-cont-subtab="cobro"]').forEach(tab => {
-    tab.addEventListener('click', () => setTimeout(() => { fillStudentSelect(); renderCobro(); }, 80));
+    tab.addEventListener('click', () => setTimeout(() => {
+      fillStudentSelect();
+      initMesSelect();
+      renderCobro();
+    }, 80));
   });
 
   setTimeout(() => {
     try {
       const p = document.getElementById('cont-subpanel-cobro');
-      if (p && p.classList.contains('activo')) { fillStudentSelect(); renderCobro(); }
+      if (p && p.classList.contains('activo')) {
+        fillStudentSelect();
+        initMesSelect();
+        renderCobro();
+      }
     } catch (e) {}
   }, 700);
 
-  // Migración / backfill
   setTimeout(migrarByGroupSiExiste, 900);
+  setTimeout(migrarMesSiFalta, 1100);
 
   if (typeof window.backfillState === 'function') {
     const _orig = window.backfillState;
@@ -13420,9 +13525,10 @@ console.log('Planilla lista y visible');
     };
   }
 
-  console.log('✅ Módulo Cobros V3 (por alumno) cargado.');
+  console.log('✅ Módulo Cobros V3.1 (filtro por mes) cargado.');
 })();
 </script>
+ 
  <!-- MODAL EDITAR PADRE/MADRE -->
 <div class="modal-overlay" id="modalEditarPadre">
   <div class="modal-box" style="max-width:560px; text-align:left; padding:32px 28px;">
