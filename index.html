@@ -21170,7 +21170,8 @@ if (correcta === -1) {
 })();
 </script>
                                                                                                                   <!-- ═══════════════════════════════════════════════════════════════
-     EL POLICÍA FINAL: Evita que la nota se replique en otras fechas
+<!-- ═══════════════════════════════════════════════════════════════
+     POLICÍA FINAL (v2): solo inyecta notas de examen en la fecha exacta
      ═══════════════════════════════════════════════════════════════ -->
 <script>
 (function () {
@@ -21179,62 +21180,53 @@ if (correcta === -1) {
   if (typeof _origBuildNotas !== 'function') return;
 
   window.buildNotasTableFromCalendar = function () {
-    // 1. Ejecuta el dibujado normal
+    // 1. Dibujado normal
     _origBuildNotas.apply(this, arguments);
 
     const gid = document.getElementById('dNotasGrupo')?.value;
-    if (!gid || !notasCalColumns) return;
-    const codes = state.groups.find(x => x.id === gid)?.studentCodes || [];
+    if (!gid || typeof notasCalColumns === 'undefined' || !notasCalColumns) return;
 
-    // 2. Pasamos por CADA columna de la tabla
+    const codes = (state.groups.find(x => x.id === gid)?.studentCodes) || [];
+
     notasCalColumns.forEach((col, i) => {
       const idx = i + 1;
-      
-      // Buscamos si hay un examen para esta columna EXACTA (por fecha y tipo)
+
+      // Examen de ESTE grupo, mismo tipo y MISMA fecha
       const exam = (state.exams || []).find(ex => {
         if (ex.grupoId && ex.grupoId !== gid) return false;
-        
-        let colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
-        let exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
-        
-        // Condición estricta: Mismo tipo y MISMA FECHA exacta
-        return (colTipo === exTipo) && (ex.fechaPublicacion === col.fecha);
+        const colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
+        const exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
+        return colTipo === exTipo && ex.fechaPublicacion === col.fecha;
       });
 
-      // 3. Limpiamos los inputs e inyectamos la nota solo si es seguro
+      if (!exam) return; // no tocar columnas sin examen
+
       codes.forEach(c => {
         const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
         if (!input) return;
 
-        if (exam) {
-          const res = state.examResults?.[exam.id]?.[c];
-          if (res && res.nota !== undefined) {
-            input.value = res.nota;
-            input.style.background = '#f5f3ff';
-            input.style.borderColor = '#c4b5fd';
-            input.style.color = '#6d28d9';
-            input.title = "Nota subida automáticamente por el alumno";
-          }
-        } else {
-          // SI NO HAY EXAMEN EXACTO EN ESTA FECHA:
-          // Borramos visualmente la nota para que no se vea el duplicado
-          (input.value === '1' || input.value === '2') {
-             input.value = '';
-             input.style.background = '';
-             input.style.borderColor = '';
-             input.style.color = '';
-             input.title = '';
-          }
+        const res = state.examResults?.[exam.id]?.[c];
+        if (res && res.nota !== undefined && res.nota !== null && res.nota !== '') {
+          input.value = res.nota;
+          input.style.background = '#f5f3ff';
+          input.style.borderColor = '#c4b5fd';
+          input.style.color = '#6d28d9';
+          input.title = 'Nota subida automáticamente por el alumno';
         }
       });
     });
   };
 
-  // Forzar redibujado
   const gidActivo = document.getElementById('dNotasGrupo')?.value;
-  if (gidActivo) setTimeout(() => { if (typeof window.buildNotasTableFromCalendar === 'function') window.buildNotasTableFromCalendar(); }, 500);
+  if (gidActivo) {
+    setTimeout(() => {
+      if (typeof window.buildNotasTableFromCalendar === 'function') {
+        window.buildNotasTableFromCalendar();
+      }
+    }, 500);
+  }
 })();
- </script>
+</script>
 <!-- ═══════════════════════════════════════════════════════════════
      SISTEMA DE ELIMINACIÓN DIRECTA (SIN ARCHIVAR)
      Garantiza que el botón sea solo Eliminar y borre todo.
@@ -23436,6 +23428,84 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   }
 
   console.log('✅ Asistencia del alumno: grupos cerrados ocultos (datos conservados).');
+})();
+</script>
+ <script>
+(function () {
+  'use strict';
+  window.loadState = async function () {
+    // 1) Siempre intentar Supabase primero
+    try {
+      const { data, error } = await supabase
+        .from('app_state')
+        .select('data, updated_at')
+        .eq('id', 'main')
+        .maybeSingle();
+
+      if (!error && data && data.data != null) {
+        let remote = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+        if (remote.data && !remote.students && !remote.groups) remote = remote.data;
+
+        const nG = (remote.groups || []).length;
+        console.log('☁️ Carga prioritaria Supabase → grupos:', nG);
+
+        // Caché local solo como copia, nunca como fuente de verdad
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(remote)); } catch (e) {}
+        return backfillState(remote);
+      }
+    } catch (e) {
+      console.warn('Supabase no respondió, uso local:', e);
+    }
+
+    // 2) Solo si remoto falló: localStorage
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        console.log('📦 Fallback localStorage');
+        return backfillState(JSON.parse(raw));
+      }
+    } catch (e) {}
+
+    // 3) Solo si no hay nada en ningún lado
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  };
+})();
+</script>
+ <script>
+(function () {
+  'use strict';
+  const _save = window.saveStateRaw;
+  if (typeof _save !== 'function') return;
+
+  window.saveStateRaw = async function (s) {
+    if (!s || typeof s !== 'object') throw new Error('Estado inválido');
+
+    // Leer remoto actual para comparar
+    let remoteGroups = 0;
+    try {
+      const { data } = await supabase
+        .from('app_state')
+        .select('data')
+        .eq('id', 'main')
+        .maybeSingle();
+      if (data && data.data) {
+        const remote = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+        remoteGroups = (remote.groups || []).length;
+      }
+    } catch (e) {}
+
+    const localGroups = (s.groups || []).length;
+
+    // Si de repente hay muchos menos grupos → BLOQUEAR el guardado
+    if (remoteGroups >= 3 && localGroups < remoteGroups * 0.5) {
+      console.error('🛑 GUARDADO BLOQUEADO: grupos locales', localGroups, '< remotos', remoteGroups);
+      alert('Se bloqueó un guardado peligroso: el estado local tiene menos grupos que Supabase.\n\nNo se sobrescribió la nube. Recarga la página (Ctrl+Shift+R).');
+      return false;
+    }
+
+    s._savedAt = new Date().toISOString();
+    return _save.apply(this, arguments);
+  };
 })();
 </script>
  </body>
