@@ -23357,5 +23357,86 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Matrícula: pendiente bloquea · permiso solo si admin lo marcó en el último mes.');
 })();
 </script>
+ <script>
+(function () {
+  'use strict';
+
+  // Solo grupos ABIERTOS del alumno
+  function gruposAbiertosAlumno(code) {
+    return (typeof getStudentGroups === 'function' ? getStudentGroups(code) : [])
+      .filter(g => !g.cerrado);
+  }
+
+  // 1) asistenciaDe(): ignora grupos cerrados (afecta % de asistencia en docente/admin/padres)
+  const _asistenciaDeOrig = window.asistenciaDe;
+  window.asistenciaDe = function (code) {
+    const abiertos = new Set(gruposAbiertosAlumno(code).map(g => g.id));
+    const nombresAbiertos = gruposAbiertosAlumno(code).map(g => String(g.nombre || '').toLowerCase());
+    const todos = _asistenciaDeOrig ? _asistenciaDeOrig(code) : [];
+    return todos.filter(r => {
+      if (r.grupoId) return abiertos.has(r.grupoId);               // registros nuevos
+      const clase = String(r.clase || '').toLowerCase();           // registros legacy
+      return nombresAbiertos.some(n => n && clase.includes(n));
+    });
+  };
+
+  // 2) Tabla "Mi asistencia" del alumno: solo grupos abiertos
+  window.renderStudentAsistencia = function () {
+    const body = document.getElementById('asistenciaBodyA');
+    if (!body || !currentStudentCode) return;
+    body.innerHTML = '';
+
+    const groups = gruposAbiertosAlumno(currentStudentCode);
+    if (!groups.length) {
+      body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#6b7280;padding:18px;">📭 No tienes grupos activos. Tu asistencia aparecerá cuando te matriculen en un nuevo grupo.</td></tr>`;
+      return;
+    }
+
+    const MAP = { present:'Present', late:'Late', absent:'Absent', justified:'Justified',
+                  Present:'Present', Late:'Late', Absent:'Absent', Justified:'Justified' };
+    const dias = [];
+    groups.forEach(g => {
+      const fechas = new Set((state.clasesPorGrupo && state.clasesPorGrupo[g.id]) || []);
+      fechas.forEach(fecha => {
+        const rec = state.asistenciaDiaria?.[g.id + '_' + fecha];
+        dias.push({
+          fecha,
+          grupo: g.nombre || g.programa || g.id,
+          raw: rec?.registros?.[currentStudentCode] || '',
+          registrado: !!rec
+        });
+      });
+    });
+    dias.sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+    if (!dias.length) {
+      body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#6b7280;padding:18px;">📭 Aún no hay clases calendarizadas para tus grupos.</td></tr>`;
+      return;
+    }
+
+    dias.forEach(d => {
+      let estadoHtml;
+      if (!d.registrado)      estadoHtml = '<span class="estado" style="background:#f1f5f9;color:#64748b;font-weight:700;">Sin registrar</span>';
+      else if (!d.raw)        estadoHtml = '<span class="estado" style="background:#fef3c7;color:#b45309;font-weight:700;">Sin marcar</span>';
+      else { const e = MAP[d.raw] || d.raw; estadoHtml = `<span class="estado ${claseEstadoAsistencia(e)}">${e}</span>`; }
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${formatearFecha(d.fecha)}</td><td>${d.grupo}</td><td>${estadoHtml}</td>`;
+      body.appendChild(tr);
+    });
+  };
+
+  // 3) Refrescar la vista del alumno tras cerrar un grupo (por si hay un alumno abierto)
+  const _cierreOrig = window.ejecutarCierreCurso;
+  if (typeof _cierreOrig === 'function') {
+    window.ejecutarCierreCurso = function () {
+      const r = _cierreOrig.apply(this, arguments);
+      try { if (currentStudentCode) renderStudentAsistencia(); } catch (e) {}
+      return r;
+    };
+  }
+
+  console.log('✅ Asistencia del alumno: grupos cerrados ocultos (datos conservados).');
+})();
+</script>
  </body>
 </html>
