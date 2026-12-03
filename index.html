@@ -23684,5 +23684,260 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Fix calendarización: cola de guardado + filtro tolerante.');
 })();
 </script>
+ <script>
+/* ============================================================
+   PORTAL PADRES: Calendario de solo lectura de sus hijos
+   ============================================================ */
+(function () {
+  'use strict';
+
+  let pCalSel = null;
+
+  // ── Hijos del padre logueado ──
+  function hijosDelPadre() {
+    if (typeof currentPadre === 'undefined' || !currentPadre) return [];
+    return (currentPadre.hijos || []).filter(c => state.students && state.students[c]);
+  }
+
+  // ── Grupos abiertos de un hijo (o de todos) ──
+  function gruposIds(hijoCode) {
+    const codes = hijoCode ? [hijoCode] : hijosDelPadre();
+    const ids = new Set();
+    codes.forEach(c => {
+      (typeof getStudentGroups === 'function' ? getStudentGroups(c) : [])
+        .filter(g => !g.cerrado).forEach(g => ids.add(g.id));
+    });
+    return ids;
+  }
+
+  // ── Eventos del día para el/los hijo(s) seleccionado(s) ──
+  function eventosDe(fecha) {
+    const hijo = document.getElementById('pCalHijo')?.value || '';
+    const ids = gruposIds(hijo);
+    const all = (state.calendarEvents && state.calendarEvents[fecha]) || [];
+    return all.filter(ev => ev.grupoId && ids.has(ev.grupoId));
+  }
+
+  // ── Inyectar la UI una sola vez ──
+  function ensureUI() {
+    if (document.getElementById('pCalWrap')) return;
+    const box = document.getElementById('padreProgresoBox');
+    if (!box) return;
+
+    if (!document.getElementById('pCalStyles')) {
+      const st = document.createElement('style');
+      st.id = 'pCalStyles';
+      st.textContent = `
+        #pCalGridWrap{display:flex;gap:10px;align-items:stretch;margin-bottom:14px;}
+        #pCalGridWrap .cal-nav-btn{align-self:center;}
+        #pCalGrid{flex:1;min-width:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+        @media(max-width:768px){#pCalGrid{gap:3px;}}
+      `;
+      document.head.appendChild(st);
+    }
+
+    const wrap = document.createElement('div');
+    wrap.id = 'pCalWrap';
+    wrap.className = 'tform';
+    wrap.style.cssText = 'margin-top:26px;';
+    wrap.innerHTML = `
+      <h4 style="color:#059669;margin-bottom:6px;">📅 Calendario académico de mis hijos</h4>
+      <p style="color:var(--gris);font-size:.88rem;margin-bottom:14px;">Eventos programados por Coordinación Académica. Solo consulta.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px;">
+        <div class="campo" style="margin:0;min-width:170px;"><label>Mes</label><input type="month" id="pCalMes"></div>
+        <div class="campo" style="margin:0;min-width:220px;"><label>Hijo(a)</label>
+          <select id="pCalHijo"><option value="">Todos mis hijos</option></select></div>
+        <button type="button" class="btn btn-slate btn-mini" id="btnPCalHoy">Hoy</button>
+      </div>
+      <div id="pCalLeyenda" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:.78rem;"></div>
+      <div id="pCalGridWrap">
+        <button type="button" class="cal-nav-btn" id="pCalPrev" title="Mes anterior">‹</button>
+        <div id="pCalGrid"></div>
+        <button type="button" class="cal-nav-btn" id="pCalNext" title="Mes siguiente">›</button>
+      </div>
+      <div id="pCalDiaPanel" style="display:none;background:#f9fafb;border:1px solid var(--borde);border-radius:12px;padding:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h5 style="margin:0;color:var(--slate);font-size:.95rem;font-weight:800;">Eventos del <span id="pCalDiaTitulo">—</span></h5>
+          <button type="button" class="btn btn-mini btn-slate" id="btnPCalCerrar">Cerrar</button>
+        </div>
+        <div id="pCalEventosDia"></div>
+      </div>`;
+    box.parentNode.insertBefore(wrap, box.nextSibling);
+
+    // Eventos
+    document.getElementById('pCalMes').addEventListener('change', () => { pCalSel = null; cerrarDia(); render(); });
+    document.getElementById('pCalHijo').addEventListener('change', () => { pCalSel = null; cerrarDia(); render(); });
+    document.getElementById('btnPCalHoy').addEventListener('click', () => {
+      const d = new Date();
+      document.getElementById('pCalMes').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      render();
+      abrirDia(d.toISOString().slice(0, 10));
+    });
+    document.getElementById('pCalPrev').addEventListener('click', () => cambiarMes(-1));
+    document.getElementById('pCalNext').addEventListener('click', () => cambiarMes(1));
+    document.getElementById('btnPCalCerrar').addEventListener('click', () => { pCalSel = null; cerrarDia(); render(); });
+  }
+
+  function cambiarMes(delta) {
+    const inp = document.getElementById('pCalMes');
+    if (!inp || !inp.value) return;
+    const [y, m] = inp.value.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    inp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    pCalSel = null; cerrarDia(); render();
+  }
+
+  function cerrarDia() {
+    const p = document.getElementById('pCalDiaPanel');
+    if (p) p.style.display = 'none';
+  }
+
+  // ── Selector de hijos ──
+  function llenarHijos() {
+    const sel = document.getElementById('pCalHijo');
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Todos mis hijos</option>';
+    hijosDelPadre().forEach(c => {
+      const o = document.createElement('option');
+      o.value = c;
+      o.textContent = state.students[c].nombre || c;
+      sel.appendChild(o);
+    });
+    if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+  }
+
+  // ── Celdas con días del mes anterior/siguiente ──
+  function celdas(yy, mm) {
+    const first = new Date(yy, mm - 1, 1);
+    const lastDate = new Date(yy, mm, 0).getDate();
+    const start = first.getDay();
+    const total = Math.ceil((start + lastDate) / 7) * 7;
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const out = [];
+    for (let i = start - 1; i >= 0; i--) { const d = new Date(yy, mm - 1, -i); out.push({ iso: iso(d), day: d.getDate(), out: true }); }
+    for (let d = 1; d <= lastDate; d++) out.push({ iso: yy + '-' + String(mm).padStart(2, '0') + '-' + String(d).padStart(2, '0'), day: d, out: false });
+    for (let i = 1; out.length < total; i++) { const d = new Date(yy, mm, i); out.push({ iso: iso(d), day: d.getDate(), out: true }); }
+    return out;
+  }
+
+  function render() {
+    ensureUI();
+    const mesInp = document.getElementById('pCalMes');
+    const grid = document.getElementById('pCalGrid');
+    if (!mesInp || !grid) return;
+    llenarHijos();
+    if (!mesInp.value) {
+      const d = new Date();
+      mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+    const [yy, mm] = mesInp.value.split('-').map(Number);
+    const hoy = new Date().toISOString().slice(0, 10);
+
+    const ley = document.getElementById('pCalLeyenda');
+    if (ley) {
+      ley.innerHTML = [['#6366f1', 'Evaluaciones'], ['#16a34a', 'Inicio / Clases'], ['#dc2626', 'Fin de curso'], ['#f59e0b', 'Otros']]
+        .map(([c, t]) => `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:${c};display:inline-block;"></span>${t}</span>`).join('');
+    }
+
+    const colorFn = typeof calTipoColor === 'function' ? calTipoColor : () => '#6366f1';
+    const labelFn = typeof calTipoLabel === 'function' ? calTipoLabel : (t, n) => n || t;
+
+    let html = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+      .map(d => `<div style="text-align:center;font-weight:700;font-size:.78rem;color:var(--gris);padding:8px 4px;">${d}</div>`).join('');
+
+    celdas(yy, mm).forEach(c => {
+      const evs = eventosDe(c.iso);
+      const esHoy = c.iso === hoy;
+      const sel = c.iso === pCalSel;
+      const dots = evs.slice(0, 4).map(ev =>
+        `<span style="width:7px;height:7px;border-radius:50%;background:${colorFn(ev.tipo)};display:inline-block;" title="${labelFn(ev.tipo, ev.nombre)}"></span>`).join('');
+      const more = evs.length > 4 ? `<span style="font-size:.65rem;color:var(--gris);">+${evs.length - 4}</span>` : '';
+      html += `<div data-pcal-day="${c.iso}" role="button" tabindex="0"
+        style="border:1px solid ${esHoy ? '#059669' : 'var(--borde)'};border-radius:10px;min-height:72px;padding:8px;cursor:pointer;${c.out ? 'opacity:.5;' : ''}background:${c.out ? '#fafafa' : (evs.length ? '#ecfdf5' : '#fff')};outline:${sel ? '2px solid #059669' : 'none'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;font-size:.95rem;color:${c.out ? '#94a3b8' : (esHoy ? '#059669' : 'var(--texto)')};">${c.day}</span>
+          ${esHoy ? '<span style="font-size:.65rem;font-weight:700;color:#059669;">HOY</span>' : ''}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;">${dots}${more}</div>
+        ${evs.length ? `<div style="font-size:.68rem;color:#059669;margin-top:4px;font-weight:600;">${evs.length} evento${evs.length > 1 ? 's' : ''}</div>` : ''}
+      </div>`;
+    });
+    grid.innerHTML = html;
+
+    grid.querySelectorAll('[data-pcal-day]').forEach(el => {
+      el.addEventListener('click', () => {
+        const f = el.dataset.pcalDay;
+        if (f.slice(0, 7) !== mesInp.value) { mesInp.value = f.slice(0, 7); }
+        abrirDia(f);
+      });
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+      });
+    });
+  }
+
+  function abrirDia(fecha) {
+    pCalSel = fecha;
+    render();
+    const panel = document.getElementById('pCalDiaPanel');
+    const tit = document.getElementById('pCalDiaTitulo');
+    const cont = document.getElementById('pCalEventosDia');
+    if (!panel || !cont) return;
+    panel.style.display = 'block';
+    if (tit) tit.textContent = typeof formatearFecha === 'function' ? formatearFecha(fecha) : fecha;
+
+    const evs = eventosDe(fecha);
+    if (!evs.length) {
+      cont.innerHTML = '<div class="empty-state" style="padding:12px;font-size:.88rem;">No hay eventos este día para los grupos de tus hijos.</div>';
+      return;
+    }
+    const colorFn = typeof calTipoColor === 'function' ? calTipoColor : () => '#6366f1';
+    const labelFn = typeof calTipoLabel === 'function' ? calTipoLabel : (t, n) => n || t;
+    const emojiFn = typeof calTipoEmoji === 'function' ? calTipoEmoji : () => '📌';
+
+    cont.innerHTML = evs.map(ev => {
+      const g = (state.groups || []).find(x => x.id === ev.grupoId);
+      // ¿Qué hijos de este padre están en ese grupo?
+      const hijos = hijosDelPadre()
+        .filter(c => g && (g.studentCodes || []).includes(c))
+        .map(c => state.students[c].nombre).join(', ');
+      return `<div class="libro-card" style="border-left:4px solid ${colorFn(ev.tipo)};">
+        <div class="libro-info">
+          <strong>${emojiFn(ev.tipo)} ${labelFn(ev.tipo, ev.nombre)}</strong>
+          <small style="display:block;color:var(--gris);margin-top:2px;">
+            ${g ? g.nombre : 'General'}${hijos ? ' · 👦 ' + hijos : ''}${ev.nota && !/^https?:\/\//i.test(ev.nota) ? ' · ' + ev.nota : ''}
+          </small>
+        </div>
+      </div>`;
+    }).join('');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ── Mostrar el calendario al iniciar sesión el padre ──
+  function iniciar() {
+    pCalSel = null;
+    ensureUI();
+    render();
+  }
+
+  // Al enviar el login del padre (después del handler original)
+  document.addEventListener('submit', function (e) {
+    if (e.target && e.target.id === 'loginFormPadre') setTimeout(iniciar, 400);
+  });
+
+  // Al presionar "Ver progreso de mi hijo" también refresca
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'btnVerProgresoHijo') setTimeout(iniciar, 100);
+  });
+
+  // Si el dashboard ya está visible (p. ej. recarga/hot)
+  setTimeout(() => {
+    if (document.getElementById('dashboardPadre')?.classList.contains('visible')) iniciar();
+  }, 800);
+
+  console.log('✅ Calendario del Portal Padres cargado.');
+})();
+</script>
  </body>
 </html>
