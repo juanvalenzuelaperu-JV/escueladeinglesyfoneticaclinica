@@ -23595,5 +23595,94 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   };
 })();
 </script>
+ <script>
+/* ============================================================
+   FIX CALENDARIZACIÓN: guardado en cola + filtro de ciclo tolerante
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 1) Cola de guardado: uno a la vez, siempre el último estado ---------- */
+  const rawSave = window.saveStateRaw;
+  let running = false, pending = false, waiters = [];
+
+  function toast(msg, ok) {
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:50px;font-weight:700;z-index:999999;color:#fff;background:' + (ok ? '#10b981' : '#dc2626');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  async function run() {
+    running = true;
+    while (pending) {
+      pending = false;
+      const batch = waiters; waiters = [];
+      try {
+        const r = await rawSave(state);          // siempre guarda el estado MÁS reciente
+        if (r === false) toast('⚠️ Guardado bloqueado. Recarga con Ctrl+Shift+R.', false);
+        batch.forEach(w => w.resolve(r));
+      } catch (e) {
+        console.error('❌ Error guardando:', e);
+        toast('❌ No se guardó en la nube: ' + (e.message || e), false);
+        batch.forEach(w => w.reject(e));
+      }
+    }
+    running = false;
+  }
+
+  window.saveStateRaw = function () {
+    return new Promise((resolve, reject) => {
+      waiters.push({ resolve, reject });
+      pending = true;
+      if (!running) run();
+    });
+  };
+
+  // Guardar de inmediato al agregar un evento (120 ms > los 50 ms del marcado de ciclo)
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'btnAddCalEvent') {
+      setTimeout(() => { window.saveStateRaw(state).catch(() => {}); }, 120);
+    }
+  });
+
+  // Avisar si el usuario cierra la página con un guardado en curso
+  window.addEventListener('beforeunload', function (e) {
+    if (running || pending) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ---------- 2) Bloquear el listener 'storage' que recarga el estado entre pestañas ---------- */
+  EventTarget.prototype.addEventListener.call(window, 'storage', function (e) {
+    if (e.key === STORAGE_KEY) e.stopImmediatePropagation();
+  }, true);
+
+  /* ---------- 3) Filtro de ciclo tolerante: no oculta eventos sin cicloId ---------- */
+  window.getEventosFiltrados = function (fecha) {
+    let evs = (state.calendarEvents && state.calendarEvents[fecha]) || [];
+    const gid = document.getElementById('calFiltroGrupo')?.value || '';
+
+    if (gid) evs = evs.filter(ev => ev.grupoId === gid);
+
+    if (window.calDraftMode && window.calDraftMode.startedAt) {
+      const ts = window.calDraftMode.startedAt;
+      evs = evs.filter(ev => ev.createdAt && new Date(ev.createdAt).getTime() >= ts);
+    }
+
+    if (state._verSoloCiclo && gid) {
+      const c = state.ciclosPorGrupo && state.ciclosPorGrupo[gid];
+      if (c) {
+        evs = evs.filter(ev =>
+          ev.cicloId === c.cicloId ||
+          (!ev.cicloId && fecha >= c.inicio && fecha <= c.fin)   // sin cicloId pero dentro del rango
+        );
+      }
+    }
+    return evs;
+  };
+
+  console.log('✅ Fix calendarización: cola de guardado + filtro tolerante.');
+})();
+</script>
  </body>
 </html>
