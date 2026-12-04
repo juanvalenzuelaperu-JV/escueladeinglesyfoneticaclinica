@@ -105,16 +105,254 @@
   .seccion-cabecera h2 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); color: var(--azul); font-weight: 800; margin-bottom: 14px; }
   .seccion-cabecera p { color: var(--gris); font-size: 1.03rem; }
 
-  .fundador-card { display: flex; gap: 40px; background: #fff; border-radius: 20px; box-shadow: var(--sombra); padding: 40px; align-items: flex-start; flex-wrap: wrap; border-left: 6px solid var(--acento); }
-  .fundador-foto { width: 160px; height: 160px; border-radius: 50%; background: linear-gradient(135deg, var(--azul-medio), var(--azul)); color: #fff; display: grid; place-items: center; font-size: 4rem; flex-shrink: 0; border: 4px solid var(--acento); overflow: hidden; }
-  .fundador-foto img { width: 100%; height: 100%; object-fit: cover; }
-  .fundador-info { flex: 1; min-width: 280px; }
-  .fundador-info h3 { font-size: 1.8rem; color: var(--azul); margin-bottom: 6px; }
-  .fundador-info h4 { font-size: 1.05rem; color: var(--acento); font-weight: 700; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .04em; }
-  .fundador-info p { font-size: .95rem; color: var(--texto); margin-bottom: 12px; }
-  .fundador-info ul { display: grid; gap: 8px; margin-top: 14px; }
-  .fundador-info li { font-size: .9rem; color: #4b5563; padding-left: 24px; position: relative; }
-  .fundador-info li::before { content: "★"; position: absolute; left: 0; color: var(--acento); font-size: 1rem; }
+/* =========================================
+   NUEVO DISEÑO EDITORIAL - FUNDADOR
+   ========================================= */
+
+.fundador-heading {
+  text-align: center;
+  margin: 0 auto 42px;
+}
+
+.fundador-heading > span {
+  display: inline-block;
+  color: #2563a6;
+  font-size: .76rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  margin-bottom: 12px;
+}
+
+.fundador-heading h2 {
+  color: #183b62;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.fundador-heading p {
+  color: #64748b;
+  font-size: .95rem;
+}
+
+.fundador-editorial {
+  display: grid;
+  grid-template-columns: minmax(280px, .85fr) 1.15fr;
+  gap: 48px;
+  align-items: stretch;
+  background: #fff;
+  border: 1px solid #e5edf5;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 12px 35px rgba(15, 45, 75, .07);
+}
+
+.fundador-media {
+  min-height: 480px;
+  background: linear-gradient(145deg, #dce9f5, #edf3f9);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #2563a6;
+  font-size: 5rem;
+}
+
+.fundador-media img {
+  width: 100%;
+  height: 100%;
+  min-height: 480px;
+  object-fit: cover;
+  display: block;
+}
+
+.fundador-presentacion {
+  padding: 42px 42px 42px 0;
+  align-self: center;
+}
+
+.fundador-etiqueta {
+  display: inline-block;
+  background: #eaf2fb;
+  color: #2563a6;
+  padding: 7px 13px;
+  border-radius: 5px;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  margin-bottom: 17px;
+}
+
+.fundador-presentacion h3 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  color: #183b62;
+  line-height: 1.15;
+  margin-bottom: 10px;
+}
+
+.fundador-presentacion h4 {
+  color: #2563a6;
+  font-size: .9rem;
+  font-weight: 700;
+  margin-bottom: 22px;
+}
+
+.fundador-presentacion p {
+  color: #52657b;
+  font-size: .94rem;
+  line-height: 1.8;
+  margin-bottom: 15px;
+}
+
+.fundador-presentacion .fundador-intro {
+  color: #334155;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.fundador-libro {
+  border-left: 3px solid #d5a84b;
+  background: #f7f9fc;
+  padding: 13px 16px;
+  margin-top: 20px;
+  display: grid;
+  gap: 5px;
+}
+
+.fundador-libro span {
+  color: #64748b;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.fundador-libro strong {
+  color: #183b62;
+  font-size: .9rem;
+}
+
+.fundador-libro small {
+  color: #64748b;
+}
+
+.fundador-logros {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-top: 26px;
+}
+
+.fundador-logro {
+  background: #f1f6fb;
+  border-radius: 12px;
+  padding: 22px 14px;
+  text-align: center;
+}
+
+.fundador-logro strong {
+  display: block;
+  color: #2563a6;
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-bottom: 7px;
+}
+
+.fundador-logro span {
+  color: #52657b;
+  font-size: .8rem;
+}
+
+.fundador-trayectoria {
+  margin-top: 38px;
+  padding: 25px 30px;
+  border-top: 1px solid #e5edf5;
+}
+
+.fundador-trayectoria h4 {
+  color: #183b62;
+  font-size: 1.15rem;
+  margin-bottom: 22px;
+}
+
+.fundador-hito {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.fundador-hito span {
+  color: #2563a6;
+  font-weight: 800;
+  font-size: .85rem;
+}
+
+.fundador-hito p {
+  color: #52657b;
+  font-size: .9rem;
+}
+ /* DISEÑO RESPONSIVE - FUNDADOR */
+
+@media (max-width: 768px) {
+
+  .fundador-editorial {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .fundador-media {
+    min-height: 360px;
+    max-height: 430px;
+  }
+
+  .fundador-media img {
+    min-height: 360px;
+    max-height: 430px;
+  }
+
+  .fundador-presentacion {
+    padding: 28px 24px 30px;
+  }
+
+  .fundador-logros {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .fundador-logro {
+    padding: 18px 10px;
+  }
+
+  .fundador-trayectoria {
+    padding: 24px 10px;
+  }
+
+  .fundador-hito {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .fundador-heading {
+    margin-bottom: 30px;
+  }
+}
+
+@media (max-width: 380px) {
+
+  .fundador-media,
+  .fundador-media img {
+    min-height: 300px;
+    max-height: 350px;
+  }
+
+  .fundador-presentacion {
+    padding: 24px 18px;
+  }
+
+  .fundador-logro strong {
+    font-size: 1.15rem;
+  }
+}
 
   .grid-cursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; }
   .tarjeta-curso { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 30px 26px; box-shadow: var(--sombra); transition: transform .25s ease, box-shadow .25s ease; position: relative; }
@@ -821,21 +1059,101 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
 <section id="fundador" class="seccion seccion-blanca">
   <div class="contenedor">
-    <div class="seccion-cabecera"><h2>Nuestro Fundador</h2></div>
-    <div class="fundador-card">
-      <div class="fundador-foto" id="fundadorFoto">👨‍🏫</div>
-      <div class="fundador-info">
+
+    <div class="fundador-heading">
+      <span>CONOCE A QUIEN LIDERA NUESTRA INSTITUCIÓN</span>
+      <h2>Nuestro Fundador</h2>
+      <p>Educación · Investigación · Innovación</p>
+    </div>
+
+    <div class="fundador-editorial">
+
+      <!-- FOTOGRAFÍA -->
+      <div class="fundador-media" id="fundadorFoto">
+        👨‍🏫
+      </div>
+
+      <!-- PRESENTACIÓN -->
+      <div class="fundador-presentacion">
+
+        <span class="fundador-etiqueta">
+          FUNDADOR Y DIRECTOR
+        </span>
+
         <h3>Juan Valenzuela Mejía</h3>
-        <h4>Director, Investigador y Docente</h4>
-        <p>Profesor de inglés con más de 16 años de experiencia en educación básica regular, secundaria y superior. Certificado ESL y TESOL en metodología para niños y adultos.</p>
-        <p>Es investigador y especialista en análisis de voz inglesa por espectrograma, y autor del coursebook de fonética IPA y articulación <em>MyFirstPhonics Kids</em>. También incursionó en la ciencia y filosofía con su libro <em>El Viaje Cósmico de la Gracia de Dios</em> (2025).</p>
-        <p>Ha dirigido campañas de promoción de cursos de inglés en Lima y provincias (Chincha Alta, El Agustino), implementado programas fonológicos y logopédicos en cursos ESL, y capacitado a profesores de América y Europa en fonética articulatoria.</p>
-        <ul>
-          <li>Director en Escuela de Inglés y Fonética Clínica EIRL (2020 – a la fecha)</li>
-          <li>Especialista en Terapia del Lenguaje (AECCYS, 2018)</li>
-        </ul>
+
+        <h4>Director académico · Investigador · Docente</h4>
+
+        <p class="fundador-intro">
+          Profesor de inglés con más de 16 años de experiencia
+          en educación básica regular, secundaria y superior.
+          Cuenta con certificaciones ESL y TESOL en metodología
+          para niños y adultos.
+        </p>
+
+        <p>
+          Es investigador y especialista en análisis de voz
+          inglesa por espectrograma, y autor del coursebook
+          de fonética IPA y articulación
+          <em>MyFirstPhonics Kids</em>.
+        </p>
+
+        <p>
+          Ha desarrollado programas fonológicos y logopédicos
+          en cursos ESL, dirigido campañas educativas en Lima
+          y provincias, y capacitado a profesores de América
+          y Europa en fonética articulatoria.
+        </p>
+
+        <div class="fundador-libro">
+          <span>PUBLICACIÓN</span>
+          <strong>El Viaje Cósmico de la Gracia de Dios</strong>
+          <small>Autor · 2025</small>
+        </div>
+
       </div>
     </div>
+
+    <!-- INDICADORES DE TRAYECTORIA -->
+    <div class="fundador-logros">
+
+      <div class="fundador-logro">
+        <strong>16+</strong>
+        <span>Años de experiencia</span>
+      </div>
+
+      <div class="fundador-logro">
+        <strong>ESL / TESOL</strong>
+        <span>Formación metodológica</span>
+      </div>
+
+      <div class="fundador-logro">
+        <strong>IPA</strong>
+        <span>Fonética y articulación</span>
+      </div>
+
+      <div class="fundador-logro">
+        <strong>Investigación</strong>
+        <span>Análisis de voz inglesa</span>
+      </div>
+
+    </div>
+
+    <!-- EXPERIENCIA -->
+    <div class="fundador-trayectoria">
+      <h4>Trayectoria profesional</h4>
+
+      <div class="fundador-hito">
+        <span>2020 – Actualidad</span>
+        <p>Director en Escuela de Inglés y Fonética Clínica EIRL.</p>
+      </div>
+
+      <div class="fundador-hito">
+        <span>2018</span>
+        <p>Especialista en Terapia del Lenguaje (AECCYS).</p>
+      </div>
+    </div>
+
   </div>
 </section>
 
