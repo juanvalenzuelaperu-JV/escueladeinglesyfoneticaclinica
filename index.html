@@ -786,11 +786,12 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <span>Escuela de Inglés y Fonética Clínica<small>Jotavalenzuela</small></span>
       </a>
           <ul class="nav-links" id="navLinks">
-        <li><a href="#cursos">Programas</a></li>
-        <li><a href="#fundador">Fundador</a></li>
-        <li><a href="#galeria">Galería</a></li>
-        <li><a href="#portal">Portales</a></li>
-        <li><a href="#horarios" class="destacado">Matricularme</a></li>
+<li><a href="#fundador">Fundador</a></li>
+<li><a href="#horarios">Matrículas</a></li>
+<li><a href="#galeria">Galería</a></li>
+<li><a href="#cursos">Programas</a></li>
+<li><a href="#portal">Portales</a></li>
+<li><a href="#horarios" class="destacado">Matricularme</a></li>
       </ul>
       <button class="menu-btn" id="menuBtn" aria-label="Abrir menú">☰</button>
     </nav>
@@ -11754,15 +11755,24 @@ console.log('Planilla lista y visible');
   </div>
 </div>
 <script>
-/* ===== SLIDER DE SECCIONES (una sección por pantalla) ===== */
+<script>
+/* ===== SLIDER DE SECCIONES con orden y avance automático ===== */
 (function () {
-  const IDS = ['inicio', 'fundador', 'galeria', 'cursos', 'horarios', 'portal'];
-  const NOMBRES = { inicio: 'Inicio', fundador: 'Fundador', galeria: 'Galería', cursos: 'Programas', horarios: 'Horarios', portal: 'Portales' };
+  // Orden de las ventanas (el portal queda al final, solo acceso manual)
+  const IDS = ['inicio', 'fundador', 'horarios', 'galeria', 'cursos', 'portal'];
+  const NOMBRES = { inicio: 'Inicio', fundador: 'Fundador', horarios: 'Matrículas', galeria: 'Galería', cursos: 'Programas', portal: 'Portales' };
+
+  // Tiempo (ms) que se queda cada ventana antes de avanzar solo.
+  // Las ventanas que no aparecen aquí (horarios) detienen el avance automático.
+  const AUTO = { inicio: 2000, fundador: 3000 };
+
   const slides = IDS.map(id => document.getElementById(id)).filter(Boolean);
   if (!slides.length) return;
   const ids = slides.map(s => s.id);
   const idxPortal = ids.indexOf('portal');
   let actual = -1;
+  let autoActivo = true;   // se apaga al llegar a Matrículas o si el usuario navega
+  let timer = null;
 
   slides.forEach(s => s.classList.add('slide'));
 
@@ -11779,12 +11789,12 @@ console.log('Planilla lista y visible');
     const d = document.createElement('button');
     d.type = 'button'; d.className = 'slider-dot'; d.title = NOMBRES[id] || id;
     d.setAttribute('aria-label', NOMBRES[id] || id);
-    d.addEventListener('click', () => ir(i));
+    d.addEventListener('click', () => ir(i, true));
     dots.appendChild(d);
   });
   document.body.append(prev, next, dots);
-  prev.addEventListener('click', () => ir(actual - 1));
-  next.addEventListener('click', () => ir(actual + 1));
+  prev.addEventListener('click', () => ir(actual - 1, true));
+  next.addEventListener('click', () => ir(actual + 1, true));
 
   function hayDashboard() { return !!document.querySelector('#portal .dashboard.visible'); }
   function hayModal() { return !!document.querySelector('.modal-overlay.visible'); }
@@ -11799,8 +11809,23 @@ console.log('Planilla lista y visible');
     document.body.classList.toggle('en-dashboard', actual === idxPortal && hayDashboard());
   }
 
-  function ir(i) {
+  // Programa el avance automático según la ventana actual
+  function programarAuto() {
+    clearTimeout(timer);
+    if (!autoActivo) return;
+    const ms = AUTO[ids[actual]];
+    if (!ms) { autoActivo = false; return; }   // Matrículas (u otra sin tiempo): se detiene
+    timer = setTimeout(() => {
+      if (!autoActivo) return;
+      if (hayModal()) { programarAuto(); return; }  // no avanzar si hay un modal abierto
+      ir(actual + 1, false);
+    }, ms);
+  }
+
+  // manual = true cuando lo provoca el usuario (apaga el avance automático)
+  function ir(i, manual) {
     if (i < 0 || i >= slides.length || i === actual) return;
+    if (manual) { autoActivo = false; clearTimeout(timer); }
     const dir = i > actual ? 'entra-der' : 'entra-izq';
     slides.forEach(s => s.classList.remove('activo', 'entra-der', 'entra-izq'));
     slides[i].classList.add('activo');
@@ -11808,16 +11833,17 @@ console.log('Planilla lista y visible');
     actual = i;
     actualizar();
     window.scrollTo({ top: 0, behavior: 'auto' });
+    programarAuto();
   }
 
-  // Enlaces internos (menú, botones del hero, footer) cambian de slide
+  // Enlaces internos (menú, botones del hero, footer)
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
     const i = ids.indexOf(a.getAttribute('href').slice(1));
     if (i < 0) return;
     e.preventDefault();
-    ir(i);
+    ir(i, true);
   });
 
   // Teclado ← →
@@ -11826,7 +11852,7 @@ console.log('Planilla lista y visible');
     const tag = (e.target.tagName || '').toUpperCase();
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
     if (hayModal() || (actual === idxPortal && hayDashboard())) return;
-    ir(actual + (e.key === 'ArrowRight' ? 1 : -1));
+    ir(actual + (e.key === 'ArrowRight' ? 1 : -1), true);
   });
 
   // Deslizar con el dedo (móvil)
@@ -11840,29 +11866,19 @@ console.log('Planilla lista y visible');
     if (!tOk) return;
     const dx = e.changedTouches[0].clientX - tx;
     const dy = e.changedTouches[0].clientY - ty;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) ir(actual + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) ir(actual + (dx < 0 ? 1 : -1), true);
   }, { passive: true });
 
-  // Ocultar flechas y puntos cuando hay un portal abierto (alumno, docente, talento, padres)
+  // Ocultar flechas y puntos cuando hay un portal abierto
   const portalEl = document.getElementById('portal');
   if (portalEl) {
     new MutationObserver(actualizar).observe(portalEl, { attributes: true, subtree: true, attributeFilter: ['class'] });
   }
 
-  // Inicio: respeta #seccion si viene en la URL
+  // Inicio: si la URL trae #seccion, se respeta y NO hay avance automático
   const inicial = ids.indexOf(location.hash.slice(1));
-  ir(inicial >= 0 ? inicial : 0);
-})();
- /* ===== Asegurar filtro de grupos en Calendarización ===== */
-(function () {
-  const originalRender = window.renderCalendarizacion;
-  window.renderCalendarizacion = function () {
-    if (typeof fillCalGrupoSelectFiltro === 'function') fillCalGrupoSelectFiltro();
-    if (typeof renderCalDocenteInfo === 'function') renderCalDocenteInfo();
-    if (typeof originalRender === 'function') {
-      return originalRender.apply(this, arguments);
-    }
-  };
+  if (inicial > 0) autoActivo = false;
+  ir(inicial >= 0 ? inicial : 0, false);
 })();
 </script>
  <!-- ============================================================
