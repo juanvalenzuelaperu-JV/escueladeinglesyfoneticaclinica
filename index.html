@@ -2204,6 +2204,87 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
     </div>
 
+<!-- EDITOR EXCLUSIVO PARA READERS - IMPORTACIÓN -->
+<div id="docReadersEditor" class="campo completo"
+     style="display:none;margin-bottom:18px;">
+
+  <div style="background:#ecfeff;border:1px solid #a5f3fc;
+              border-radius:12px;padding:18px;">
+
+    <h4 style="color:#0e7490;margin-bottom:14px;">
+      📗 Contenido del Reader
+    </h4>
+
+    <!-- PORTADA -->
+    <div style="margin-bottom:20px;">
+      <label style="font-weight:700;display:block;margin-bottom:8px;">
+        🖼️ Portada del libro
+      </label>
+
+      <input type="file" id="docReaderCover"
+             accept="image/*"
+             style="width:100%;padding:10px;background:white;
+                    border:1px solid #a5f3fc;border-radius:8px;">
+
+      <div id="docReaderCoverPreview"
+           style="margin-top:12px;"></div>
+    </div>
+
+    <!-- TEXTO Y VISTA PREVIA -->
+    <div style="display:grid;
+                grid-template-columns:1fr 1fr;gap:16px;">
+
+      <div>
+        <label style="font-weight:700;display:block;margin-bottom:8px;">
+          ✍️ Texto de lectura
+        </label>
+
+        <textarea id="docReaderText" rows="18"
+          placeholder="El texto extraído del documento aparecerá aquí. También podrás editarlo."
+          style="width:100%;padding:12px;border:1px solid #cbd5e1;
+                 border-radius:9px;font-family:inherit;
+                 resize:vertical;min-height:360px;"></textarea>
+      </div>
+
+      <div>
+        <label style="font-weight:700;display:block;margin-bottom:8px;">
+          📖 Vista previa del libro
+        </label>
+
+        <div id="docReaderPreview"
+             style="background:white;border:1px solid #cbd5e1;
+                    border-radius:9px;padding:18px;min-height:360px;">
+          <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
+            La vista previa aparecerá aquí.
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;
+                    align-items:center;margin-top:10px;">
+
+          <button type="button" id="docReaderPrev"
+                  class="btn btn-mini btn-slate">
+            ❮ Anterior
+          </button>
+
+          <span id="docReaderPageNumber"
+                style="font-size:.82rem;color:#64748b;">
+            Página 0
+          </span>
+
+          <button type="button" id="docReaderNext"
+                  class="btn btn-mini btn-slate">
+            Siguiente ❯
+          </button>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<!-- FIN EDITOR READERS - IMPORTACIÓN -->
+
     <!-- Grupos destino -->
     <div class="campo completo" style="margin-bottom:16px;">
       <label>Grupos destino <span class="req">*</span></label>
