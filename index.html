@@ -1991,6 +1991,93 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   <div class="campo"><label>Fecha límite</label><input type="date" id="admExamFechaFin"></div>
 
   <!-- 7. Intentos (igual) -->
+  
+<!-- =====================================================
+     PANEL EXCLUSIVO PARA READERS
+===================================================== -->
+<div class="campo completo" id="admReadersEditor" style="display:none;">
+
+  <div style="background:#ecfeff;border:1px solid #a5f3fc;border-radius:12px;padding:18px;margin:12px 0;">
+
+    <h4 style="color:#0e7490;margin-bottom:14px;">
+      📗 Contenido del Reader
+    </h4>
+
+    <!-- PORTADA -->
+    <div style="margin-bottom:20px;">
+      <label style="font-weight:700;display:block;margin-bottom:8px;">
+        🖼️ Portada del libro
+      </label>
+
+      <input
+        type="file"
+        id="admReaderCover"
+        accept="image/*"
+        style="width:100%;padding:10px;background:white;border:1px solid #a5f3fc;border-radius:8px;"
+      >
+
+      <div id="admReaderCoverPreview"
+           style="margin-top:12px;"></div>
+    </div>
+
+    <!-- EDITOR Y VISTA PREVIA -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+      <!-- TEXTO -->
+      <div>
+        <label style="font-weight:700;display:block;margin-bottom:8px;">
+          ✍️ Texto de lectura
+        </label>
+
+        <textarea
+          id="admReaderText"
+          rows="18"
+          placeholder="Escribe o pega aquí el contenido completo de la lectura..."
+          style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-family:inherit;resize:vertical;min-height:360px;"
+        ></textarea>
+      </div>
+
+      <!-- VISTA PREVIA -->
+      <div>
+        <label style="font-weight:700;display:block;margin-bottom:8px;">
+          📖 Vista previa del libro
+        </label>
+
+        <div id="admReaderPreview"
+             style="background:white;border:1px solid #cbd5e1;border-radius:9px;padding:18px;min-height:360px;">
+
+          <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
+            La vista previa aparecerá aquí.
+          </div>
+
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+
+          <button type="button" id="admReaderPrev"
+                  class="btn btn-mini btn-slate">
+            ❮ Anterior
+          </button>
+
+          <span id="admReaderPageNumber"
+                style="font-size:.82rem;color:#64748b;">
+            Página 0
+          </span>
+
+          <button type="button" id="admReaderNext"
+                  class="btn btn-mini btn-slate">
+            Siguiente ❯
+          </button>
+
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+<!-- FIN PANEL READERS -->
+
   <div class="campo">
     <label>Intentos permitidos <span class="req">*</span></label>
     <select id="admExamIntentos" required>
@@ -7335,6 +7422,40 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     const intentosPermitidos = parseInt(document.getElementById("admExamIntentos").value, 10) || 1;
     const tipoExamen = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
     const criterioAsignacion = tipoExamen === "online_workbook" ? "online_homework" : tipoExamen;
+   
+// =====================================================
+// DATOS EXCLUSIVOS DE READERS
+// =====================================================
+let readerCoverUrl = null;
+let readerText = null;
+
+if (tipoExamen === 'readers') {
+  const coverFile = document.getElementById('admReaderCover')?.files?.[0];
+  readerText = (
+    document.getElementById('admReaderText')?.value || ''
+  ).trim();
+
+  if (!coverFile) {
+    alert('Selecciona la portada del Reader.');
+    return;
+  }
+
+  if (!readerText) {
+    alert('Escribe el contenido de la lectura.');
+    return;
+  }
+
+  try {
+    readerCoverUrl = await procesarImagen(
+      coverFile,
+      'readers-portadas'
+    );
+  } catch (err) {
+    alert('No se pudo subir la portada: ' + err.message);
+    return;
+  }
+}
+
 
     if (!state.examResults) state.examResults = {};
 
@@ -7399,7 +7520,9 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         descripcion,
         fechaFin,
         tipoExamen,
-        criterio: criterioAsignacion
+        criterio: criterioAsignacion,
+readerCover: readerCoverUrl,
+readerText: readerText
       });
 
       state.examResults[examId] = {};
@@ -7425,7 +7548,9 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
           descripcion,
           fechaFin,
           tipoExamen,
-          criterio: criterioAsignacion
+          criterio: criterioAsignacion,
+readerCover: readerCoverUrl,
+readerText: readerText
         });
 
         state.assignments.push({
@@ -7453,6 +7578,17 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     saveState();
     e.target.reset();
     document.getElementById("admExamPreguntas").innerHTML = "";
+   // Limpiar los datos del editor Readers
+const readerCover = document.getElementById('admReaderCover');
+const readerCoverPreview = document.getElementById('admReaderCoverPreview');
+const readerTextArea = document.getElementById('admReaderText');
+
+if (readerCoverPreview) readerCoverPreview.innerHTML = '';
+if (readerTextArea) readerTextArea.value = '';
+if (readerCover) readerCover.value = '';
+
+const readerPanel = document.getElementById('admReadersEditor');
+if (readerPanel) readerPanel.style.display = 'none';
     const nombreInput = document.getElementById("admExamNombre");
     if (nombreInput) { nombreInput.setAttribute('readonly', ''); }
 
@@ -7475,6 +7611,185 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
 // ═══════════════════════════════════════════════════════════
 document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
   r.addEventListener('change', refreshExamEventsDropdown));
+ 
+// =====================================================
+// READERS: VISTA PREVIA DE LA PORTADA
+// =====================================================
+(function () {
+  const input = document.getElementById('admReaderCover');
+  const preview = document.getElementById('admReaderCoverPreview');
+
+  if (!input || !preview) return;
+
+  let portadaTemporal = null;
+
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+
+    if (portadaTemporal) {
+      URL.revokeObjectURL(portadaTemporal);
+      portadaTemporal = null;
+    }
+
+    preview.innerHTML = '';
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Selecciona un archivo de imagen válido.');
+      input.value = '';
+      return;
+    }
+
+    portadaTemporal = URL.createObjectURL(file);
+
+    const img = document.createElement('img');
+    img.src = portadaTemporal;
+    img.alt = 'Portada del Reader';
+    img.style.cssText = `
+      display:block;
+      max-width:180px;
+      max-height:240px;
+      object-fit:contain;
+      border-radius:8px;
+      box-shadow:0 4px 12px rgba(0,0,0,.15);
+    `;
+
+    preview.appendChild(img);
+  });
+})();
+
+ 
+// =====================================================
+// EDITOR READERS: mostrar panel y generar vista previa
+// =====================================================
+(function () {
+  const panel = document.getElementById('admReadersEditor');
+  const texto = document.getElementById('admReaderText');
+  const preview = document.getElementById('admReaderPreview');
+  const btnPrev = document.getElementById('admReaderPrev');
+  const btnNext = document.getElementById('admReaderNext');
+  const pageNumber = document.getElementById('admReaderPageNumber');
+
+  if (!panel || !texto || !preview || !btnPrev || !btnNext || !pageNumber) {
+    console.warn('Readers: no se encontraron todos los elementos del editor.');
+    return;
+  }
+
+  let paginas = [];
+  let paginaActual = 0;
+
+  // Mostrar u ocultar el editor según el tipo seleccionado
+  function actualizarPanelReaders() {
+    const tipo = document.querySelector(
+      'input[name="admExamTipo"]:checked'
+    )?.value;
+
+    panel.style.display = tipo === 'readers' ? 'block' : 'none';
+  }
+
+  // Distribuir el texto en páginas sin cortar palabras
+  function dividirTextoEnPaginas(contenido) {
+    const palabras = contenido.trim().split(/\s+/).filter(Boolean);
+    const resultado = [];
+    const limite = 150;
+
+    let pagina = [];
+
+    palabras.forEach(palabra => {
+      pagina.push(palabra);
+
+      if (pagina.length >= limite) {
+        resultado.push(pagina.join(' '));
+        pagina = [];
+      }
+    });
+
+    if (pagina.length) {
+      resultado.push(pagina.join(' '));
+    }
+
+    return resultado;
+  }
+
+  // Renderizar la página seleccionada
+  function mostrarPagina() {
+    if (!paginas.length) {
+      preview.innerHTML = `
+        <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
+          Escribe el contenido de la lectura para visualizar el libro.
+        </div>`;
+      pageNumber.textContent = 'Página 0';
+      btnPrev.disabled = true;
+      btnNext.disabled = true;
+      return;
+    }
+
+    preview.innerHTML = '';
+
+    const hoja = document.createElement('div');
+    hoja.style.cssText = `
+      min-height:320px;
+      padding:22px;
+      background:#fffef9;
+      border:1px solid #e5e7eb;
+      border-radius:5px;
+      box-shadow:0 3px 12px rgba(0,0,0,.07);
+      color:#334155;
+      font-size:15px;
+      line-height:1.85;
+      white-space:pre-wrap;
+      overflow-wrap:anywhere;
+    `;
+
+    hoja.textContent = paginas[paginaActual];
+    preview.appendChild(hoja);
+
+    pageNumber.textContent =
+      `Página ${paginaActual + 1} de ${paginas.length}`;
+
+    btnPrev.disabled = paginaActual === 0;
+    btnNext.disabled = paginaActual >= paginas.length - 1;
+
+    btnPrev.style.opacity = btnPrev.disabled ? '.4' : '1';
+    btnNext.style.opacity = btnNext.disabled ? '.4' : '1';
+  }
+
+  // Actualizar cuando se escribe o pega texto
+  function actualizarLectura() {
+    paginas = dividirTextoEnPaginas(texto.value);
+    paginaActual = 0;
+    mostrarPagina();
+  }
+
+  texto.addEventListener('input', actualizarLectura);
+
+  btnPrev.addEventListener('click', () => {
+    if (paginaActual > 0) {
+      paginaActual--;
+      mostrarPagina();
+    }
+  });
+
+  btnNext.addEventListener('click', () => {
+    if (paginaActual < paginas.length - 1) {
+      paginaActual++;
+      mostrarPagina();
+    }
+  });
+
+  // Escuchar cambios de tipo de examen
+  document.querySelectorAll('input[name="admExamTipo"]').forEach(r => {
+    r.addEventListener('change', actualizarPanelReaders);
+  });
+
+  // Estado inicial
+  actualizarPanelReaders();
+  actualizarLectura();
+
+  console.log('✅ Editor Readers activado.');
+})();
+
 
 document.addEventListener('change', (e) => {
   if (e.target && e.target.closest('#admExamGroupsCheckboxes')) {
