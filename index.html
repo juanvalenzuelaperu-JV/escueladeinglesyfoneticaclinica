@@ -5248,6 +5248,70 @@ const exams = (state.exams || []).filter(ex => {
 
   // Helper para escapar texto (evita inyección)
   const esc = (s) => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    // =====================================================
+  // READERS: MOSTRAR PORTADA Y TEXTO DE LECTURA
+  // =====================================================
+  if (exam.tipoExamen === "readers") {
+
+    const readerBox = document.createElement("div");
+    readerBox.className = "pregunta-contexto";
+
+    readerBox.style.cssText = `
+      background:#f0fdfa;
+      border:1px solid #99f6e4;
+      border-radius:14px;
+      padding:20px;
+      margin-bottom:24px;
+    `;
+
+    let readerHTML = `
+      <h3 style="
+        margin:0 0 18px;
+        color:#0f766e;
+        font-size:1.15rem;
+      ">
+        📗 Lectura del Reader
+      </h3>
+    `;
+
+    const coverUrl = String(exam.readerCover || "").trim();
+
+    if (/^https?:\/\//i.test(coverUrl)) {
+      readerHTML += `
+        <div style="text-align:center;margin-bottom:22px;">
+          <img
+            src="${esc(coverUrl)}"
+            alt="Portada del Reader"
+            style="
+              max-width:220px;
+              width:100%;
+              max-height:300px;
+              object-fit:contain;
+              border-radius:10px;
+              box-shadow:0 5px 18px rgba(0,0,0,.15);
+              background:white;
+            "
+          >
+        </div>
+      `;
+    }
+
+    readerHTML += `
+      <div style="
+        background:white;
+        border-radius:10px;
+        padding:20px;
+        line-height:1.8;
+        color:#334155;
+        white-space:normal;
+      ">
+        ${esc(exam.readerText || "").replace(/\n/g, "<br>")}
+      </div>
+    `;
+
+    readerBox.innerHTML = readerHTML;
+    cont.appendChild(readerBox);
+  }
 
   exam.preguntas.forEach((p, i) => {
     const div = document.createElement("div"); div.className = "pregunta";
@@ -19327,6 +19391,139 @@ document.querySelectorAll(
       }
     });
   }
+ 
+// =====================================================
+// EDITOR READERS - IMPORTACIÓN DE DOCUMENTOS
+// =====================================================
+
+let docReaderPaginaActual = 0;
+let docReaderPaginas = [];
+let docReaderCoverObjectURL = null;
+
+// Mostrar u ocultar el editor según el tipo de examen
+function actualizarEditorReadersDocumento() {
+  const tipo = document.querySelector(
+    'input[name="docTipoExamen"]:checked'
+  )?.value;
+
+  const panel = $('docReadersEditor');
+
+  if (panel) {
+    panel.style.display = tipo === 'readers' ? 'block' : 'none';
+  }
+}
+
+// Escuchar cambios en el tipo de examen
+document.querySelectorAll('input[name="docTipoExamen"]').forEach(radio => {
+  radio.addEventListener('change', actualizarEditorReadersDocumento);
+});
+
+// Vista previa de portada
+$('docReaderCover')?.addEventListener('change', function () {
+  const file = this.files?.[0];
+  const preview = $('docReaderCoverPreview');
+
+  if (!file || !preview) return;
+
+  if (docReaderCoverObjectURL) {
+    URL.revokeObjectURL(docReaderCoverObjectURL);
+  }
+
+  docReaderCoverObjectURL = URL.createObjectURL(file);
+
+  preview.innerHTML = `
+    <div style="text-align:center;">
+      <img src="${docReaderCoverObjectURL}"
+           style="max-width:190px;max-height:250px;
+                  object-fit:contain;border-radius:10px;
+                  box-shadow:0 4px 14px rgba(0,0,0,.15);">
+      <p style="font-size:.8rem;color:#64748b;margin-top:7px;">
+        ${escapeHTML(file.name)}
+      </p>
+    </div>
+  `;
+});
+
+// Dividir el texto en páginas
+function generarPaginasReaderDocumento(texto) {
+  const palabras = String(texto || '').trim().split(/\s+/);
+  const paginas = [];
+  const palabrasPorPagina = 180;
+
+  for (let i = 0; i < palabras.length; i += palabrasPorPagina) {
+    paginas.push(
+      palabras.slice(i, i + palabrasPorPagina).join(' ')
+    );
+  }
+
+  return paginas;
+}
+
+// Dibujar la página actual
+function mostrarPaginaReaderDocumento() {
+  const preview = $('docReaderPreview');
+  const numero = $('docReaderPageNumber');
+
+  if (!preview) return;
+
+  if (!docReaderPaginas.length) {
+    preview.innerHTML = `
+      <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
+        La vista previa aparecerá aquí.
+      </div>
+    `;
+    if (numero) numero.textContent = 'Página 0';
+    return;
+  }
+
+  const contenido = docReaderPaginas[docReaderPaginaActual] || '';
+
+  preview.innerHTML = `
+    <div style="min-height:320px;white-space:pre-wrap;
+                line-height:1.8;color:#334155;
+                font-family:Georgia,serif;font-size:1rem;">
+      ${escapeHTML(contenido)}
+    </div>
+  `;
+
+  if (numero) {
+    numero.textContent =
+      `Página ${docReaderPaginaActual + 1} de ${docReaderPaginas.length}`;
+  }
+
+  const anterior = $('docReaderPrev');
+  const siguiente = $('docReaderNext');
+
+  if (anterior) anterior.disabled = docReaderPaginaActual === 0;
+  if (siguiente) siguiente.disabled =
+    docReaderPaginaActual >= docReaderPaginas.length - 1;
+}
+
+// Actualizar vista previa cuando se edite el texto
+$('docReaderText')?.addEventListener('input', function () {
+  docReaderPaginas = generarPaginasReaderDocumento(this.value);
+  docReaderPaginaActual = 0;
+  mostrarPaginaReaderDocumento();
+});
+
+// Navegación
+$('docReaderPrev')?.addEventListener('click', function () {
+  if (docReaderPaginaActual > 0) {
+    docReaderPaginaActual--;
+    mostrarPaginaReaderDocumento();
+  }
+});
+
+$('docReaderNext')?.addEventListener('click', function () {
+  if (docReaderPaginaActual < docReaderPaginas.length - 1) {
+    docReaderPaginaActual++;
+    mostrarPaginaReaderDocumento();
+  }
+});
+
+// Estado inicial
+actualizarEditorReadersDocumento();
+
   // ─── Drag & Drop ───
   function setupDragDrop() {
     const dropZone = $('dropZoneDoc');
@@ -19396,16 +19593,52 @@ document.querySelectorAll(
     console.log('✅ Archivo cargado:', file.name);
   }
 
-  function quitarArchivo() {
-    archivoActual = null;
-    textoExtraido = '';
-    preguntasGeneradas = [];
-    $('docArchivoCargado').style.display = 'none';
-    $('docPreviewPreguntas').style.display = 'none';
-    $('docImportFile').value = '';
-    ocultarProgreso();
-    if ($('docProgresoPaso')) $('docProgresoPaso').textContent = '';
+function quitarArchivo() {
+  archivoActual = null;
+  textoExtraido = '';
+  preguntasGeneradas = [];
+
+  // Limpiar archivo importado
+  $('docArchivoCargado').style.display = 'none';
+  $('docPreviewPreguntas').style.display = 'none';
+  $('docImportFile').value = '';
+
+  // Limpiar portada de Readers
+  if (docReaderCoverObjectURL) {
+    URL.revokeObjectURL(docReaderCoverObjectURL);
+    docReaderCoverObjectURL = null;
   }
+
+  if ($('docReaderCover')) {
+    $('docReaderCover').value = '';
+  }
+
+  if ($('docReaderCoverPreview')) {
+    $('docReaderCoverPreview').innerHTML = '';
+  }
+
+  // Limpiar texto de lectura
+  if ($('docReaderText')) {
+    $('docReaderText').value = '';
+  }
+
+  // Reiniciar paginación
+  docReaderPaginaActual = 0;
+  docReaderPaginas = [];
+
+  mostrarPaginaReaderDocumento();
+
+  // Restablecer navegación
+  if ($('docReaderPrev')) $('docReaderPrev').disabled = true;
+  if ($('docReaderNext')) $('docReaderNext').disabled = true;
+
+  // Limpiar progreso
+  ocultarProgreso();
+
+  if ($('docProgresoPaso')) {
+    $('docProgresoPaso').textContent = '';
+  }
+}
 
   // ─── Extraer texto de PDF (usando PDF.js) ───
   async function extraerTextoPDF(file) {
@@ -19704,6 +19937,22 @@ if (correcta === -1) {
       }
 
       textoExtraido = texto;
+     // Si el tipo seleccionado es Readers,
+// copiar el texto extraído al editor de lectura.
+const tipoDocumento = document.querySelector(
+  'input[name="docTipoExamen"]:checked'
+)?.value;
+
+if (tipoDocumento === 'readers') {
+  const readerText = $('docReaderText');
+
+  if (readerText) {
+    readerText.value = textoExtraido;
+    docReaderPaginas = generarPaginasReaderDocumento(textoExtraido);
+    docReaderPaginaActual = 0;
+    mostrarPaginaReaderDocumento();
+  }
+}
       mostrarProgreso('Analizando contenido...', 60);
 
       // 2. Generar preguntas
@@ -19834,6 +20083,37 @@ if (correcta === -1) {
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Publicando...'; }
 
     try {
+     // =====================================================
+// DATOS ADICIONALES PARA READERS
+// =====================================================
+
+let readerCoverUrl = null;
+let readerText = null;
+
+if (tipoExamen === 'readers') {
+
+  const coverFile = $('docReaderCover')?.files?.[0];
+
+  readerText = $('docReaderText')?.value?.trim() || '';
+
+  if (!coverFile) {
+    throw new Error('Debes seleccionar una portada para Readers.');
+  }
+
+  if (!readerText) {
+    throw new Error('Debes ingresar el texto de lectura para Readers.');
+  }
+
+  // Subir la portada a Supabase Storage
+  readerCoverUrl = await procesarImagen(
+    coverFile,
+    'readers-portadas'
+  );
+
+  if (!readerCoverUrl) {
+    throw new Error('No se pudo guardar la portada de Readers.');
+  }
+}
       const fechaPub = new Date().toISOString().slice(0, 10);
       const preguntasFinales = JSON.parse(JSON.stringify(preguntasGeneradas));
 
@@ -19896,6 +20176,8 @@ if (correcta === -1) {
           fechaFin: null,
           tipoExamen,
           criterio,
+         readerCover: tipoExamen === 'readers' ? readerCoverUrl : null,
+readerText: tipoExamen === 'readers' ? readerText : null,
           calendarEventId: (state.assignments.find(a => a.id === asgId)?.calendarEventId) || null  // 🆕
         });
 
