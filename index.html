@@ -1259,7 +1259,8 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <button class="dash-tab" data-atab="asistencia">📅 Mi asistencia</button>
        <button class="dash-tab activo" data-atab="calificaciones">📊 Mis calificaciones</button>
        <button class="dash-tab" data-atab="examenes">📝 Examen final</button>
-       <button class="dash-tab" data-atab="online_workbook">💻 Online Workbook</button>       
+       <button class="dash-tab" data-atab="online_workbook">💻 Online Workbook</button>
+       <button class="dash-tab" data-atab="readers">📗 Readers</button>
         <button class="dash-tab" data-atab="reportcard">📄 Recojo de Report Card</button> 
       </div>
       <div class="dash-contenido">
@@ -1398,6 +1399,15 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">Revisa los Online Workbooks programados por tu docente. Aquí verás las fechas, el estado y tu nota.</p>
           <div id="studentOnlineWorkbookLista"></div>
         </div>
+       <div class="panel" id="panel-readers">
+  <h4 style="color:var(--azul);margin-bottom:8px;font-size:1rem;font-weight:800;">
+    📗 Readers
+  </h4>
+  <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">
+    Revisa los exámenes Readers asignados por tu docente, sus fechas y tus resultados.
+  </p>
+  <div id="studentReadersLista"></div>
+</div>
         
       </div> <!-- Cierra dash-contenido -->
     </div> <!-- Cierra dashboardAlumno -->
@@ -2072,10 +2082,18 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <input type="radio" name="docTipoExamen" value="final_exam" checked style="width:17px;height:17px;accent-color:var(--azul-medio);">
             🎯 Examen Final
           </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--morado);">
+           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--morado);">
             <input type="radio" name="docTipoExamen" value="online_workbook" style="width:17px;height:17px;accent-color:var(--morado);">
             💻 Online Workbook
           </label>
+
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:.9rem;color:#0891b2;">
+            <input type="radio"
+                   name="docTipoExamen"
+                   value="readers"
+                   style="width:17px;height:17px;accent-color:#0891b2;">
+            📗 Readers
+          </label> 
         </div>
       </div>
 
@@ -18527,7 +18545,128 @@ function abrirExamenDesdeOW(examId) {
 })();
 
 console.log("✅ Tab Online Workbook del alumno cargado.");
+ 
+// ============================================================
+// READERS — Portal del Alumno
+// ============================================================
+function renderStudentReaders() {
+  if (!currentStudentCode) return;
+
+  const cont = document.getElementById("studentReadersLista");
+  if (!cont) return;
+
+  const grupos = (typeof getStudentGroups === "function"
+    ? getStudentGroups(currentStudentCode)
+    : []).filter(g => !g.cerrado);
+
+  const groupIds = grupos.map(g => g.id);
+
+  if (!groupIds.length) {
+    cont.innerHTML = '<div class="empty-state">🔒 No tienes grupos activos.</div>';
+    return;
+  }
+
+  const exams = (state.exams || []).filter(ex =>
+    ex.tipoExamen === "readers" &&
+    (!ex.grupoId || groupIds.includes(ex.grupoId))
+  );
+
+  if (!exams.length) {
+    cont.innerHTML = '<div class="empty-state">📭 Todavía no tienes exámenes Readers asignados.</div>';
+    return;
+  }
+
+  let html = "";
+
+  exams.sort((a, b) =>
+    (b.fechaPublicacion || "").localeCompare(a.fechaPublicacion || "")
+  );
+
+  exams.forEach(ex => {
+    const result = state.examResults?.[ex.id]?.[currentStudentCode];
+    const maxIntentos = ex.intentosPermitidos || 1;
+    const realizados = result?.intentos || (result ? 1 : 0);
+    const puedeReintentar = result && realizados < maxIntentos;
+    const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
+
+    let acciones = "";
+
+    if (!result) {
+      acciones = `<button class="btn btn-mini btn-verde"
+        data-readers-start="${ex.id}">▶️ Iniciar Readers</button>`;
+    } else {
+      acciones = `
+        <div style="text-align:right;">
+          <strong style="color:var(--verde);">✅ Completado</strong>
+          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
+            ${result.nota} / 20
+          </div>
+          <small>Intento ${realizados} de ${maxIntentos}</small>
+          ${puedeReintentar ? `
+            <button class="btn btn-mini btn-azul"
+              data-readers-start="${ex.id}">
+              🔄 Reintentar
+            </button>` : ""}
+        </div>`;
+    }
+
+    html += `
+      <div class="exam-link-card" style="align-items:center;">
+        <div class="exam-link-info">
+          <h4>📗 ${ex.nombre}</h4>
+          <p>${grupo?.nombre || "—"}</p>
+          <small>
+            📅 ${ex.fechaPublicacion ? formatearFecha(ex.fechaPublicacion) : "—"}
+            · ${ex.preguntas?.length || 0} preguntas
+            · ${maxIntentos} intento(s)
+          </small>
+        </div>
+        <div class="exam-link-actions">
+          ${acciones}
+        </div>
+      </div>`;
+  });
+
+  cont.innerHTML = html;
+
+ cont.querySelectorAll("[data-readers-start]").forEach(btn => {
+  btn.addEventListener("click", () => {
+
+    // Cambiar a la pestaña donde funciona el reproductor de exámenes
+    document.querySelectorAll('#dashboardAlumno .dash-tab')
+      .forEach(t => t.classList.remove("activo"));
+
+    document.querySelectorAll('#dashboardAlumno .panel')
+      .forEach(p => p.classList.remove("activo"));
+
+    const tabBtn = document.querySelector(
+      '#dashboardAlumno [data-atab="examenes"]'
+    );
+
+    if (tabBtn) tabBtn.classList.add("activo");
+
+    const panel = document.getElementById("panel-examenes");
+    if (panel) panel.classList.add("activo");
+
+    // Iniciar el examen Readers
+    if (typeof iniciarExamen === "function") {
+      iniciarExamen(btn.dataset.readersStart);
+    }
+
+  });
+});
+}
+
+// Activar Readers al entrar en su pestaña
+document.querySelectorAll(
+  '#dashboardAlumno [data-atab="readers"]'
+).forEach(tab => {
+  tab.addEventListener("click", () => {
+    setTimeout(renderStudentReaders, 50);
+  });
+});
 </script>
+
 <!-- ============================================================
      FIN ONLINE WORKBOOK
      ============================================================ -->
@@ -19285,7 +19424,9 @@ if (correcta === -1) {
     const nombre = $('docNombreExamen').value.trim();
     const intentos = parseInt($('docIntentos').value, 10) || 1;
     const tipoExamen = document.querySelector('input[name="docTipoExamen"]:checked')?.value || 'final_exam';
-    const criterio = tipoExamen === 'online_workbook' ? 'online_homework' : 'final_exam';
+    const criterio = tipoExamen === 'online_workbook'
+  ? 'online_homework'
+  : tipoExamen;
 
     const cbsMarcados = Array.from(document.querySelectorAll('.doc-grupo-cb:checked')).map(cb => cb.value);
     if (cbsMarcados.length === 0) {
