@@ -19680,17 +19680,16 @@ function quitarArchivo() {
 function extraerTextoLecturaDocumento(texto) {
   let t = String(texto || '')
     .replace(/\r\n?/g, '\n')
-    .replace(/ﬁ/g, 'fi')
-    .replace(/ﬂ/g, 'fl')
-    .replace(/ﬀ/g, 'ff')
+    .replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl').replace(/ﬀ/g, 'ff')
     .replace(/[–—]/g, '-')
-    .replace(/\u00a0/g, ' ');
+    .replace(/\u00a0/g, ' ')
+    // Reconstruir saltos que el PDF suele eliminar
+    .replace(/([.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g, '$1\n')
+    .replace(/\s{3,}/g, '\n\n');
 
-  // Detectar si existe una clave de respuestas al final,
-  // utilizando los mismos criterios del generador.
+  // ── 1) Quitar Answer Key del final (si existe) ──
   const keyMarkerRe =
-    /\n\s*(?:ANSWER\s*KEY|CLAVE\s+DE\s+RESPUESTAS|ANSWERS|SOLUCIONARIO)\s*[:\-\n]/i;
-
+    /\n\s*(?:ANSWER\s*KEY|CLAVE\s+DE\s+RESPUESTAS|ANSWERS|SOLUCIONARIO|ANSWER\s*SHEET)\s*[:\-\n]/i;
   const keyMatch = t.match(keyMarkerRe);
   let tieneClaveRespuestas = false;
 
@@ -19700,70 +19699,87 @@ function extraerTextoLecturaDocumento(texto) {
     const resRe = /(\d{1,3})\s*[\.\)\-\:]?\s*([A-Da-d])(?=\s|$|[\d.,;])/g;
     const respuestas = (despues.match(resRe) || []).length;
 
-    if (respuestas >= 3 && keyIdx > t.length * 0.6) {
+    if (respuestas >= 2 && keyIdx > t.length * 0.45) {
       t = t.slice(0, keyIdx);
       tieneClaveRespuestas = true;
     }
   }
 
-  // Reconstruir los saltos de línea que el PDF pudo eliminar
-  // después de Answer: B, Respuesta: C, etc.
-  t = t.replace(
-    /((?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?)\s+(?=(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:]))/gi,
-    '$1\n'
-  );
+  // ── 2) Marcadores explícitos de “inicio de preguntas” ──
+  const marcadoresPreguntas = [
+    /\n\s*(?:COMPREHENSION\s+QUESTIONS|READING\s+COMPREHENSION\s+QUESTIONS|QUESTIONS?\s*(?:ABOUT|ON|FOR)?\s*(?:THE\s+)?(?:TEXT|PASSAGE|READING)?)\s*[:\.]?\s*\n/i,
+    /\n\s*(?:Answer\s+the\s+following\s+questions|Now\s+answer\s+the\s+questions|Questions?\s+follow|Read\s+and\s+answer)\s*[:\.]?\s*\n/i,
+    /\n\s*(?:PREGUNTAS\s+(?:DE\s+COMPRENSI[ÓO]N|SOBRE\s+LA\s+LECTURA)|COMPRENSI[ÓO]N\s+LECTORA)\s*[:\.]?\s*\n/i,
+    /\n\s*(?:Part\s+[A-D2-9]|Section\s+[A-D2-9]|Exercise\s+\d+)\s*[:\.]?\s*\n/i
+  ];
 
-  // Buscar los posibles inicios de preguntas.
+  for (const re of marcadoresPreguntas) {
+    const m = t.match(re);
+    if (m && m.index > 80) {          // no cortar al inicio del documento
+      console.log('📗 Corte por marcador de preguntas:', m[0].trim());
+      return limpiarLectura(t.slice(0, m.index));
+    }
+  }
+
+  // ── 3) Buscar el primer bloque que realmente sea una pregunta ──
+  //    Criterio principal: número + ≥3 opciones A/B/C/D
+  //    (la respuesta YA NO es obligatoria para localizar el corte)
   const inicioPreguntaRe =
     /(?:^|\n)\s*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:])/gim;
 
   const candidatos = [];
   let m;
-
   while ((m = inicioPreguntaRe.exec(t)) !== null) {
     const desplazamiento = m[0].search(/\S/);
     candidatos.push(m.index + desplazamiento);
   }
 
-  // Comprobar que el candidato realmente tenga estructura
-  // de pregunta y no sea simplemente un número de la lectura.
   for (let i = 0; i < candidatos.length; i++) {
     const inicio = candidatos[i];
-    const fin = candidatos[i + 1] ?? t.length;
-    const bloque = t.slice(inicio, fin);
+    // Miramos un tramo razonable después del número
+    const ventana = t.slice(inicio, Math.min(inicio + 900, t.length));
 
-    // Contar opciones distintas: A, B, C y D.
-    const opcionesEncontradas = new Set();
-    const opcionRe =
-      /(?:^|\s+|\(|\[)([A-Da-d])\s*[\)\]\.\:\-]/g;
-
+    // Contar letras de opción distintas
+    const opciones = new Set();
+    const opcionRe = /(?:^|\s+|\(|\[)([A-Da-d])\s*[\)\]\.\:\-]/g;
     let op;
-
-    while ((op = opcionRe.exec(bloque)) !== null) {
-      opcionesEncontradas.add(op[1].toUpperCase());
+    while ((op = opcionRe.exec(ventana)) !== null) {
+      opciones.add(op[1].toUpperCase());
     }
 
-    const tieneTresOpciones = opcionesEncontradas.size >= 3;
+    const tieneOpciones = opciones.size >= 3;
 
+    // Señales extra de que es pregunta real (no un “1.” del texto)
     const tieneRespuestaInline =
-      /(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?/i.test(bloque);
+      /(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d]/i.test(ventana);
+    const pareceEnunciado =
+      /[?¿]|choose|select|according\s+to|the\s+text|the\s+passage|what\s+|which\s+|who\s+|where\s+|when\s+|why\s+|how\s+/i.test(ventana);
 
-    const tieneRespuesta =
-      tieneRespuestaInline || tieneClaveRespuestas;
+    // Aceptamos el corte si:
+    //  - tiene ≥3 opciones  Y  (respuesta inline  O  answer key  O  lenguaje de pregunta)
+    if (tieneOpciones && (tieneRespuestaInline || tieneClaveRespuestas || pareceEnunciado)) {
+      // Evitar cortar demasiado pronto: el bloque de lectura debe tener cierta longitud
+      if (inicio < 120) continue;
 
-    if (tieneTresOpciones && tieneRespuesta) {
-      console.log('📗 Inicio de preguntas detectado en posición:', inicio);
-      return t.slice(0, inicio).trim();
+      console.log('📗 Inicio de preguntas detectado en posición:', inicio,
+                  '| opciones:', [...opciones].join(','),
+                  '| respuesta?', tieneRespuestaInline || tieneClaveRespuestas);
+      return limpiarLectura(t.slice(0, inicio));
     }
   }
 
-  console.warn(
-    '⚠️ No se pudo identificar con seguridad el inicio de las preguntas. Se conservará el texto completo.'
-  );
-
-  return String(texto || '').trim();
+  // ── 4) Fallback: si no hay preguntas claras, devolver todo ──
+  console.warn('⚠️ No se pudo separar la lectura de las preguntas con seguridad.');
+  return limpiarLectura(t);
 }
 
+/** Quita instrucciones finales típicas y espacios sobrantes */
+function limpiarLectura(txt) {
+  return String(txt || '')
+    .replace(/\n\s*(?:Now\s+answer|Answer\s+the\s+following|Questions?\s+follow|Read\s+the\s+text\s+and\s+answer)[\s\S]*$/i, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 function generarPreguntas(texto, cantidad) {
   // ═══════════════════════════════════════════════════════
   // 1) NORMALIZAR: limpiar caracteres y ruido
@@ -20020,33 +20036,49 @@ if (correcta === -1) {
         texto = await extraerTextoTXT(archivoActual);
       }
 
-      if (!texto || texto.trim().length < 50) {
+          if (!texto || texto.trim().length < 50) {
         throw new Error('El documento no tiene suficiente texto para generar preguntas.');
       }
 
       textoExtraido = texto;
-     // Si el tipo seleccionado es Readers,
-// copiar el texto extraído al editor de lectura.
-const tipoDocumento = document.querySelector(
-  'input[name="docTipoExamen"]:checked'
-)?.value;
 
+      const tipoDocumento = document.querySelector(
+        'input[name="docTipoExamen"]:checked'
+      )?.value;
 
-if (tipoDocumento === 'readers') {
-  const readerText = $('docReaderText');
+      let textoParaPreguntas = textoExtraido;
+      let textoLectura = '';
 
-  if (readerText) {
-    // Separar la lectura de las preguntas automáticamente.
-    const textoLectura = extraerTextoLecturaDocumento(textoExtraido);
+      if (tipoDocumento === 'readers') {
+        const readerText = $('docReaderText');
+        if (readerText) {
+          textoLectura = extraerTextoLecturaDocumento(textoExtraido);
+          readerText.value = textoLectura;
 
-    readerText.value = textoLectura;
+          // Texto que queda DESPUÉS de la lectura → solo preguntas
+          if (textoLectura && textoExtraido.startsWith(textoLectura.slice(0, 40))) {
+            textoParaPreguntas = textoExtraido.slice(textoLectura.length).trim();
+          } else {
+            // fallback: quitar el tramo de lectura por longitud
+            const idx = textoExtraido.indexOf(textoLectura.slice(-60));
+            if (idx > 0) {
+              textoParaPreguntas = textoExtraido.slice(idx + 60).trim();
+            }
+          }
 
-    // Actualizar la paginación usando solamente la lectura.
-    docReaderPaginas = generarPaginasReaderDocumento(textoLectura);
-    docReaderPaginaActual = 0;
-    mostrarPaginaReaderDocumento();
-  }
-}
+          docReaderPaginas = generarPaginasReaderDocumento(textoLectura);
+          docReaderPaginaActual = 0;
+          mostrarPaginaReaderDocumento();
+        }
+      } else {
+        // También intentamos separar por si el documento trae lectura
+        // (útil para exámenes de comprensión aunque no sean “Readers”)
+        textoLectura = extraerTextoLecturaDocumento(textoExtraido);
+        if (textoLectura && textoLectura.length > 80 &&
+            textoLectura.length < textoExtraido.length * 0.85) {
+          textoParaPreguntas = textoExtraido.slice(textoLectura.length).trim() || textoExtraido;
+        }
+      }
 
       mostrarProgreso('Analizando contenido...', 60);
 
@@ -20054,8 +20086,9 @@ if (tipoDocumento === 'readers') {
       await new Promise(r => setTimeout(r, 400)); // pausa visual
       mostrarProgreso('Generando preguntas...', 85);
 
-      preguntasGeneradas = generarPreguntas(texto, cantidad);
-
+      // ¡Importante! Solo las preguntas, no la lectura
+      preguntasGeneradas = generarPreguntas(textoParaPreguntas, cantidad);
+ 
       if (preguntasGeneradas.length === 0) {
         throw new Error('No se pudieron generar preguntas. El documento puede tener muy poco texto útil.');
       }
