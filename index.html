@@ -19723,101 +19723,58 @@ function quitarArchivo() {
   }
 
   // ─── Generar preguntas a partir del texto ───
- 
-function extraerTextoLecturaDocumento(texto) {
-  let t = String(texto || '')
+
+/** Devuelve la posición (en el texto ORIGINAL) donde empiezan las preguntas, o -1 */
+function encontrarInicioPreguntas(texto) {
+  const t = String(texto || '');
+
+  // 1) Marcadores explícitos de "aquí empiezan las preguntas"
+  const marcadores = [
+    /(?:READING\s+COMPREHENSION\s+QUESTIONS|COMPREHENSION\s+QUESTIONS|Answer\s+the\s+following\s+questions|Now\s+answer\s+the\s+questions|PREGUNTAS\s+DE\s+COMPRENSI[ÓO]N|COMPRENSI[ÓO]N\s+LECTORA)\s*[:\.]?/i
+  ];
+  for (const re of marcadores) {
+    const m = t.match(re);
+    if (m && m.index > 80) return m.index;
+  }
+
+  // 2) Primera pregunta: "1." / "1)" / "Question 1" / "Q1"
+  //    (NO exige salto de línea; sirve para texto pegado en una sola línea)
+  const reInicio = /(?:^|[\s.!?"”'’)])((?:Question\s+|Q\s*)?1)\s*[\.\)\:]\s+(?=\S)/gi;
+  let m;
+  while ((m = reInicio.exec(t)) !== null) {
+    const idx = m.index + m[0].indexOf(m[1]);   // posición exacta del "1"
+    if (idx < 80) continue;                      // evita títulos al inicio
+
+    // Validar: debe tener opciones A/B/C(/D) cerca
+    const ventana = t.slice(idx, idx + 900);
+    const letras = new Set();
+    const reOp = /(?:^|\s|\(|\[)([A-D])\s*[\)\]\.\:\-]|(?:^|\s|\()([a-d])\s*[\)\]]/g;
+    let o;
+    while ((o = reOp.exec(ventana)) !== null) {
+      letras.add((o[1] || o[2]).toUpperCase());
+    }
+    if (letras.size >= 3) return idx;
+  }
+
+  return -1; // no se pudo determinar
+}
+
+/** Limpieza cosmética SOLO de la lectura (ya recortada) */
+function formatearLectura(txt) {
+  return String(txt || '')
     .replace(/\r\n?/g, '\n')
     .replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl').replace(/ﬀ/g, 'ff')
-    .replace(/[–—]/g, '-')
     .replace(/\u00a0/g, ' ')
-    // Reconstruir saltos que el PDF suele eliminar
-    .replace(/([.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g, '$1\n')
-    .replace(/\s{3,}/g, '\n\n');
-
-  // ── 1) Quitar Answer Key del final (si existe) ──
-  const keyMarkerRe =
-    /\n\s*(?:ANSWER\s*KEY|CLAVE\s+DE\s+RESPUESTAS|ANSWERS|SOLUCIONARIO|ANSWER\s*SHEET)\s*[:\-\n]/i;
-  const keyMatch = t.match(keyMarkerRe);
-  let tieneClaveRespuestas = false;
-
-  if (keyMatch) {
-    const keyIdx = keyMatch.index;
-    const despues = t.slice(keyIdx);
-    const resRe = /(\d{1,3})\s*[\.\)\-\:]?\s*([A-Da-d])(?=\s|$|[\d.,;])/g;
-    const respuestas = (despues.match(resRe) || []).length;
-
-    if (respuestas >= 2 && keyIdx > t.length * 0.45) {
-      t = t.slice(0, keyIdx);
-      tieneClaveRespuestas = true;
-    }
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+function extraerTextoLecturaDocumento(texto) {
+  const idx = encontrarInicioPreguntas(texto);
+  if (idx <= 0) {
+    console.warn('⚠️ No se encontró el inicio de las preguntas; se devuelve vacío para que lo revises.');
+    return '';
   }
-
-  // ── 2) Marcadores explícitos de “inicio de preguntas” ──
-  const marcadoresPreguntas = [
-    /\n\s*(?:COMPREHENSION\s+QUESTIONS|READING\s+COMPREHENSION\s+QUESTIONS|QUESTIONS?\s*(?:ABOUT|ON|FOR)?\s*(?:THE\s+)?(?:TEXT|PASSAGE|READING)?)\s*[:\.]?\s*\n/i,
-    /\n\s*(?:Answer\s+the\s+following\s+questions|Now\s+answer\s+the\s+questions|Questions?\s+follow|Read\s+and\s+answer)\s*[:\.]?\s*\n/i,
-    /\n\s*(?:PREGUNTAS\s+(?:DE\s+COMPRENSI[ÓO]N|SOBRE\s+LA\s+LECTURA)|COMPRENSI[ÓO]N\s+LECTORA)\s*[:\.]?\s*\n/i,
-    /\n\s*(?:Part\s+[A-D2-9]|Section\s+[A-D2-9]|Exercise\s+\d+)\s*[:\.]?\s*\n/i
-  ];
-
-  for (const re of marcadoresPreguntas) {
-    const m = t.match(re);
-    if (m && m.index > 80) {          // no cortar al inicio del documento
-      console.log('📗 Corte por marcador de preguntas:', m[0].trim());
-      return limpiarLectura(t.slice(0, m.index));
-    }
-  }
-
-  // ── 3) Buscar el primer bloque que realmente sea una pregunta ──
-  //    Criterio principal: número + ≥3 opciones A/B/C/D
-  //    (la respuesta YA NO es obligatoria para localizar el corte)
-  const inicioPreguntaRe =
-    /(?:^|\n)\s*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:])/gim;
-
-  const candidatos = [];
-  let m;
-  while ((m = inicioPreguntaRe.exec(t)) !== null) {
-    const desplazamiento = m[0].search(/\S/);
-    candidatos.push(m.index + desplazamiento);
-  }
-
-  for (let i = 0; i < candidatos.length; i++) {
-    const inicio = candidatos[i];
-    // Miramos un tramo razonable después del número
-    const ventana = t.slice(inicio, Math.min(inicio + 900, t.length));
-
-    // Contar letras de opción distintas
-    const opciones = new Set();
-    const opcionRe = /(?:^|\s+|\(|\[)([A-Da-d])\s*[\)\]\.\:\-]/g;
-    let op;
-    while ((op = opcionRe.exec(ventana)) !== null) {
-      opciones.add(op[1].toUpperCase());
-    }
-
-    const tieneOpciones = opciones.size >= 3;
-
-    // Señales extra de que es pregunta real (no un “1.” del texto)
-    const tieneRespuestaInline =
-      /(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d]/i.test(ventana);
-    const pareceEnunciado =
-      /[?¿]|choose|select|according\s+to|the\s+text|the\s+passage|what\s+|which\s+|who\s+|where\s+|when\s+|why\s+|how\s+/i.test(ventana);
-
-    // Aceptamos el corte si:
-    //  - tiene ≥3 opciones  Y  (respuesta inline  O  answer key  O  lenguaje de pregunta)
-    if (tieneOpciones && (tieneRespuestaInline || tieneClaveRespuestas || pareceEnunciado)) {
-      // Evitar cortar demasiado pronto: el bloque de lectura debe tener cierta longitud
-      if (inicio < 120) continue;
-
-      console.log('📗 Inicio de preguntas detectado en posición:', inicio,
-                  '| opciones:', [...opciones].join(','),
-                  '| respuesta?', tieneRespuestaInline || tieneClaveRespuestas);
-      return limpiarLectura(t.slice(0, inicio));
-    }
-  }
-
-  // ── 4) Fallback: si no hay preguntas claras, devolver todo ──
-  console.warn('⚠️ No se pudo separar la lectura de las preguntas con seguridad.');
-  return limpiarLectura(t);
+  return limpiarLectura(formatearLectura(String(texto).slice(0, idx)));
 }
 
 /** Quita instrucciones finales típicas y espacios sobrantes */
@@ -20093,37 +20050,33 @@ if (correcta === -1) {
         'input[name="docTipoExamen"]:checked'
       )?.value;
 
+          const tipoDocumento = document.querySelector(
+        'input[name="docTipoExamen"]:checked'
+      )?.value;
+
       let textoParaPreguntas = textoExtraido;
       let textoLectura = '';
 
       if (tipoDocumento === 'readers') {
+        const idxPreg = encontrarInicioPreguntas(textoExtraido);
+
+        if (idxPreg > 0) {
+          textoLectura = limpiarLectura(
+            formatearLectura(textoExtraido.slice(0, idxPreg))
+          );
+          // Las preguntas empiezan exactamente en el "1."
+          textoParaPreguntas = textoExtraido.slice(idxPreg).trim();
+        } else {
+          console.warn('⚠️ No se detectó dónde empiezan las preguntas.');
+          alert('No pude separar la lectura de las preguntas automáticamente.\nPega o edita el texto de lectura manualmente en el panel.');
+        }
+
         const readerText = $('docReaderText');
         if (readerText) {
-          textoLectura = extraerTextoLecturaDocumento(textoExtraido);
           readerText.value = textoLectura;
-
-          // Texto que queda DESPUÉS de la lectura → solo preguntas
-          if (textoLectura && textoExtraido.startsWith(textoLectura.slice(0, 40))) {
-            textoParaPreguntas = textoExtraido.slice(textoLectura.length).trim();
-          } else {
-            // fallback: quitar el tramo de lectura por longitud
-            const idx = textoExtraido.indexOf(textoLectura.slice(-60));
-            if (idx > 0) {
-              textoParaPreguntas = textoExtraido.slice(idx + 60).trim();
-            }
-          }
-
           docReaderPaginas = generarPaginasReaderDocumento(textoLectura);
           docReaderPaginaActual = 0;
           mostrarPaginaReaderDocumento();
-        }
-      } else {
-        // También intentamos separar por si el documento trae lectura
-        // (útil para exámenes de comprensión aunque no sean “Readers”)
-        textoLectura = extraerTextoLecturaDocumento(textoExtraido);
-        if (textoLectura && textoLectura.length > 80 &&
-            textoLectura.length < textoExtraido.length * 0.85) {
-          textoParaPreguntas = textoExtraido.slice(textoLectura.length).trim() || textoExtraido;
         }
       }
 
