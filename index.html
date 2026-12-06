@@ -19676,6 +19676,94 @@ function quitarArchivo() {
   }
 
   // ─── Generar preguntas a partir del texto ───
+ 
+function extraerTextoLecturaDocumento(texto) {
+  let t = String(texto || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/ﬁ/g, 'fi')
+    .replace(/ﬂ/g, 'fl')
+    .replace(/ﬀ/g, 'ff')
+    .replace(/[–—]/g, '-')
+    .replace(/\u00a0/g, ' ');
+
+  // Detectar si existe una clave de respuestas al final,
+  // utilizando los mismos criterios del generador.
+  const keyMarkerRe =
+    /\n\s*(?:ANSWER\s*KEY|CLAVE\s+DE\s+RESPUESTAS|ANSWERS|SOLUCIONARIO)\s*[:\-\n]/i;
+
+  const keyMatch = t.match(keyMarkerRe);
+  let tieneClaveRespuestas = false;
+
+  if (keyMatch) {
+    const keyIdx = keyMatch.index;
+    const despues = t.slice(keyIdx);
+    const resRe = /(\d{1,3})\s*[\.\)\-\:]?\s*([A-Da-d])(?=\s|$|[\d.,;])/g;
+    const respuestas = (despues.match(resRe) || []).length;
+
+    if (respuestas >= 3 && keyIdx > t.length * 0.6) {
+      t = t.slice(0, keyIdx);
+      tieneClaveRespuestas = true;
+    }
+  }
+
+  // Reconstruir los saltos de línea que el PDF pudo eliminar
+  // después de Answer: B, Respuesta: C, etc.
+  t = t.replace(
+    /((?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?)\s+(?=(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:]))/gi,
+    '$1\n'
+  );
+
+  // Buscar los posibles inicios de preguntas.
+  const inicioPreguntaRe =
+    /(?:^|\n)\s*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:])/gim;
+
+  const candidatos = [];
+  let m;
+
+  while ((m = inicioPreguntaRe.exec(t)) !== null) {
+    const desplazamiento = m[0].search(/\S/);
+    candidatos.push(m.index + desplazamiento);
+  }
+
+  // Comprobar que el candidato realmente tenga estructura
+  // de pregunta y no sea simplemente un número de la lectura.
+  for (let i = 0; i < candidatos.length; i++) {
+    const inicio = candidatos[i];
+    const fin = candidatos[i + 1] ?? t.length;
+    const bloque = t.slice(inicio, fin);
+
+    // Contar opciones distintas: A, B, C y D.
+    const opcionesEncontradas = new Set();
+    const opcionRe =
+      /(?:^|\s+|\(|\[)([A-Da-d])\s*[\)\]\.\:\-]/g;
+
+    let op;
+
+    while ((op = opcionRe.exec(bloque)) !== null) {
+      opcionesEncontradas.add(op[1].toUpperCase());
+    }
+
+    const tieneTresOpciones = opcionesEncontradas.size >= 3;
+
+    const tieneRespuestaInline =
+      /(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?/i.test(bloque);
+
+    const tieneRespuesta =
+      tieneRespuestaInline || tieneClaveRespuestas;
+
+    if (tieneTresOpciones && tieneRespuesta) {
+      console.log('📗 Inicio de preguntas detectado en posición:', inicio);
+      return t.slice(0, inicio).trim();
+    }
+  }
+
+  console.warn(
+    '⚠️ No se pudo identificar con seguridad el inicio de las preguntas. Se conservará el texto completo.'
+  );
+
+  return String(texto || '').trim();
+}
+
 function generarPreguntas(texto, cantidad) {
   // ═══════════════════════════════════════════════════════
   // 1) NORMALIZAR: limpiar caracteres y ruido
@@ -19943,16 +20031,23 @@ const tipoDocumento = document.querySelector(
   'input[name="docTipoExamen"]:checked'
 )?.value;
 
+
 if (tipoDocumento === 'readers') {
   const readerText = $('docReaderText');
 
   if (readerText) {
-    readerText.value = textoExtraido;
-    docReaderPaginas = generarPaginasReaderDocumento(textoExtraido);
+    // Separar la lectura de las preguntas automáticamente.
+    const textoLectura = extraerTextoLecturaDocumento(textoExtraido);
+
+    readerText.value = textoLectura;
+
+    // Actualizar la paginación usando solamente la lectura.
+    docReaderPaginas = generarPaginasReaderDocumento(textoLectura);
     docReaderPaginaActual = 0;
     mostrarPaginaReaderDocumento();
   }
 }
+
       mostrarProgreso('Analizando contenido...', 60);
 
       // 2. Generar preguntas
