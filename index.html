@@ -19335,6 +19335,12 @@ document.querySelectorAll(
 
       if (!candidatos.length) {
         sel.innerHTML = opciones;
+             // 🆕 Preseleccionar el primer Readers sin examen
+      const primeroLibre = candidatos.find(c => !c.examenExistente);
+      if (primeroLibre) {
+        sel.value = `ev__${primeroLibre.fecha}__${primeroLibre.ev.id}`;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
         if (info) {
           info.innerHTML = `ℹ️ El grupo <strong>${grupo.nombre}</strong> no tiene eventos <strong>Readers 1 / 2 / 3</strong> en el calendario. Puedes crear uno nuevo o calendarizarlos primero.`;
           info.style.color = '#b45309';
@@ -22204,6 +22210,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     Array.from(sel.options).forEach(opt => {
       const val = opt.value;
       if (!val || val === '__nueva__') return;  // siempre mantener la opción "crear nueva"
+     if (val.startsWith('ev__')) return;
 
       const asg = (state.assignments || []).find(x => x.id === val);
       if (!asg || !asignacionSigueViva(asg)) {
@@ -22357,7 +22364,16 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         return;
       }
 
+       // 🆕 Evento de calendario (Readers)
+      if (value.startsWith('ev__')) {
+        const opt = eventSelect.selectedOptions[0];
+        nameInput.value = opt?.dataset.eventNombre || '';
+        ponerReadonly();
+        return;
+      }
+
       // Vincular a evaluación existente → nombre readonly
+           // Vincular a evaluación existente → nombre readonly
       const asg = (state.assignments || []).find(a => a.id === value);
       if (asg && asg.nombre) {
         // Quitamos el prefijo "📝 " si lo tiene
