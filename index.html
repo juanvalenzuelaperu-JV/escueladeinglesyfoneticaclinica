@@ -5863,7 +5863,7 @@ state.examResults[testActual.id][currentStudentCode] = {
     }[ch]));
   }
 
-  function showCompletionCertificate(exam, studentCode) {
+  function showCompletionCertificate(exam, studentCode, certificateWindow) {
     const student = state.students?.[studentCode];
     if (!student) return;
 
@@ -5929,17 +5929,10 @@ state.examResults[testActual.id][currentStudentCode] = {
       ? `${course} – ${level}`
       : course;
 
-    // Abrir ventana independiente
-    const certificateWindow = window.open(
-      "",
-      "_blank",
-      "width=480,height=650"
-    );
-
-    if (!certificateWindow) {
-      alert("Please allow pop-ups to view your completion certificate.");
-      return;
-    }
+// Usar la ventana que se abrió al iniciar el envío
+if (!certificateWindow || certificateWindow.closed) {
+  return;
+}
 
     certificateWindow.document.open();
     certificateWindow.document.write(`
@@ -6212,15 +6205,48 @@ state.examResults[testActual.id][currentStudentCode] = {
     certificateWindow.document.close();
   }
 
-  // Se ejecuta después del guardado original de la evaluación.
-  form.addEventListener("submit", function () {
-    if (!testActual || !currentStudentCode) return;
+ // Abrir la ventana durante la interacción directa del estudiante.
+// Se ejecuta antes del guardado original del formulario.
+let pendingCertificateWindow = null;
 
-    const exam = testActual;
-    const studentCode = currentStudentCode;
+form.addEventListener("submit", function () {
+  if (!testActual || !currentStudentCode) return;
 
-    showCompletionCertificate(exam, studentCode);
-  });
+  pendingCertificateWindow = window.open(
+    "",
+    "_blank",
+    "width=480,height=650"
+  );
+
+  if (!pendingCertificateWindow) {
+    alert("Please allow pop-ups to view your completion certificate.");
+  }
+}, true);
+
+// Completar el comprobante después de guardar la evaluación.
+form.addEventListener("submit", function () {
+  if (!testActual || !currentStudentCode) {
+    if (pendingCertificateWindow && !pendingCertificateWindow.closed) {
+      pendingCertificateWindow.close();
+    }
+    pendingCertificateWindow = null;
+    return;
+  }
+
+  const exam = testActual;
+  const studentCode = currentStudentCode;
+  const certificateWindow = pendingCertificateWindow;
+
+  pendingCertificateWindow = null;
+
+  if (!certificateWindow || certificateWindow.closed) return;
+
+  showCompletionCertificate(
+    exam,
+    studentCode,
+    certificateWindow
+  );
+});
 
   console.log("✅ Digital Completion Certificate enabled.");
 })();
