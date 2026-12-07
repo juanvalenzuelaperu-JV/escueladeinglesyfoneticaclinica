@@ -24248,15 +24248,8 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     const filtroDocenteCode = selDocente ? selDocente.value : '';
 
     // 🆕 SI NO HAY NINGÚN FILTRO SELECCIONADO, MOSTRAR MENSAJE
-    if (!filtroGrupoId && !filtroDocenteCode) {
-      if (badge) badge.style.display = 'none';
-      cont.innerHTML = `<div class="empty-state" style="padding:40px 20px; background:#f9fafb; border-radius:12px; border:1px dashed #cbd5e1; text-align:center; color:var(--gris);">
-        <div style="font-size:2.5rem; margin-bottom:10px;">🔍</div>
-        <strong>Selecciona un Grupo o Docente</strong><br>
-        <span style="font-size:.88rem;">Usa los filtros de arriba para ver los exámenes publicados.</span>
-      </div>`;
-      return;
-    }
+  const sinFiltro = (!filtroGrupoId && !filtroDocenteCode);
+if (sinFiltro && badge) badge.style.display = 'none';
 
     // Filtrar
     let exams = [...(state.exams || [])];
@@ -24289,6 +24282,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
     // Ordenar
     exams.sort((a, b) => (b.fechaPublicacion || "").localeCompare(a.fechaPublicacion || ""));
+   if (sinFiltro) exams = exams.slice(0, 5);
 
     // Renderizar
     if (!exams.length) {
