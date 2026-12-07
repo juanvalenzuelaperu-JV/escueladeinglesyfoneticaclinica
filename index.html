@@ -24232,8 +24232,43 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   }
 
   const _origRenderAdminExams = window.renderAdminExams;
-  
-  window.renderAdminExams = function () {
+
+ function pad2(n) { return String(n).padStart(2, '0'); }
+
+// Rango de fechas del ciclo vigente de un grupo
+function rangoCicloGrupo(g) {
+  const c = state.ciclosPorGrupo && state.ciclosPorGrupo[g.id];
+  if (c && c.inicio && c.fin) return { ini: c.inicio, fin: c.fin };
+
+  if (g.anio && g.mes) {
+    const y = parseInt(g.anio, 10), m = parseInt(g.mes, 10);
+    const ultimo = new Date(y, m, 0).getDate();
+    return { ini: `${y}-${pad2(m)}-01`, fin: `${y}-${pad2(m)}-${pad2(ultimo)}` };
+  }
+  return null; // grupo sin ciclo definido
+}
+
+// Fecha (YYYY-MM-DD) en que se creó el examen, sacada del id
+function fechaCreacionExamen(ex) {
+  const m = /exam_(\d+)/.exec(ex.id || '');
+  if (!m) return null;
+  const d = new Date(parseInt(m[1], 10));
+  if (isNaN(d)) return null;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+// ¿El examen pertenece al ciclo presente de su grupo?
+function examEnCicloActual(ex) {
+  const g = (state.groups || []).find(x => x.id === ex.grupoId);
+  if (!g || g.cerrado) return false;
+
+  const r = rangoCicloGrupo(g);
+  if (!r) return true; // sin ciclo definido: no lo ocultamos
+
+  const enRango = f => f && f >= r.ini && f <= r.fin;
+  return enRango(ex.fechaPublicacion) || enRango(fechaCreacionExamen(ex));
+}
+   window.renderAdminExams = function () {
     inyectarFiltrosUI();
     poblarDesplegables();
 
@@ -24260,6 +24295,8 @@ if (sinFiltro && badge) badge.style.display = 'none';
       const gruposDelDocente = (state.groups || []).filter(g => g.teacherCode === filtroDocenteCode).map(g => g.id);
       exams = exams.filter(ex => gruposDelDocente.includes(ex.grupoId));
     }
+ // Solo exámenes del ciclo presente de cada grupo
+exams = exams.filter(examEnCicloActual);
 
     // Badge
     if (badge) {
