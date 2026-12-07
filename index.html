@@ -20662,6 +20662,17 @@ if (correcta === -1) {
 
       // Separar lectura y preguntas desde la misma cadena normalizada.
       const separacion = separarLecturaYPreguntasDocumento(textoExtraido);
+     console.log('========== TEXTO EXTRAÍDO DEL DOCUMENTO ==========');
+console.log('Longitud:', textoExtraido.length);
+
+console.log('========== INICIO DEL DOCUMENTO ==========');
+console.log(textoExtraido.slice(0, 6000));
+
+console.log('========== FINAL DEL DOCUMENTO ==========');
+console.log(textoExtraido.slice(-3000));
+
+console.log('========== RESULTADO DE LA SEPARACIÓN ==========');
+console.log(separacion);
 
       if (tipoDocumento === 'readers') {
         const readerText = $('docReaderText');
