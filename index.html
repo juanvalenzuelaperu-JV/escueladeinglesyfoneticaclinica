@@ -20894,13 +20894,21 @@ function quitarArchivo() {
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     let texto = '';
 
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const strings = content.items.map(item => item.str).join(' ');
-      texto += strings + '\n\n';
-    }
-    return texto;
+   for (let i = 1; i <= pdf.numPages; i++) {
+  const page = await pdf.getPage(i);
+  const content = await page.getTextContent();
+
+  const strings = content.items.map(item => {
+    const contenido = item.str || '';
+
+    // Conserva los saltos de línea que PDF.js identifica.
+    return contenido + (item.hasEOL ? '\n' : ' ');
+  }).join('');
+
+  texto += strings + '\n\n';
+}
+
+return texto;
   }
 
   // ─── Extraer texto de DOCX (usando mammoth.js) ───
@@ -21079,37 +21087,69 @@ function generarPreguntas(texto, cantidad) {
       console.log(`⚠️ Se detectó "${keyMatch[0].trim()}" pero NO es answer key (respuestas: ${respuestas}, alFinal: ${estaAlFinal}). Se ignora.`);
     }
   }
-    // ═══════════════════════════════════════════════════════
-    // 3) DIVIDIR EN BLOQUES (v3 — combina 3 estrategias)
-    // ═══════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════
+// 3) DIVIDIR EN BLOQUES (v4 — separación por inicios reales)
+// ═══════════════════════════════════════════════════════
 
-    // Paso A: split por \n (lo que pdf.js rompió naturalmente)
-    let bloques = mainText.split(/\n(?=\s*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:]))/i);
+// Paso A: reconocer preguntas numeradas al inicio de una línea.
+// Esto evita confundir números dentro del enunciado con preguntas.
+const inicioPregunta =
+  /^[ \t]*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[.)\:])[ \t]*/gim;
 
-    // Paso B: sub-dividir cada bloque cortando DESPUÉS de "Answer: X"
-    // cuando le sigue un número de pregunta. Esto captura preguntas
-    // que pdf.js pegó en la misma línea que la respuesta anterior.
-    const expandidos = [];
-    for (const b of bloques) {
-      const subs = b.split(
-        /(?<=(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?)\s+(?=(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[\.\)\:]))/i
-      );
-      expandidos.push(...subs);
-    }
-    bloques = expandidos;
+const posiciones = [];
+let coincidencia;
 
-    // Paso C: si AÚN no llegamos a la cantidad esperada, aplicar
-    // split agresivo por " N. " seguido de mayúscula (más agresivo,
-    // pero cae en casos residuales como finales de oración sin "Answer:").
-    if (bloques.length < cantidad) {
-      const masExpandidos = [];
-      for (const b of bloques) {
-        const injected = b.replace(/(?<=[\.\?\!])\s+(\d{1,3})\s*[\.\)]\s+(?=[A-Z¿¡])/g, '\n$1. ');
-        const subs = injected.split(/\n(?=\s*\d{1,3}\s*[\.\)])/);
-        masExpandidos.push(...subs);
-      }
-      bloques = masExpandidos;
-    }
+while ((coincidencia = inicioPregunta.exec(mainText)) !== null) {
+  posiciones.push(coincidencia.index);
+
+  // Protección para evitar bucles con expresiones de longitud cero.
+  if (inicioPregunta.lastIndex === coincidencia.index) {
+    inicioPregunta.lastIndex++;
+  }
+}
+
+// Construir los bloques a partir de las posiciones encontradas.
+let bloques = [];
+
+if (posiciones.length > 0) {
+  if (posiciones[0] > 0) {
+    bloques.push(mainText.slice(0, posiciones[0]));
+  }
+
+  for (let i = 0; i < posiciones.length; i++) {
+    const inicio = posiciones[i];
+    const fin = posiciones[i + 1] ?? mainText.length;
+
+    bloques.push(mainText.slice(inicio, fin));
+  }
+} else {
+  bloques = [mainText];
+}
+
+// Paso B: dividir preguntas que PDF.js haya unido en una misma línea
+// después de una respuesta como Answer: A.
+const expandidos = [];
+
+for (const bloque of bloques) {
+  const partes = bloque.split(
+    /(?<=(?:Answer|Respuesta|Correct|Correcta|Corr|R)\s*[:\-]\s*[\(\[]?[A-Da-d][\)\]]?)\s+(?=(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[.)\:]))/i
+  );
+
+  expandidos.push(...partes);
+}
+
+bloques = expandidos;
+
+// Paso C: diagnóstico.
+console.log(
+  `🔧 Bloques detectados: ${bloques.length} (esperando ${cantidad})`
+);
+
+bloques.slice(0, 6).forEach((bloque, i) => {
+  console.log(
+    `   Bloque ${i}: "${bloque.slice(0, 120).replace(/\n/g, '⏎')}..."`
+  );
+});
 
     // 🔍 Log de diagnóstico: cuántos bloques se formaron y cómo empiezan
     console.log(`🔧 Bloques detectados: ${bloques.length} (esperando ${cantidad})`);
