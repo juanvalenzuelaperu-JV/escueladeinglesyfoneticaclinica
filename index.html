@@ -5251,67 +5251,358 @@ const exams = (state.exams || []).filter(ex => {
     // =====================================================
   // READERS: MOSTRAR PORTADA Y TEXTO DE LECTURA
   // =====================================================
-  if (exam.tipoExamen === "readers") {
 
-    const readerBox = document.createElement("div");
-    readerBox.className = "pregunta-contexto";
+// =====================================================
+// READERS: FLIPBOOK INTERACTIVO PARA EL ESTUDIANTE
+// =====================================================
+if (exam.tipoExamen === "readers") {
 
-    readerBox.style.cssText = `
-      background:#f0fdfa;
-      border:1px solid #99f6e4;
-      border-radius:14px;
-      padding:20px;
-      margin-bottom:24px;
-    `;
+  const readerBox = document.createElement("div");
+  readerBox.className = "pregunta-contexto student-reader-container";
 
-    let readerHTML = `
-      <h3 style="
-        margin:0 0 18px;
-        color:#0f766e;
-        font-size:1.15rem;
-      ">
-        📗 Lectura del Reader
-      </h3>
-    `;
+  readerBox.style.cssText = `
+    background:#f0fdfa;
+    border:1px solid #99f6e5;
+    border-radius:14px;
+    padding:20px;
+    margin-bottom:28px;
+    overflow:hidden;
+  `;
 
-    const coverUrl = String(exam.readerCover || "").trim();
+  const titulo = document.createElement("h3");
+  titulo.textContent = "📗 Lectura del Reader";
+  titulo.style.cssText = `
+    margin:0 0 18px;
+    color:#0f766e;
+    font-size:1.15rem;
+    text-align:center;
+  `;
+  readerBox.appendChild(titulo);
 
-    if (/^https?:\/\//i.test(coverUrl)) {
-      readerHTML += `
-        <div style="text-align:center;margin-bottom:22px;">
-          <img
-            src="${esc(coverUrl)}"
-            alt="Portada del Reader"
-            style="
-              max-width:220px;
-              width:100%;
-              max-height:300px;
-              object-fit:contain;
-              border-radius:10px;
-              box-shadow:0 5px 18px rgba(0,0,0,.15);
-              background:white;
-            "
-          >
-        </div>
-      `;
+  const textoReader = String(exam.readerText || "").trim();
+  const coverUrl = String(exam.readerCover || "").trim();
+
+  // Contenedor del libro
+  const bookWrapper = document.createElement("div");
+  bookWrapper.style.cssText = `
+    width:100%;
+    max-width:840px;
+    margin:0 auto;
+  `;
+
+  const book = document.createElement("div");
+  book.className = "student-reader-book";
+  book.style.cssText = `
+    width:100%;
+    height:560px;
+    margin:0 auto;
+  `;
+
+  bookWrapper.appendChild(book);
+  readerBox.appendChild(bookWrapper);
+
+  // Estilos internos del Flipbook
+  const readerStyles = document.createElement("style");
+  readerStyles.textContent = `
+    .student-reader-book .page {
+      background:#fffdf7;
+      color:#334155;
+      overflow:hidden;
     }
 
-    readerHTML += `
-      <div style="
-        background:white;
-        border-radius:10px;
-        padding:20px;
-        line-height:1.8;
-        color:#334155;
-        white-space:normal;
-      ">
-        ${esc(exam.readerText || "").replace(/\n/g, "<br>")}
-      </div>
-    `;
+    .student-reader-book .student-reader-page-content {
+      height:100%;
+      box-sizing:border-box;
+      padding:38px 34px 32px;
+      display:flex;
+      flex-direction:column;
+      position:relative;
+      overflow:hidden;
+      background:
+        linear-gradient(to right, rgba(15,118,110,.035), transparent 12%);
+    }
 
-    readerBox.innerHTML = readerHTML;
-    cont.appendChild(readerBox);
+    .student-reader-book .student-reader-page-text {
+      flex:1;
+      overflow:hidden;
+      white-space:pre-wrap;
+      overflow-wrap:anywhere;
+      font-family:Georgia,serif;
+      font-size:15px;
+      line-height:1.65;
+      color:#334155;
+      text-align:justify;
+    }
+
+    .student-reader-book .student-reader-page-number {
+      text-align:center;
+      font-size:11px;
+      color:#94a3b8;
+      padding-top:12px;
+    }
+
+    .student-reader-book .student-reader-cover {
+      height:100%;
+      box-sizing:border-box;
+      padding:30px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      background:linear-gradient(145deg,#134e4a,#0f766e,#115e59);
+      color:white;
+    }
+
+    .student-reader-book .student-reader-cover img {
+      max-width:75%;
+      max-height:65%;
+      object-fit:contain;
+      border-radius:8px;
+      box-shadow:0 8px 24px rgba(0,0,0,.25);
+      background:white;
+    }
+
+    .student-reader-book .student-reader-cover h2 {
+      font-family:Georgia,serif;
+      font-size:23px;
+      line-height:1.3;
+      margin:20px 0 0;
+      color:white;
+    }
+
+    .student-reader-book .student-reader-back {
+      height:100%;
+      box-sizing:border-box;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      padding:30px;
+      background:linear-gradient(145deg,#115e59,#134e4a);
+      color:white;
+      font-family:Georgia,serif;
+      font-size:20px;
+    }
+
+    .student-reader-controls {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:14px;
+      flex-wrap:wrap;
+      margin-top:18px;
+    }
+
+    .student-reader-controls button {
+      min-width:115px;
+      min-height:40px;
+      border:0;
+      border-radius:9px;
+      padding:9px 16px;
+      background:#0f766e;
+      color:white;
+      font-weight:600;
+      cursor:pointer;
+    }
+
+    .student-reader-controls button:disabled {
+      opacity:.45;
+      cursor:not-allowed;
+    }
+
+    @media(max-width:600px) {
+      .student-reader-book {
+        height:460px !important;
+      }
+
+      .student-reader-book .student-reader-page-content {
+        padding:25px 20px;
+      }
+
+      .student-reader-book .student-reader-page-text {
+        font-size:13px;
+        line-height:1.55;
+      }
+
+      .student-reader-book .student-reader-cover {
+        padding:16px;
+      }
+
+      .student-reader-book .student-reader-cover h2 {
+        font-size:18px;
+      }
+    }
+  `;
+
+  readerBox.appendChild(readerStyles);
+
+  // Crear portada
+  const portada = document.createElement("div");
+  portada.className = "page";
+
+  const portadaContenido = document.createElement("div");
+  portadaContenido.className = "student-reader-cover";
+
+  if (/^https?:\/\//i.test(coverUrl)) {
+    const img = document.createElement("img");
+    img.src = coverUrl;
+    img.alt = "Portada del Reader";
+    portadaContenido.appendChild(img);
   }
+
+  const tituloPortada = document.createElement("h2");
+  tituloPortada.textContent = exam.nombre || "Reader";
+  portadaContenido.appendChild(tituloPortada);
+
+  portada.appendChild(portadaContenido);
+  book.appendChild(portada);
+
+  // Distribuir la lectura en páginas
+  const bloques = textoReader
+    .split(/\n{2,}/)
+    .map(t => t.trim())
+    .filter(Boolean);
+
+  const paginasTexto = [];
+  let paginaActual = "";
+
+  bloques.forEach(bloque => {
+    const palabras = bloque.split(/\s+/);
+    let fragmento = "";
+
+    palabras.forEach(palabra => {
+      const prueba = fragmento ? fragmento + " " + palabra : palabra;
+
+      if (prueba.length > 650 && fragmento) {
+        if (paginaActual) {
+          paginasTexto.push(paginaActual);
+          paginaActual = "";
+        }
+
+        if (fragmento) {
+          paginasTexto.push(fragmento);
+        }
+
+        fragmento = palabra;
+      } else {
+        fragmento = prueba;
+      }
+    });
+
+    if (fragmento) {
+      const separador = paginaActual ? "\n\n" : "";
+      const prueba = paginaActual + separador + fragmento;
+
+      if (prueba.length > 650 && paginaActual) {
+        paginasTexto.push(paginaActual);
+        paginaActual = fragmento;
+      } else {
+        paginaActual = prueba;
+      }
+    }
+  });
+
+  if (paginaActual) {
+    paginasTexto.push(paginaActual);
+  }
+
+  if (!paginasTexto.length) {
+    paginasTexto.push("Esta lectura todavía no tiene contenido.");
+  }
+
+  // Crear páginas interiores
+  paginasTexto.forEach((contenido, index) => {
+    const pagina = document.createElement("div");
+    pagina.className = "page";
+
+    const contenidoPagina = document.createElement("div");
+    contenidoPagina.className = "student-reader-page-content";
+
+    const texto = document.createElement("div");
+    texto.className = "student-reader-page-text";
+    texto.textContent = contenido;
+
+    const numero = document.createElement("div");
+    numero.className = "student-reader-page-number";
+    numero.textContent = String(index + 1);
+
+    contenidoPagina.appendChild(texto);
+    contenidoPagina.appendChild(numero);
+    pagina.appendChild(contenidoPagina);
+    book.appendChild(pagina);
+  });
+
+  // Crear contraportada
+  const contraportada = document.createElement("div");
+  contraportada.className = "page";
+
+  const contraportadaContenido = document.createElement("div");
+  contraportadaContenido.className = "student-reader-back";
+  contraportadaContenido.textContent = "Fin de la lectura";
+
+  contraportada.appendChild(contraportadaContenido);
+  book.appendChild(contraportada);
+
+  // Controles de navegación
+  const controles = document.createElement("div");
+  controles.className = "student-reader-controls";
+
+  const btnAnterior = document.createElement("button");
+  btnAnterior.type = "button";
+  btnAnterior.textContent = "← Anterior";
+
+  const btnSiguiente = document.createElement("button");
+  btnSiguiente.type = "button";
+  btnSiguiente.textContent = "Siguiente →";
+
+  controles.appendChild(btnAnterior);
+  controles.appendChild(btnSiguiente);
+  readerBox.appendChild(controles);
+
+  cont.appendChild(readerBox);
+
+  // Inicializar StPageFlip
+  if (typeof St !== "undefined" && St.PageFlip) {
+
+    try {
+      const pageFlip = new St.PageFlip(book, {
+        width: 420,
+        height: 560,
+        size: "stretch",
+        minWidth: 280,
+        maxWidth: 840,
+        minHeight: 380,
+        maxHeight: 1120,
+        showCover: true,
+        usePortrait: true,
+        mobileScrollSupport: false,
+        flippingTime: 700,
+        maxShadowOpacity: 0.35,
+        drawShadow: true,
+        autoSize: true
+      });
+
+      pageFlip.loadFromHTML(book.querySelectorAll(".page"));
+
+      btnAnterior.addEventListener("click", () => {
+        pageFlip.flipPrev();
+      });
+
+      btnSiguiente.addEventListener("click", () => {
+        pageFlip.flipNext();
+      });
+
+    } catch (error) {
+      console.error("Error al iniciar el Flipbook de Readers:", error);
+      controles.style.display = "none";
+    }
+
+  } else {
+    console.error("StPageFlip no está disponible.");
+    controles.style.display = "none";
+  }
+}
 
   exam.preguntas.forEach((p, i) => {
     const div = document.createElement("div"); div.className = "pregunta";
