@@ -19847,34 +19847,16 @@ document.querySelectorAll('input[name="docTipoExamen"]').forEach(radio => {
 function generarPaginasReaderDocumento(texto) {
   const palabras = String(texto || '').trim().split(/\s+/);
   const paginas = [];
+  const palabrasPorPagina = 180;
 
-  if (!palabras.length || !palabras[0]) return paginas;
-
-  // Capacidad máxima aproximada por página.
-  const maxPalabras = 180;
-
-  // Calcular cuántas páginas necesitamos.
-  const totalPaginas = Math.ceil(palabras.length / maxPalabras);
-
-  // Distribuir las palabras equitativamente.
-  const palabrasBase = Math.floor(palabras.length / totalPaginas);
-  const sobrantes = palabras.length % totalPaginas;
-
-  let inicio = 0;
-
-  for (let i = 0; i < totalPaginas; i++) {
-    const cantidad = palabrasBase + (i < sobrantes ? 1 : 0);
-
+  for (let i = 0; i < palabras.length; i += palabrasPorPagina) {
     paginas.push(
-      palabras.slice(inicio, inicio + cantidad).join(' ')
+      palabras.slice(i, i + palabrasPorPagina).join(' ')
     );
-
-    inicio += cantidad;
   }
 
   return paginas;
 }
-
 // Crear una página interior
 function crearPaginaReaderDocumento(contenido, numero) {
   const page = document.createElement('div');
