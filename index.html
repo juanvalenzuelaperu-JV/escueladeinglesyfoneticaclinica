@@ -19706,11 +19706,117 @@ document.querySelectorAll(
  
 // =====================================================
 // EDITOR READERS - IMPORTACIÓN DE DOCUMENTOS
+// VISOR FLIPBOOK
 // =====================================================
 
 let docReaderPaginaActual = 0;
 let docReaderPaginas = [];
 let docReaderCoverObjectURL = null;
+let docReaderPageFlip = null;
+let docReaderBookHost = null;
+
+// Estilos propios del Flipbook de importación
+if (!document.getElementById('docReaderFlipbookStyles')) {
+  const style = document.createElement('style');
+  style.id = 'docReaderFlipbookStyles';
+
+  style.textContent = `
+    #docReaderBook {
+      width: 100%;
+      height: 440px;
+      margin: 0 auto;
+    }
+
+    #docReaderBook .page {
+      background: #fffdf7;
+      color: #334155;
+    }
+
+    #docReaderBook .page-content {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      padding: 30px 26px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    #docReaderBook .reader-page-text {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-family: Georgia, serif;
+      font-size: 14px;
+      line-height: 1.75;
+      color: #334155;
+      overflow: hidden;
+    }
+
+    #docReaderBook .reader-page-number {
+      margin-top: auto;
+      padding-top: 12px;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    #docReaderBook .reader-cover {
+      padding: 0;
+      background: linear-gradient(145deg, #0f3b68, #087e9b);
+      color: white;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    #docReaderBook .reader-cover img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #docReaderBook .reader-cover-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(0,0,0,.08),
+        rgba(0,0,0,.58)
+      );
+    }
+
+    #docReaderBook .reader-cover-title {
+      position: relative;
+      z-index: 2;
+      padding: 25px;
+      color: white;
+      font-family: Georgia, serif;
+      font-size: 27px;
+      font-weight: bold;
+      text-shadow: 0 2px 8px rgba(0,0,0,.4);
+    }
+
+    #docReaderBook .reader-back-cover {
+      background: linear-gradient(145deg, #0f3b68, #087e9b);
+      color: white;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      #docReaderBook {
+        height: 390px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
 
 // Mostrar u ocultar el editor según el tipo de examen
 function actualizarEditorReadersDocumento() {
@@ -19722,6 +19828,12 @@ function actualizarEditorReadersDocumento() {
 
   if (panel) {
     panel.style.display = tipo === 'readers' ? 'block' : 'none';
+
+    if (tipo === 'readers') {
+      requestAnimationFrame(() => {
+        mostrarPaginaReaderDocumento();
+      });
+    }
   }
 }
 
@@ -19730,37 +19842,15 @@ document.querySelectorAll('input[name="docTipoExamen"]').forEach(radio => {
   radio.addEventListener('change', actualizarEditorReadersDocumento);
 });
 
-// Vista previa de portada
-$('docReaderCover')?.addEventListener('change', function () {
-  const file = this.files?.[0];
-  const preview = $('docReaderCoverPreview');
-
-  if (!file || !preview) return;
-
-  if (docReaderCoverObjectURL) {
-    URL.revokeObjectURL(docReaderCoverObjectURL);
-  }
-
-  docReaderCoverObjectURL = URL.createObjectURL(file);
-
-  preview.innerHTML = `
-    <div style="text-align:center;">
-      <img src="${docReaderCoverObjectURL}"
-           style="max-width:190px;max-height:250px;
-                  object-fit:contain;border-radius:10px;
-                  box-shadow:0 4px 14px rgba(0,0,0,.15);">
-      <p style="font-size:.8rem;color:#64748b;margin-top:7px;">
-        ${escapeHTML(file.name)}
-      </p>
-    </div>
-  `;
-});
-
 // Dividir el texto en páginas
 function generarPaginasReaderDocumento(texto) {
-  const palabras = String(texto || '').trim().split(/\s+/);
+  const palabras = String(texto || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
   const paginas = [];
-  const palabrasPorPagina = 180;
+  const palabrasPorPagina = 150;
 
   for (let i = 0; i < palabras.length; i += palabrasPorPagina) {
     paginas.push(
@@ -19771,71 +19861,267 @@ function generarPaginasReaderDocumento(texto) {
   return paginas;
 }
 
-// Dibujar la página actual
-function mostrarPaginaReaderDocumento() {
+// Crear una página interior
+function crearPaginaReaderDocumento(contenido, numero) {
+  const page = document.createElement('div');
+  page.className = 'page';
+
+  const content = document.createElement('div');
+  content.className = 'page-content';
+
+  const textoPagina = document.createElement('div');
+  textoPagina.className = 'reader-page-text';
+  textoPagina.textContent = contenido;
+
+  const numeroPagina = document.createElement('div');
+  numeroPagina.className = 'reader-page-number';
+  numeroPagina.textContent = String(numero);
+
+  content.appendChild(textoPagina);
+  content.appendChild(numeroPagina);
+  page.appendChild(content);
+
+  return page;
+}
+
+// Construir el libro
+function construirFlipbookReaderDocumento() {
   const preview = $('docReaderPreview');
-  const numero = $('docReaderPageNumber');
 
   if (!preview) return;
 
-  if (!docReaderPaginas.length) {
+  if (
+    typeof St === 'undefined' ||
+    typeof St.PageFlip !== 'function'
+  ) {
     preview.innerHTML = `
-      <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
-        La vista previa aparecerá aquí.
+      <div style="text-align:center;color:#b91c1c;padding:60px 15px;">
+        No se pudo cargar la biblioteca Flipbook.
+        Revisa la conexión a internet y la dirección del script.
       </div>
     `;
-    if (numero) numero.textContent = 'Página 0';
     return;
   }
 
-  const contenido = docReaderPaginas[docReaderPaginaActual] || '';
-
-  preview.innerHTML = `
-    <div style="min-height:320px;white-space:pre-wrap;
-                line-height:1.8;color:#334155;
-                font-family:Georgia,serif;font-size:1rem;">
-      ${escapeHTML(contenido)}
-    </div>
-  `;
-
-  if (numero) {
-    numero.textContent =
-      `Página ${docReaderPaginaActual + 1} de ${docReaderPaginas.length}`;
+  // Destruir la instancia anterior
+  if (docReaderPageFlip) {
+    docReaderPageFlip.destroy();
+    docReaderPageFlip = null;
   }
 
+  preview.innerHTML = '';
+
+  docReaderBookHost = document.createElement('div');
+  docReaderBookHost.id = 'docReaderBook';
+  preview.appendChild(docReaderBookHost);
+
+  const elementos = [];
+
+  // PORTADA
+  const portada = document.createElement('div');
+  portada.className = 'page';
+  portada.dataset.density = 'hard';
+
+  const portadaContent = document.createElement('div');
+  portadaContent.className = 'page-content reader-cover';
+
+  if (docReaderCoverObjectURL) {
+    const img = document.createElement('img');
+    img.src = docReaderCoverObjectURL;
+    img.alt = 'Portada del Reader';
+    portadaContent.appendChild(img);
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'reader-cover-overlay';
+  portadaContent.appendChild(overlay);
+
+  const titulo = document.createElement('div');
+  titulo.className = 'reader-cover-title';
+  titulo.textContent =
+    $('docNombreExamen')?.value.trim() || 'READERS';
+
+  portadaContent.appendChild(titulo);
+  portada.appendChild(portadaContent);
+  elementos.push(portada);
+
+  // PÁGINAS INTERIORES
+  const contenidoPaginas = docReaderPaginas.length
+    ? docReaderPaginas
+    : ['El contenido de tu lectura aparecerá aquí.'];
+
+  contenidoPaginas.forEach((contenido, index) => {
+    elementos.push(
+      crearPaginaReaderDocumento(contenido, index + 1)
+    );
+  });
+
+  // CONTRAPORTADA
+  const contraportada = document.createElement('div');
+  contraportada.className = 'page';
+  contraportada.dataset.density = 'hard';
+
+  const contraContent = document.createElement('div');
+  contraContent.className = 'page-content reader-back-cover';
+
+  const contraTitulo = document.createElement('div');
+  contraTitulo.style.cssText = `
+    font-family:Georgia,serif;
+    font-size:20px;
+    font-weight:bold;
+    letter-spacing:3px;
+  `;
+  contraTitulo.textContent = 'FIN';
+
+  const contraSubtitulo = document.createElement('div');
+  contraSubtitulo.style.cssText = `
+    margin-top:12px;
+    font-size:11px;
+    opacity:.8;
+  `;
+  contraSubtitulo.textContent = 'READERS';
+
+  contraContent.appendChild(contraTitulo);
+  contraContent.appendChild(contraSubtitulo);
+  contraportada.appendChild(contraContent);
+  elementos.push(contraportada);
+
+  elementos.forEach(elemento => {
+    docReaderBookHost.appendChild(elemento);
+  });
+
+  // Inicializar Flipbook
+  docReaderPageFlip = new St.PageFlip(docReaderBookHost, {
+    width: 320,
+    height: 440,
+    size: 'stretch',
+    minWidth: 260,
+    maxWidth: 620,
+    minHeight: 340,
+    maxHeight: 650,
+    showCover: true,
+    usePortrait: true,
+    autoSize: true,
+    maxShadowOpacity: 0.35,
+    drawShadow: true,
+    flippingTime: 700,
+    mobileScrollSupport: false
+  });
+
+  docReaderPageFlip.loadFromHTML(
+    docReaderBookHost.querySelectorAll('.page')
+  );
+
+  actualizarControlesReaderDocumento();
+
+  docReaderPageFlip.on(
+    'flip',
+    actualizarControlesReaderDocumento
+  );
+}
+
+// Actualizar número de página y botones
+function actualizarControlesReaderDocumento() {
+  if (!docReaderPageFlip) return;
+
+  const actual = docReaderPageFlip.getCurrentPageIndex();
+  const total = docReaderPageFlip.getPageCount();
+
+  const numero = $('docReaderPageNumber');
   const anterior = $('docReaderPrev');
   const siguiente = $('docReaderNext');
 
-  if (anterior) anterior.disabled = docReaderPaginaActual === 0;
-  if (siguiente) siguiente.disabled =
-    docReaderPaginaActual >= docReaderPaginas.length - 1;
+  if (numero) {
+    numero.textContent = `Página ${actual + 1} de ${total}`;
+  }
+
+  if (anterior) {
+    anterior.disabled = actual === 0;
+    anterior.style.opacity = anterior.disabled ? '.4' : '1';
+  }
+
+  if (siguiente) {
+    siguiente.disabled = actual >= total - 1;
+    siguiente.style.opacity = siguiente.disabled ? '.4' : '1';
+  }
 }
 
-// Actualizar vista previa cuando se edite el texto
+// Actualizar la vista previa del libro
+function mostrarPaginaReaderDocumento() {
+  docReaderPaginas = generarPaginasReaderDocumento(
+    $('docReaderText')?.value || ''
+  );
+
+  construirFlipbookReaderDocumento();
+}
+
+// Actualizar al editar el texto
 $('docReaderText')?.addEventListener('input', function () {
-  docReaderPaginas = generarPaginasReaderDocumento(this.value);
   docReaderPaginaActual = 0;
   mostrarPaginaReaderDocumento();
 });
 
-// Navegación
-$('docReaderPrev')?.addEventListener('click', function () {
-  if (docReaderPaginaActual > 0) {
-    docReaderPaginaActual--;
+// Vista previa de portada
+$('docReaderCover')?.addEventListener('change', function () {
+  const file = this.files?.[0];
+  const preview = $('docReaderCoverPreview');
+
+  if (docReaderCoverObjectURL) {
+    URL.revokeObjectURL(docReaderCoverObjectURL);
+    docReaderCoverObjectURL = null;
+  }
+
+  if (!file) {
+    if (preview) preview.innerHTML = '';
     mostrarPaginaReaderDocumento();
+    return;
+  }
+
+  if (!file.type.startsWith('image/')) {
+    alert('Selecciona un archivo de imagen válido.');
+    this.value = '';
+    if (preview) preview.innerHTML = '';
+    return;
+  }
+
+  docReaderCoverObjectURL = URL.createObjectURL(file);
+
+  if (preview) {
+    preview.innerHTML = `
+      <div style="text-align:center;">
+        <img src="${docReaderCoverObjectURL}"
+             alt="Portada del Reader"
+             style="max-width:190px;max-height:250px;
+                    object-fit:contain;border-radius:10px;
+                    box-shadow:0 4px 14px rgba(0,0,0,.15);">
+        <p style="font-size:.8rem;color:#64748b;margin-top:7px;">
+          ${escapeHTML(file.name)}
+        </p>
+      </div>
+    `;
+  }
+
+  mostrarPaginaReaderDocumento();
+});
+
+// Navegación anterior
+$('docReaderPrev')?.addEventListener('click', function () {
+  if (docReaderPageFlip) {
+    docReaderPageFlip.flipPrev();
   }
 });
 
+// Navegación siguiente
 $('docReaderNext')?.addEventListener('click', function () {
-  if (docReaderPaginaActual < docReaderPaginas.length - 1) {
-    docReaderPaginaActual++;
-    mostrarPaginaReaderDocumento();
+  if (docReaderPageFlip) {
+    docReaderPageFlip.flipNext();
   }
 });
 
 // Estado inicial
 actualizarEditorReadersDocumento();
 
+console.log('✅ Flipbook de Readers para importación activado.');
   // ─── Drag & Drop ───
   function setupDragDrop() {
     const dropZone = $('dropZoneDoc');
