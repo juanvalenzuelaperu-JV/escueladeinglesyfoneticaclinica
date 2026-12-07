@@ -20313,7 +20313,7 @@ function separarLecturaYPreguntasDocumento(texto) {
 
   // 2. Buscar la primera pregunta numerada.
   const inicioPreguntaRe =
-    /(?:^|\n)\s*(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[.)\:])/gim;
+    /(?:^|\s)(?:Question\s+\d+|Q\s*\d+|\d{1,3}\s*[.)\:])/gim;
 
   const candidatos = [];
   let m;
