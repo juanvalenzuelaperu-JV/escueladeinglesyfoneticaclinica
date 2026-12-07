@@ -5218,7 +5218,16 @@ const exams = (state.exams || []).filter(ex => {
   cont.querySelectorAll("[data-retake-exam]").forEach(btn =>
     btn.addEventListener("click", () => { if (confirm("¿Reintentar?")) iniciarExamen(btn.dataset.retakeExam); })
   );
+  cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
+    if (exam) {
+      window.showCompletionCertificate(exam, currentStudentCode);
+    }
+  });
+});
 }
+ 
 
  function iniciarExamen(examId) {
   const exam = state.exams.find(e => e.id === examId); if (!exam) return;
@@ -5834,10 +5843,27 @@ document.getElementById("runnerFormA").addEventListener("submit", (e) => {
   if (!state.examResults[testActual.id]) state.examResults[testActual.id] = {};
   const _prev = state.examResults[testActual.id][currentStudentCode];
 const _intentos = (_prev?.intentos || (_prev ? 1 : 0)) + 1;
-const _historial = [...(_prev?.historial || []), { nota, correctas, total, sinResp, fecha: new Date().toISOString().slice(0, 10) }];
+const fechaHoraIntento = new Date().toISOString();
+
+const _historial = [
+  ...(_prev?.historial || []),
+  {
+    nota,
+    correctas,
+    total,
+    sinResp,
+    fecha: fechaHoraIntento.slice(0, 10),
+    fechaHora: fechaHoraIntento
+  }
+];
+
 state.examResults[testActual.id][currentStudentCode] = {
-  nota, correctas, total, sinResp,
-  fecha: new Date().toISOString().slice(0, 10),
+  nota,
+  correctas,
+  total,
+  sinResp,
+  fecha: fechaHoraIntento.slice(0, 10),
+  fechaHora: fechaHoraIntento,
   intentos: _intentos,
   historial: _historial
 };
@@ -5863,7 +5889,7 @@ state.examResults[testActual.id][currentStudentCode] = {
     }[ch]));
   }
 
-  function showCompletionCertificate(exam, studentCode, certificateWindow) {
+  function showCompletionCertificate(exam, studentCode) {
     const student = state.students?.[studentCode];
     if (!student) return;
 
@@ -5871,22 +5897,12 @@ state.examResults[testActual.id][currentStudentCode] = {
       ? getStudentGroups(studentCode)
       : []).find(g => !exam.grupoId || g.id === exam.grupoId);
 
-    const now = new Date();
-
-    // Guardar la fecha y hora exactas del intento
     const result = state.examResults?.[exam.id]?.[studentCode];
+const now = result?.fechaHora
+  ? new Date(result.fechaHora)
+  : new Date();
 
-    if (result) {
-      result.fechaHora = now.toISOString();
-
-      if (Array.isArray(result.historial) && result.historial.length) {
-        result.historial[result.historial.length - 1].fechaHora =
-          now.toISOString();
-      }
-
-      saveState();
-    }
-
+   
     const date = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Lima",
       month: "long",
@@ -5929,8 +5945,15 @@ state.examResults[testActual.id][currentStudentCode] = {
       ? `${course} – ${level}`
       : course;
 
-// Usar la ventana que se abrió al iniciar el envío
-if (!certificateWindow || certificateWindow.closed) {
+// Abrir el comprobante únicamente cuando el alumno pulse el botón
+const certificateWindow = window.open(
+  "",
+  "_blank",
+  "width=480,height=650"
+);
+
+if (!certificateWindow) {
+  alert("Please allow pop-ups to view your completion certificate.");
   return;
 }
 
@@ -6203,50 +6226,8 @@ if (!certificateWindow || certificateWindow.closed) {
       </html>
     `);
     certificateWindow.document.close();
+   window.showCompletionCertificate = showCompletionCertificate;
   }
-
- // Abrir la ventana durante la interacción directa del estudiante.
-// Se ejecuta antes del guardado original del formulario.
-let pendingCertificateWindow = null;
-
-form.addEventListener("submit", function () {
-  if (!testActual || !currentStudentCode) return;
-
-  pendingCertificateWindow = window.open(
-    "",
-    "_blank",
-    "width=480,height=650"
-  );
-
-  if (!pendingCertificateWindow) {
-    alert("Please allow pop-ups to view your completion certificate.");
-  }
-}, true);
-
-// Completar el comprobante después de guardar la evaluación.
-form.addEventListener("submit", function () {
-  if (!testActual || !currentStudentCode) {
-    if (pendingCertificateWindow && !pendingCertificateWindow.closed) {
-      pendingCertificateWindow.close();
-    }
-    pendingCertificateWindow = null;
-    return;
-  }
-
-  const exam = testActual;
-  const studentCode = currentStudentCode;
-  const certificateWindow = pendingCertificateWindow;
-
-  pendingCertificateWindow = null;
-
-  if (!certificateWindow || certificateWindow.closed) return;
-
-  showCompletionCertificate(
-    exam,
-    studentCode,
-    certificateWindow
-  );
-});
 
   console.log("✅ Digital Completion Certificate enabled.");
 })();
@@ -20170,6 +20151,10 @@ function renderStudentOnlineWorkbook() {
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
           <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+          <button class="btn btn-mini btn-azul"
+  data-view-certificate="${ex.id}">
+  🏅 View Certificate
+</button>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
           <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}">🔄 Reintentar</button>
         </div>`;
@@ -20243,7 +20228,16 @@ function renderStudentOnlineWorkbook() {
         </div>
         <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
           <span class="calif-estado ${estadoClase}" style="font-size:.78rem;padding:4px 12px;">${estadoBadge}</span>
-          ${calificado ? `<div style="font-size:1.3rem;font-weight:800;color:var(--azul);line-height:1;">${Number(nota).toFixed(1)}<span style="font-size:.75rem;color:var(--gris);font-weight:500;"> / 20</span></div>` : ""}
+          ${calificado ? `
+  <div style="font-size:1.3rem;font-weight:800;color:var(--azul);line-height:1;">
+    ${Number(nota).toFixed(1)}
+    <span style="font-size:.75rem;color:var(--gris);font-weight:500;"> / 20</span>
+  </div>
+  <button class="btn btn-mini btn-azul"
+    data-view-workbook-certificate="${a.id}">
+    🏅 View Certificate
+  </button>
+` : ""}
           ${urlWorkbook ? `<a href="${urlWorkbook}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">🔗 Ir al Workbook</a>` : ""}
         </div>
       </div>`;
@@ -20270,6 +20264,31 @@ function renderStudentOnlineWorkbook() {
       if (confirm("¿Reintentar?")) abrirExamenDesdeOW(btn.dataset.owRetakeExam);
     })
   );
+ cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
+    if (exam) {
+      window.showCompletionCertificate(exam, currentStudentCode);
+    }
+  });
+});
+
+cont.querySelectorAll("[data-view-workbook-certificate]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const assignment = state.assignments.find(
+      a => a.id === btn.dataset.viewWorkbookCertificate
+    );
+
+    if (assignment) {
+      window.showCompletionCertificate({
+        id: assignment.id,
+        tipoExamen: "online_workbook",
+        nombre: assignment.nombre || "Online Workbook",
+        grupoId: assignment.grupoId
+      }, currentStudentCode);
+    }
+  });
+});
 }
 
 /* Helper: abre el runner del examen desde el tab OW */
@@ -20414,6 +20433,14 @@ function renderStudentReaders() {
       iniciarExamen(btn.dataset.readersStart);
     }
 
+  });
+});
+ cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
+    if (exam) {
+      window.showCompletionCertificate(exam, currentStudentCode);
+    }
   });
 });
 }
@@ -22538,6 +22565,10 @@ readerText: tipoExamen === 'readers' ? readerText : null,
             <div style="text-align:right;">
               <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
               <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+              <button class="btn btn-mini btn-azul"
+  data-view-certificate="${ex.id}">
+  🏅 View Certificate
+</button>
               <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
               <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}" style="margin-top:4px;">🔄 Reintentar</button>
             </div>`;
@@ -22546,6 +22577,14 @@ readerText: tipoExamen === 'readers' ? readerText : null,
             <div style="text-align:right;">
               <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
               <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+ <button class="btn btn-mini btn-azul"
+  data-view-certificate="${ex.id}">
+  🏅 View Certificate
+</button>
+              <button class="btn btn-mini btn-azul"
+  data-view-certificate="${ex.id}">
+  🏅 View Certificate
+</button>
               <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
               <div style="font-size:.72rem;color:var(--gris);font-weight:700;margin-top:4px;">🔒 Nota Final</div>
             </div>`;
