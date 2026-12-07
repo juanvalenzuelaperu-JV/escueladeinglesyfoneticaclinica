@@ -19762,6 +19762,41 @@ if (!document.getElementById('docReaderFlipbookStyles')) {
       color: #94a3b8;
     }
 
+
+/* Reader - Importar documento */
+#docReaderBook .page-content {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 30px 26px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+#docReaderBook .reader-page-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #334155;
+  overflow: hidden;
+}
+
+#docReaderBook .reader-page-number {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-top: 12px;
+  text-align: center;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
     #docReaderBook .reader-cover {
       padding: 0;
       background: linear-gradient(145deg, #0f3b68, #087e9b);
@@ -19845,32 +19880,108 @@ document.querySelectorAll('input[name="docTipoExamen"]').forEach(radio => {
 // Dividir el texto en páginas
 
 function generarPaginasReaderDocumento(texto) {
-  const palabras = String(texto || '').trim().split(/\s+/);
+
+function generarPaginasReaderDocumento(texto) {
+  const textoCompleto = String(texto || '').trim();
+
+  if (!textoCompleto) return [];
+
+  const preview = $('docReaderPreview');
+  const ancho = 320;
+  const alto = 440;
+
+  // Crear un medidor invisible con las mismas dimensiones
+  // y estilos de las páginas interiores.
+  const medidor = document.createElement('div');
+
+  medidor.style.cssText = `
+    position: absolute;
+    left: -10000px;
+    top: 0;
+    width: ${ancho - 52}px;
+    height: ${alto - 60}px;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: Georgia, serif;
+    font-size: 14px;
+    line-height: 1.75;
+    color: #334155;
+  `;
+
+  (preview || document.body).appendChild(medidor);
+
+  const palabras = textoCompleto.split(/\s+/);
   const paginas = [];
+  let paginaActual = '';
+  let bloque = '';
 
-  if (!palabras.length || !palabras[0]) return paginas;
-
-  // Capacidad máxima aproximada por página.
-  const maxPalabras = 180;
-
-  // Calcular cuántas páginas necesitamos.
-  const totalPaginas = Math.ceil(palabras.length / maxPalabras);
-
-  // Distribuir las palabras equitativamente.
-  const palabrasBase = Math.floor(palabras.length / totalPaginas);
-  const sobrantes = palabras.length % totalPaginas;
-
-  let inicio = 0;
-
-  for (let i = 0; i < totalPaginas; i++) {
-    const cantidad = palabrasBase + (i < sobrantes ? 1 : 0);
-
-    paginas.push(
-      palabras.slice(inicio, inicio + cantidad).join(' ')
-    );
-
-    inicio += cantidad;
+  function cabeEnPagina(texto) {
+    medidor.textContent = texto;
+    return medidor.scrollHeight <= medidor.clientHeight;
   }
+
+  function agregarBloque(texto) {
+    const candidato = paginaActual
+      ? paginaActual + '\n\n' + texto
+      : texto;
+
+    if (cabeEnPagina(candidato)) {
+      paginaActual = candidato;
+      return;
+    }
+
+    if (paginaActual) {
+      paginas.push(paginaActual);
+      paginaActual = '';
+    }
+
+    if (cabeEnPagina(texto)) {
+      paginaActual = texto;
+      return;
+    }
+
+    // Si el párrafo no cabe completo, dividirlo
+    // palabra por palabra sin perder contenido.
+    const palabrasBloque = texto.split(/\s+/);
+    let fragmento = '';
+
+    palabrasBloque.forEach(palabra => {
+      const prueba = fragmento
+        ? fragmento + ' ' + palabra
+        : palabra;
+
+      if (!cabeEnPagina(prueba) && fragmento) {
+        paginas.push(fragmento);
+        fragmento = palabra;
+      } else {
+        fragmento = prueba;
+      }
+    });
+
+    paginaActual = fragmento;
+  }
+
+  // Mantener los párrafos siempre que sea posible.
+  const parrafos = textoCompleto
+    .split(/\n\s*\n/)
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  const bloquesTexto = parrafos.length
+    ? parrafos
+    : [textoCompleto];
+
+  bloquesTexto.forEach(parrafo => {
+    agregarBloque(parrafo);
+  });
+
+  if (paginaActual) {
+    paginas.push(paginaActual);
+  }
+
+  medidor.remove();
 
   return paginas;
 }
