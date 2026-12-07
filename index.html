@@ -26621,5 +26621,83 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Calendario del Portal Padres cargado.');
 })();
 </script>
+ <script>
+(function () {
+  'use strict';
+  const normT = t => (t === 'online_workbook' || t === 'online_homework') ? 'online_homework' : t;
+  const normN = s => String(s || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/^📝\s*/, '').replace(/[^a-z0-9]/g, '');
+
+  function examParaColumna(gid, col) {
+    const cands = (state.exams || []).filter(ex =>
+      ex.grupoId === gid && normT(ex.tipoExamen || 'final_exam') === normT(col.tipo));
+    return cands.find(ex => ex.calendarEventId && ex.calendarEventId === col.id)
+        || cands.find(ex => {
+             const a = (state.assignments || []).find(x => x.id === ex.assignmentId);
+             return a && a.calendarEventId && a.calendarEventId === col.id;
+           })
+        || cands.find(ex => normN(ex.nombre) === normN(col.nombre))
+        || cands.find(ex => ex.fechaPublicacion === col.fecha);
+  }
+
+  // 1) Traer resultados de alumnos desde la nube (solo añade los que faltan)
+  async function traerResultadosNube() {
+    try {
+      const { data } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
+      if (!data || !data.data) return;
+      const r = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+      if (!state.examResults) state.examResults = {};
+      Object.keys(r.examResults || {}).forEach(eid => {
+        if (!state.examResults[eid]) state.examResults[eid] = {};
+        Object.keys(r.examResults[eid]).forEach(code => {
+          if (!state.examResults[eid][code]) state.examResults[eid][code] = r.examResults[eid][code];
+        });
+      });
+      // exámenes nuevos que el docente aún no tenga
+      (r.exams || []).forEach(ex => {
+        if (!(state.exams || []).some(x => x.id === ex.id)) state.exams.push(ex);
+      });
+    } catch (e) { console.warn('traerResultadosNube:', e); }
+  }
+
+  const _sync = window.sincronizarCalendarioDesdeNube;
+  if (typeof _sync === 'function') {
+    window.sincronizarCalendarioDesdeNube = async function () {
+      await _sync.apply(this, arguments);
+      await traerResultadosNube();
+    };
+  }
+
+  // 2) Rellenar la tabla del docente con las notas de los exámenes
+  const _build = window.buildNotasTableFromCalendar;
+  if (typeof _build === 'function') {
+    window.buildNotasTableFromCalendar = function () {
+      _build.apply(this, arguments);
+
+      const gid = document.getElementById('dNotasGrupo')?.value;
+      if (!gid || typeof notasCalColumns === 'undefined' || !notasCalColumns) return;
+      const codes = (state.groups.find(g => g.id === gid)?.studentCodes) || [];
+
+      notasCalColumns.forEach((col, i) => {
+        const idx = i + 1;
+        const ex = examParaColumna(gid, col);
+        if (!ex) return;
+        codes.forEach(code => {
+          const res = state.examResults?.[ex.id]?.[code];
+          if (!res || res.nota === undefined || res.nota === null || res.nota === '') return;
+          const input = document.querySelector(`[data-notas-st="${code}"][data-notas-cl="${idx}"]`);
+          if (!input || input.value !== '') return; // no pisar lo que ya tiene el docente
+          input.value = res.nota;
+          input.style.background = '#f5f3ff';
+          input.style.borderColor = '#c4b5fd';
+          input.style.color = '#6d28d9';
+          input.title = 'Nota rendida por el alumno en su portal';
+        });
+      });
+    };
+  }
+  console.log('✅ Puente exámenes → registro docente (v final) activo.');
+})();
+</script>
  </body>
 </html>
