@@ -5658,8 +5658,7 @@ btnShowQ.addEventListener("click", async () => {
   const wrap = document.getElementById("readerPreguntasWrap");
   if (wrap) wrap.style.display = "block";
 
-  const enviar = document.querySelector('#runnerFormA button[type="submit"]');
-  if (enviar) enviar.style.display = "";
+destinoPreguntas.dispatchEvent(new Event("readerShow"));
 
   btnShowQ.style.display = "none";
   if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5770,6 +5769,46 @@ cont.appendChild(destinoPreguntas);
     div.appendChild(ops);
     destinoPreguntas.appendChild(div);
   });
+  // ===== READERS: preguntas de una en una =====
+if (exam.tipoExamen === "readers") {
+  const items = [...destinoPreguntas.querySelectorAll(".pregunta")];
+  const enviar = document.querySelector('#runnerFormA button[type="submit"]');
+  let idx = 0;
+
+  const nav = document.createElement("div");
+  nav.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;flex-wrap:wrap;";
+  nav.innerHTML = `
+    <button type="button" class="btn btn-mini btn-slate" id="rdQPrev">← Previous</button>
+    <span id="rdQProgreso" style="font-weight:700;color:var(--gris);font-size:.9rem;"></span>
+    <button type="button" class="btn btn-mini btn-azul" id="rdQNext">Next →</button>`;
+  destinoPreguntas.appendChild(nav);
+
+  const btnPrevQ = nav.querySelector("#rdQPrev");
+  const btnNextQ = nav.querySelector("#rdQNext");
+  const lblProg  = nav.querySelector("#rdQProgreso");
+
+  function mostrarPregunta() {
+    items.forEach((el, i) => { el.style.display = i === idx ? "" : "none"; });
+    lblProg.textContent = `Question ${idx + 1} of ${items.length}`;
+    btnPrevQ.disabled = idx === 0;
+    btnPrevQ.style.opacity = idx === 0 ? ".4" : "1";
+    const ultima = idx === items.length - 1;
+    btnNextQ.style.display = ultima ? "none" : "";
+    if (enviar) enviar.style.display = ultima ? "" : "none";
+  }
+
+  btnPrevQ.addEventListener("click", () => { if (idx > 0) { idx--; mostrarPregunta(); } });
+  btnNextQ.addEventListener("click", () => { if (idx < items.length - 1) { idx++; mostrarPregunta(); } });
+
+  // Se activa al pulsar "Show questions"
+  destinoPreguntas.addEventListener("readerShow", () => { idx = 0; mostrarPregunta(); });
+
+  // Al enviar, mostrar todas para que el alumno vea sus aciertos y errores
+  document.getElementById("runnerFormA").addEventListener("submit", () => {
+    items.forEach(el => { el.style.display = ""; });
+    nav.style.display = "none";
+  }, { once: true });
+}
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 document.getElementById("runnerFormA").addEventListener("submit", (e) => {
