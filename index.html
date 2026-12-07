@@ -5433,6 +5433,37 @@ if (exam.tipoExamen === "readers") {
         font-size:18px;
       }
     }
+    
+.student-reader-container:fullscreen {
+  background:#e2e8f0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  padding:24px !important;
+  margin:0 !important;
+  width:100%;
+  height:100%;
+  box-sizing:border-box;
+  overflow:auto !important;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+
+.student-reader-container:fullscreen .student-reader-book {
+  height:min(72vh, 760px) !important;
+  max-width:1100px;
+}
+
+.student-reader-container:fullscreen .student-reader-controls {
+  margin-top:24px;
+}
+
+.student-reader-container:fullscreen .student-reader-controls button {
+  min-width:145px;
+  min-height:46px;
+  font-size:15px;
+}
+
   `;
 
   readerBox.appendChild(readerStyles);
@@ -5548,19 +5579,47 @@ if (exam.tipoExamen === "readers") {
   const controles = document.createElement("div");
   controles.className = "student-reader-controls";
 
-  const btnAnterior = document.createElement("button");
-  btnAnterior.type = "button";
-  btnAnterior.textContent = "← Anterior";
 
-  const btnSiguiente = document.createElement("button");
-  btnSiguiente.type = "button";
-  btnSiguiente.textContent = "Siguiente →";
+const btnAnterior = document.createElement("button");
+btnAnterior.type = "button";
+btnAnterior.textContent = "← Anterior";
 
-  controles.appendChild(btnAnterior);
-  controles.appendChild(btnSiguiente);
-  readerBox.appendChild(controles);
+const btnSiguiente = document.createElement("button");
+btnSiguiente.type = "button";
+btnSiguiente.textContent = "Siguiente →";
 
+const btnPantallaCompleta = document.createElement("button");
+btnPantallaCompleta.type = "button";
+btnPantallaCompleta.textContent = "⛶ Pantalla completa";
+
+
+controles.appendChild(btnAnterior);
+controles.appendChild(btnSiguiente);
+controles.appendChild(btnPantallaCompleta);
+readerBox.appendChild(controles);
+ 
   cont.appendChild(readerBox);
+ 
+  // MODO DE PANTALLA COMPLETA
+  btnPantallaCompleta.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await readerBox.requestFullscreen();
+        btnPantallaCompleta.textContent = "✕ Salir de pantalla completa";
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (error) {
+      console.error("No se pudo activar la pantalla completa:", error);
+    }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) {
+      btnPantallaCompleta.textContent = "⛶ Pantalla completa";
+    }
+  });
+
 
   // Inicializar StPageFlip
   if (typeof St !== "undefined" && St.PageFlip) {
