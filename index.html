@@ -5218,16 +5218,7 @@ const exams = (state.exams || []).filter(ex => {
   cont.querySelectorAll("[data-retake-exam]").forEach(btn =>
     btn.addEventListener("click", () => { if (confirm("¿Reintentar?")) iniciarExamen(btn.dataset.retakeExam); })
   );
-  cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
-    if (exam) {
-      window.showCompletionCertificate(exam, currentStudentCode);
-    }
-  });
-});
 }
- 
 
  function iniciarExamen(examId) {
   const exam = state.exams.find(e => e.id === examId); if (!exam) return;
@@ -5843,395 +5834,15 @@ document.getElementById("runnerFormA").addEventListener("submit", (e) => {
   if (!state.examResults[testActual.id]) state.examResults[testActual.id] = {};
   const _prev = state.examResults[testActual.id][currentStudentCode];
 const _intentos = (_prev?.intentos || (_prev ? 1 : 0)) + 1;
-const fechaHoraIntento = new Date().toISOString();
-
-const _historial = [
-  ...(_prev?.historial || []),
-  {
-    nota,
-    correctas,
-    total,
-    sinResp,
-    fecha: fechaHoraIntento.slice(0, 10),
-    fechaHora: fechaHoraIntento
-  }
-];
-
+const _historial = [...(_prev?.historial || []), { nota, correctas, total, sinResp, fecha: new Date().toISOString().slice(0, 10) }];
 state.examResults[testActual.id][currentStudentCode] = {
-  nota,
-  correctas,
-  total,
-  sinResp,
-  fecha: fechaHoraIntento.slice(0, 10),
-  fechaHora: fechaHoraIntento,
+  nota, correctas, total, sinResp,
+  fecha: new Date().toISOString().slice(0, 10),
   intentos: _intentos,
   historial: _historial
 };
-
   saveState();
 });
-
-// ============================================================
-// DIGITAL COMPLETION CERTIFICATE — READERS / FINAL EXAM
-// ============================================================
-(function () {
-  const form = document.getElementById("runnerFormA");
-  if (!form || form.dataset.certificateAttached === "1") return;
-  form.dataset.certificateAttached = "1";
-
-  function escapeCertificate(value) {
-    return String(value ?? "").replace(/[&<>"']/g, ch => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[ch]));
-  }
-
-  function showCompletionCertificate(exam, studentCode) {
-    const student = state.students?.[studentCode];
-    if (!student) return;
-
-    const group = (typeof getStudentGroups === "function"
-      ? getStudentGroups(studentCode)
-      : []).find(g => !exam.grupoId || g.id === exam.grupoId);
-
-    const result = state.examResults?.[exam.id]?.[studentCode];
-const now = result?.fechaHora
-  ? new Date(result.fechaHora)
-  : new Date();
-
-   
-    const date = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Lima",
-      month: "long",
-      day: "numeric",
-      year: "numeric"
-    }).format(now);
-
-    const time = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Lima",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true
-    }).format(now);
-
-    const typeLabels = {
-      readers: "READERS",
-      final_exam: "FINAL EXAM",
-      online_workbook: "ONLINE WORKBOOK"
-    };
-
-    const assessment =
-      typeLabels[exam.tipoExamen] || "FINAL EXAM";
-
-    const studentName = escapeCertificate(student.nombre);
-    const examName = escapeCertificate(exam.nombre || assessment);
-
-    const course = escapeCertificate(
-      student.programa || group?.programa || "English"
-    );
-
-    const level = escapeCertificate(
-      group?.nivelTexto ||
-      (group?.nivel && typeof getNivelInfo === "function"
-        ? getNivelInfo(group.nivel).nombre
-        : "") ||
-      ""
-    );
-
-    const courseLevel = level
-      ? `${course} – ${level}`
-      : course;
-
-// Abrir el comprobante únicamente cuando el alumno pulse el botón
-const certificateWindow = window.open(
-  "",
-  "_blank",
-  "width=480,height=650"
-);
-
-if (!certificateWindow) {
-  alert("Please allow pop-ups to view your completion certificate.");
-  return;
-}
-
-    certificateWindow.document.open();
-    certificateWindow.document.write(`
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Digital Completion Certificate</title>
-
-        <style>
-          * {
-            box-sizing: border-box;
-          }
-
-          body {
-            margin: 0;
-            padding: 22px 14px;
-            background: #f1f5f9;
-            font-family: Arial, Helvetica, sans-serif;
-            color: #1e293b;
-          }
-
-          .certificate {
-            width: 100%;
-            max-width: 410px;
-            margin: 0 auto;
-            padding: 23px 20px;
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            box-shadow: 0 8px 28px rgba(15, 23, 42, .08);
-          }
-
-          .top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-          }
-
-          .brand {
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: .5px;
-            color: #64748b;
-          }
-
-          .status {
-            background: #dcfce7;
-            color: #15803d;
-            padding: 6px 10px;
-            border-radius: 30px;
-            font-size: 9px;
-            font-weight: 800;
-          }
-
-          .divider {
-            border: 0;
-            border-top: 1px solid #e2e8f0;
-            margin: 16px 0;
-          }
-
-          .hero {
-            text-align: center;
-            padding: 7px 0 15px;
-          }
-
-          .check {
-            color: #16a34a;
-            font-size: 43px;
-            line-height: 1.2;
-          }
-
-          .hero h1 {
-            margin: 7px 0 4px;
-            font-size: 23px;
-            letter-spacing: .4px;
-          }
-
-          .hero p {
-            margin: 0;
-            color: #64748b;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 1px;
-          }
-
-          .details {
-            background: #f8fafc;
-            border-radius: 11px;
-            padding: 15px;
-          }
-
-          .label {
-            color: #64748b;
-            font-size: 9px;
-            font-weight: 800;
-            letter-spacing: .7px;
-            margin-bottom: 5px;
-          }
-
-          .student {
-            font-size: 15px;
-            font-weight: 800;
-            overflow-wrap: anywhere;
-          }
-
-          .exam-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 12px;
-            margin-top: 13px;
-            font-size: 11px;
-          }
-
-          .exam-row strong {
-            text-align: right;
-            font-size: 11px;
-            overflow-wrap: anywhere;
-          }
-
-          .encouragement {
-            text-align: center;
-            padding: 17px 0 5px;
-          }
-
-          .encouragement strong {
-            color: #15803d;
-            font-size: 14px;
-          }
-
-          .encouragement p {
-            color: #64748b;
-            font-size: 10px;
-            line-height: 1.5;
-            margin: 6px 0 0;
-          }
-
-          .footer {
-            text-align: center;
-            color: #64748b;
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: .7px;
-          }
-
-          .actions {
-            display: flex;
-            justify-content: center;
-            gap: 8px;
-            margin: 18px auto 0;
-            max-width: 410px;
-          }
-
-          .actions button {
-            border: 0;
-            border-radius: 8px;
-            padding: 10px 15px;
-            font-weight: 700;
-            cursor: pointer;
-          }
-
-          .print {
-            background: #15803d;
-            color: white;
-          }
-
-          .close {
-            background: #e2e8f0;
-            color: #334155;
-          }
-
-          @media print {
-            body {
-              background: white;
-              padding: 0;
-            }
-
-            .certificate {
-              box-shadow: none;
-              border: 1px solid #cbd5e1;
-            }
-
-            .actions {
-              display: none;
-            }
-          }
-        </style>
-      </head>
-
-      <body>
-        <div class="certificate">
-
-          <div class="top">
-            <span class="brand">ENGLISH LEARNING PLATFORM</span>
-            <span class="status">COMPLETED</span>
-          </div>
-
-          <hr class="divider">
-
-          <div class="hero">
-            <div class="check">✓</div>
-            <h1>YOU DID IT!</h1>
-            <p>ACTIVITY COMPLETED</p>
-          </div>
-
-          <div class="details">
-
-            <div class="label">STUDENT</div>
-            <div class="student">${studentName}</div>
-
-            <hr class="divider">
-
-            <div class="exam-row">
-              <span class="label">ASSESSMENT</span>
-              <strong>${assessment}</strong>
-            </div>
-
-            <div class="exam-row">
-              <span class="label">ACTIVITY</span>
-              <strong>${examName}</strong>
-            </div>
-
-            <div class="exam-row">
-              <span class="label">COURSE / LEVEL</span>
-              <strong>${courseLevel}</strong>
-            </div>
-
-            <div class="exam-row">
-              <span class="label">DATE</span>
-              <strong>${date}</strong>
-            </div>
-
-            <div class="exam-row">
-              <span class="label">TIME</span>
-              <strong>${time}</strong>
-            </div>
-
-          </div>
-
-          <div class="encouragement">
-            <strong>Keep up the great work!</strong>
-            <p>Another milestone achieved.<br>
-            Keep learning and growing!</p>
-          </div>
-
-          <hr class="divider">
-
-          <div class="footer">
-            DIGITAL COMPLETION CERTIFICATE
-          </div>
-
-        </div>
-
-        <div class="actions">
-          <button class="print" onclick="window.print()">
-            Print Certificate
-          </button>
-
-          <button class="close" onclick="window.close()">
-            Close
-          </button>
-        </div>
-
-      </body>
-      </html>
-    `);
-    certificateWindow.document.close();
-   window.showCompletionCertificate = showCompletionCertificate;
-  }
-
-  console.log("✅ Digital Completion Certificate enabled.");
-})();
- 
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
   const eraReader = testActual && testActual.tipoExamen === "readers";
 
@@ -20151,10 +19762,6 @@ function renderStudentOnlineWorkbook() {
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
           <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
-          <button class="btn btn-mini btn-azul"
-  data-view-certificate="${ex.id}">
-  🏅 View Certificate
-</button>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
           <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}">🔄 Reintentar</button>
         </div>`;
@@ -20228,16 +19835,7 @@ function renderStudentOnlineWorkbook() {
         </div>
         <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
           <span class="calif-estado ${estadoClase}" style="font-size:.78rem;padding:4px 12px;">${estadoBadge}</span>
-          ${calificado ? `
-  <div style="font-size:1.3rem;font-weight:800;color:var(--azul);line-height:1;">
-    ${Number(nota).toFixed(1)}
-    <span style="font-size:.75rem;color:var(--gris);font-weight:500;"> / 20</span>
-  </div>
-  <button class="btn btn-mini btn-azul"
-    data-view-workbook-certificate="${a.id}">
-    🏅 View Certificate
-  </button>
-` : ""}
+          ${calificado ? `<div style="font-size:1.3rem;font-weight:800;color:var(--azul);line-height:1;">${Number(nota).toFixed(1)}<span style="font-size:.75rem;color:var(--gris);font-weight:500;"> / 20</span></div>` : ""}
           ${urlWorkbook ? `<a href="${urlWorkbook}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">🔗 Ir al Workbook</a>` : ""}
         </div>
       </div>`;
@@ -20264,31 +19862,6 @@ function renderStudentOnlineWorkbook() {
       if (confirm("¿Reintentar?")) abrirExamenDesdeOW(btn.dataset.owRetakeExam);
     })
   );
- cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
-    if (exam) {
-      window.showCompletionCertificate(exam, currentStudentCode);
-    }
-  });
-});
-
-cont.querySelectorAll("[data-view-workbook-certificate]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const assignment = state.assignments.find(
-      a => a.id === btn.dataset.viewWorkbookCertificate
-    );
-
-    if (assignment) {
-      window.showCompletionCertificate({
-        id: assignment.id,
-        tipoExamen: "online_workbook",
-        nombre: assignment.nombre || "Online Workbook",
-        grupoId: assignment.grupoId
-      }, currentStudentCode);
-    }
-  });
-});
 }
 
 /* Helper: abre el runner del examen desde el tab OW */
@@ -20433,14 +20006,6 @@ function renderStudentReaders() {
       iniciarExamen(btn.dataset.readersStart);
     }
 
-  });
-});
- cont.querySelectorAll("[data-view-certificate]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const exam = state.exams.find(e => e.id === btn.dataset.viewCertificate);
-    if (exam) {
-      window.showCompletionCertificate(exam, currentStudentCode);
-    }
   });
 });
 }
@@ -22565,10 +22130,6 @@ readerText: tipoExamen === 'readers' ? readerText : null,
             <div style="text-align:right;">
               <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
               <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
-              <button class="btn btn-mini btn-azul"
-  data-view-certificate="${ex.id}">
-  🏅 View Certificate
-</button>
               <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
               <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}" style="margin-top:4px;">🔄 Reintentar</button>
             </div>`;
@@ -22577,14 +22138,6 @@ readerText: tipoExamen === 'readers' ? readerText : null,
             <div style="text-align:right;">
               <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
               <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
- <button class="btn btn-mini btn-azul"
-  data-view-certificate="${ex.id}">
-  🏅 View Certificate
-</button>
-              <button class="btn btn-mini btn-azul"
-  data-view-certificate="${ex.id}">
-  🏅 View Certificate
-</button>
               <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
               <div style="font-size:.72rem;color:var(--gris);font-weight:700;margin-top:4px;">🔒 Nota Final</div>
             </div>`;
