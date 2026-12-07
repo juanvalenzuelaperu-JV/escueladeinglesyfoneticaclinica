@@ -20997,18 +20997,21 @@ function separarLecturaYPreguntasDocumento(texto) {
       /[?¿]|choose|select|according\s+to|the\s+text|the\s+passage|what\s+|which\s+|who\s+|where\s+|when\s+|why\s+|how\s+/i.test(ventana);
 
     // Evitar confundir números de capítulos o párrafos con preguntas.
-    if (
-      inicio >= 120 &&
-      tieneOpciones &&
-      (tieneRespuesta || pareceEnunciado)
-    ) {
+   if (
+  inicio >= 0 &&
+  tieneOpciones &&
+  (tieneRespuesta || pareceEnunciado)
+) {
       console.log(
         '📗 Inicio de preguntas detectado:',
         inicio,
         '| alternativas:',
         [...opciones].join(',')
       );
-
+    console.log(
+  '🧪 Primer fragmento reconocido:',
+  JSON.stringify(t.slice(inicio, inicio + 250))
+);
       return {
         lectura: limpiarLectura(t.slice(0, inicio)),
         preguntas: t.slice(inicio).trim(),
