@@ -9,6 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+ <!-- Biblioteca para efecto Flipbook en Readers -->
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <link rel="icon" id="dynamicFavicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23004aad'/><text x='50' y='68' font-size='50' fill='white' text-anchor='middle' font-weight='bold'>JV</text></svg>">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -7803,8 +7805,9 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
 })();
 
  
+
 // =====================================================
-// EDITOR READERS: mostrar panel y generar vista previa
+// EDITOR READERS: VISOR FLIPBOOK
 // =====================================================
 (function () {
   const panel = document.getElementById('admReadersEditor');
@@ -7813,6 +7816,7 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
   const btnPrev = document.getElementById('admReaderPrev');
   const btnNext = document.getElementById('admReaderNext');
   const pageNumber = document.getElementById('admReaderPageNumber');
+  const coverInput = document.getElementById('admReaderCover');
 
   if (!panel || !texto || !preview || !btnPrev || !btnNext || !pageNumber) {
     console.warn('Readers: no se encontraron todos los elementos del editor.');
@@ -7820,9 +7824,116 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
   }
 
   let paginas = [];
-  let paginaActual = 0;
+  let pageFlip = null;
+  let portadaFlipURL = null;
+  let bookHost = null;
 
-  // Mostrar u ocultar el editor según el tipo seleccionado
+  // -----------------------------------------------------
+  // ESTILOS DEL FLIPBOOK
+  // -----------------------------------------------------
+  if (!document.getElementById('admReaderFlipbookStyles')) {
+    const style = document.createElement('style');
+    style.id = 'admReaderFlipbookStyles';
+    style.textContent = `
+      #admReaderBook {
+        width: 100%;
+        height: 440px;
+        margin: 0 auto;
+      }
+
+      #admReaderBook .page {
+        background: #fffdf7;
+        color: #334155;
+      }
+
+      #admReaderBook .page-content {
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        padding: 30px 26px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+
+      #admReaderBook .reader-page-text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-family: Georgia, serif;
+        font-size: 14px;
+        line-height: 1.75;
+        color: #334155;
+        overflow: hidden;
+      }
+
+      #admReaderBook .reader-page-number {
+        margin-top: auto;
+        padding-top: 12px;
+        text-align: center;
+        font-family: Arial, sans-serif;
+        font-size: 10px;
+        color: #94a3b8;
+      }
+
+      #admReaderBook .reader-cover {
+        padding: 0;
+        background: linear-gradient(145deg, #0f3b68, #087e9b);
+        color: white;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+
+      #admReaderBook .reader-cover img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      #admReaderBook .reader-cover-overlay {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          180deg,
+          rgba(0,0,0,.08),
+          rgba(0,0,0,.58)
+        );
+      }
+
+      #admReaderBook .reader-cover-title {
+        position: relative;
+        z-index: 2;
+        padding: 25px;
+        color: white;
+        font-family: Georgia, serif;
+        font-size: 27px;
+        font-weight: bold;
+        text-shadow: 0 2px 8px rgba(0,0,0,.4);
+      }
+
+      #admReaderBook .reader-back-cover {
+        background: linear-gradient(145deg, #0f3b68, #087e9b);
+        color: white;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+
+      @media (max-width: 600px) {
+        #admReaderBook {
+          height: 390px;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // -----------------------------------------------------
+  // MOSTRAR U OCULTAR EL PANEL
+  // -----------------------------------------------------
   function actualizarPanelReaders() {
     const tipo = document.querySelector(
       'input[name="admExamTipo"]:checked'
@@ -7831,9 +7942,15 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
     panel.style.display = tipo === 'readers' ? 'block' : 'none';
   }
 
-  // Distribuir el texto en páginas sin cortar palabras
+  // -----------------------------------------------------
+  // DIVIDIR EL TEXTO EN PÁGINAS
+  // -----------------------------------------------------
   function dividirTextoEnPaginas(contenido) {
-    const palabras = contenido.trim().split(/\s+/).filter(Boolean);
+    const palabras = String(contenido || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
     const resultado = [];
     const limite = 150;
 
@@ -7855,82 +7972,232 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
     return resultado;
   }
 
-  // Renderizar la página seleccionada
-  function mostrarPagina() {
-    if (!paginas.length) {
+  // -----------------------------------------------------
+  // CREAR UNA PÁGINA INTERIOR
+  // -----------------------------------------------------
+  function crearPaginaInterior(contenido, numero) {
+    const page = document.createElement('div');
+    page.className = 'page';
+
+    const content = document.createElement('div');
+    content.className = 'page-content';
+
+    const textoPagina = document.createElement('div');
+    textoPagina.className = 'reader-page-text';
+    textoPagina.textContent = contenido;
+
+    const numeroPagina = document.createElement('div');
+    numeroPagina.className = 'reader-page-number';
+    numeroPagina.textContent = String(numero);
+
+    content.appendChild(textoPagina);
+    content.appendChild(numeroPagina);
+    page.appendChild(content);
+
+    return page;
+  }
+
+  // -----------------------------------------------------
+  // CONSTRUIR EL FLIPBOOK
+  // -----------------------------------------------------
+  function construirFlipbook() {
+    // Comprobar que la biblioteca esté disponible
+    if (typeof St === 'undefined' ||
+        typeof St.PageFlip !== 'function') {
       preview.innerHTML = `
-        <div style="text-align:center;color:#94a3b8;padding:100px 10px;">
-          Escribe el contenido de la lectura para visualizar el libro.
-        </div>`;
-      pageNumber.textContent = 'Página 0';
-      btnPrev.disabled = true;
-      btnNext.disabled = true;
+        <div style="text-align:center;color:#b91c1c;padding:60px 15px;">
+          No se pudo cargar la biblioteca Flipbook.
+          Revisa la conexión a internet y la dirección del script.
+        </div>
+      `;
       return;
+    }
+
+    // Destruir el visor anterior antes de reconstruirlo
+    if (pageFlip) {
+      pageFlip.destroy();
+      pageFlip = null;
     }
 
     preview.innerHTML = '';
 
-    const hoja = document.createElement('div');
-    hoja.style.cssText = `
-      min-height:320px;
-      padding:22px;
-      background:#fffef9;
-      border:1px solid #e5e7eb;
-      border-radius:5px;
-      box-shadow:0 3px 12px rgba(0,0,0,.07);
-      color:#334155;
-      font-size:15px;
-      line-height:1.85;
-      white-space:pre-wrap;
-      overflow-wrap:anywhere;
-    `;
+    bookHost = document.createElement('div');
+    bookHost.id = 'admReaderBook';
+    preview.appendChild(bookHost);
 
-    hoja.textContent = paginas[paginaActual];
-    preview.appendChild(hoja);
+    const elementos = [];
+
+    // PORTADA
+    const portada = document.createElement('div');
+    portada.className = 'page';
+    portada.dataset.density = 'hard';
+
+    const portadaContent = document.createElement('div');
+    portadaContent.className = 'page-content reader-cover';
+
+    if (portadaFlipURL) {
+      const img = document.createElement('img');
+      img.src = portadaFlipURL;
+      img.alt = 'Portada del Reader';
+      portadaContent.appendChild(img);
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'reader-cover-overlay';
+    portadaContent.appendChild(overlay);
+
+    const titulo = document.createElement('div');
+    titulo.className = 'reader-cover-title';
+    titulo.textContent = 'READERS';
+
+    portadaContent.appendChild(titulo);
+    portada.appendChild(portadaContent);
+    elementos.push(portada);
+
+    // PÁGINAS DE LECTURA
+    const contenidoPaginas = paginas.length
+      ? paginas
+      : ['Escribe el contenido de tu lectura para visualizarlo aquí.'];
+
+    contenidoPaginas.forEach((contenido, index) => {
+      elementos.push(
+        crearPaginaInterior(contenido, index + 1)
+      );
+    });
+
+    // CONTRAPORTADA
+    const contraportada = document.createElement('div');
+    contraportada.className = 'page';
+    contraportada.dataset.density = 'hard';
+
+    const contraContent = document.createElement('div');
+    contraContent.className = 'page-content reader-back-cover';
+
+    const contraTitulo = document.createElement('div');
+    contraTitulo.style.cssText = `
+      font-family:Georgia,serif;
+      font-size:20px;
+      font-weight:bold;
+      letter-spacing:3px;
+    `;
+    contraTitulo.textContent = 'FIN';
+
+    const contraSubtitulo = document.createElement('div');
+    contraSubtitulo.style.cssText = `
+      margin-top:12px;
+      font-size:11px;
+      opacity:.8;
+    `;
+    contraSubtitulo.textContent = 'READERS';
+
+    contraContent.appendChild(contraTitulo);
+    contraContent.appendChild(contraSubtitulo);
+    contraportada.appendChild(contraContent);
+    elementos.push(contraportada);
+
+    elementos.forEach(elemento => {
+      bookHost.appendChild(elemento);
+    });
+
+    // INICIAR MOTOR FLIPBOOK
+    pageFlip = new St.PageFlip(bookHost, {
+      width: 320,
+      height: 440,
+      size: 'stretch',
+      minWidth: 260,
+      maxWidth: 620,
+      minHeight: 340,
+      maxHeight: 650,
+      showCover: true,
+      usePortrait: true,
+      autoSize: true,
+      maxShadowOpacity: 0.35,
+      drawShadow: true,
+      flippingTime: 700,
+      mobileScrollSupport: false
+    });
+
+    pageFlip.loadFromHTML(
+      bookHost.querySelectorAll('.page')
+    );
+
+    actualizarControles();
+
+    pageFlip.on('flip', actualizarControles);
+  }
+
+  // -----------------------------------------------------
+  // ACTUALIZAR NÚMERO Y BOTONES
+  // -----------------------------------------------------
+  function actualizarControles() {
+    if (!pageFlip) return;
+
+    const actual = pageFlip.getCurrentPageIndex();
+    const total = pageFlip.getPageCount();
 
     pageNumber.textContent =
-      `Página ${paginaActual + 1} de ${paginas.length}`;
+      `Página ${actual + 1} de ${total}`;
 
-    btnPrev.disabled = paginaActual === 0;
-    btnNext.disabled = paginaActual >= paginas.length - 1;
+    btnPrev.disabled = actual === 0;
+    btnNext.disabled = actual >= total - 1;
 
     btnPrev.style.opacity = btnPrev.disabled ? '.4' : '1';
     btnNext.style.opacity = btnNext.disabled ? '.4' : '1';
   }
 
-  // Actualizar cuando se escribe o pega texto
+  // -----------------------------------------------------
+  // ACTUALIZAR LECTURA AL ESCRIBIR
+  // -----------------------------------------------------
   function actualizarLectura() {
     paginas = dividirTextoEnPaginas(texto.value);
-    paginaActual = 0;
-    mostrarPagina();
+    construirFlipbook();
   }
 
   texto.addEventListener('input', actualizarLectura);
 
+  // -----------------------------------------------------
+  // CARGAR PORTADA EN EL FLIPBOOK
+  // -----------------------------------------------------
+  if (coverInput) {
+    coverInput.addEventListener('change', () => {
+      const file = coverInput.files?.[0];
+
+      if (portadaFlipURL) {
+        URL.revokeObjectURL(portadaFlipURL);
+        portadaFlipURL = null;
+      }
+
+      if (file && file.type.startsWith('image/')) {
+        portadaFlipURL = URL.createObjectURL(file);
+      }
+
+      construirFlipbook();
+    });
+  }
+
+  // -----------------------------------------------------
+  // NAVEGACIÓN
+  // -----------------------------------------------------
   btnPrev.addEventListener('click', () => {
-    if (paginaActual > 0) {
-      paginaActual--;
-      mostrarPagina();
-    }
+    if (pageFlip) pageFlip.flipPrev();
   });
 
   btnNext.addEventListener('click', () => {
-    if (paginaActual < paginas.length - 1) {
-      paginaActual++;
-      mostrarPagina();
-    }
+    if (pageFlip) pageFlip.flipNext();
   });
 
-  // Escuchar cambios de tipo de examen
-  document.querySelectorAll('input[name="admExamTipo"]').forEach(r => {
-    r.addEventListener('change', actualizarPanelReaders);
+  // -----------------------------------------------------
+  // ESCUCHAR CAMBIOS DE TIPO DE EXAMEN
+  // -----------------------------------------------------
+  document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => {
+    radio.addEventListener('change', actualizarPanelReaders);
   });
 
-  // Estado inicial
+  // ESTADO INICIAL
   actualizarPanelReaders();
   actualizarLectura();
 
-  console.log('✅ Editor Readers activado.');
+  console.log('✅ Editor Readers Flipbook activado.');
 })();
 
 
