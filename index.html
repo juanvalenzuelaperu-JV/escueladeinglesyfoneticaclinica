@@ -5261,6 +5261,9 @@ const exams = (state.exams || []).filter(ex => {
   document.getElementById("runnerTituloA").textContent = exam.nombre;
   document.getElementById("runnerProgresoA").textContent = exam.preguntas.length + " preguntas";
   const cont = document.getElementById("runnerPreguntasA"); cont.innerHTML = "";
+  // Readers: el botón de enviar aparece solo cuando se muestren las preguntas
+const btnEnviar = document.querySelector('#runnerFormA button[type="submit"]');
+if (btnEnviar) btnEnviar.style.display = exam.tipoExamen === "readers" ? "none" : "";
 
   // Helper para escapar texto (evita inyección)
   const esc = (s) => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -5286,7 +5289,7 @@ if (exam.tipoExamen === "readers") {
   `;
 
   const titulo = document.createElement("h3");
-  titulo.textContent = "📗 Lectura del Reader";
+  titulo.textContent = "📗 International Readingr";
   titulo.style.cssText = `
     margin:0 0 18px;
     color:#0f766e;
@@ -5629,6 +5632,39 @@ controles.appendChild(btnAnterior);
 controles.appendChild(btnSiguiente);
 controles.appendChild(btnPantallaCompleta);
 console.log("BOTONES READER:", controles.children.length, controles.outerHTML);
+ const btnShowQ = document.createElement("button");
+btnShowQ.type = "button";
+btnShowQ.id = "btnShowQuestions";
+btnShowQ.textContent = "Show questions →";
+btnShowQ.style.cssText = `
+  display:none;
+  margin:22px auto 0;
+  padding:13px 28px;
+  background:#16a34a;
+  color:#fff;
+  border:0;
+  border-radius:10px;
+  font-size:1rem;
+  font-weight:800;
+  cursor:pointer;
+  box-shadow:0 4px 12px rgba(22,163,74,.35);
+`;
+readerBox.appendChild(btnShowQ);
+
+btnShowQ.addEventListener("click", async () => {
+  // Si está en pantalla completa, salir para ver las preguntas
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch (e) {}
+  }
+  const wrap = document.getElementById("readerPreguntasWrap");
+  if (wrap) wrap.style.display = "block";
+
+  const enviar = document.querySelector('#runnerFormA button[type="submit"]');
+  if (enviar) enviar.style.display = "";
+
+  btnShowQ.style.display = "none";
+  if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 readerBox.appendChild(controles);
  
   cont.appendChild(readerBox);
@@ -5676,6 +5712,13 @@ readerBox.appendChild(controles);
       });
 
       pageFlip.loadFromHTML(book.querySelectorAll(".page"));
+     const totalPaginas = pageFlip.getPageCount();
+pageFlip.on("flip", () => {
+  // Última página o último par de páginas
+  if (pageFlip.getCurrentPageIndex() >= totalPaginas - 2) {
+    btnShowQ.style.display = "block";
+  }
+});
 
       btnAnterior.addEventListener("click", () => {
         pageFlip.flipPrev();
@@ -5688,14 +5731,19 @@ readerBox.appendChild(controles);
     } catch (error) {
       console.error("Error al iniciar el Flipbook de Readers:", error);
       controles.style.display = "none";
+     btnShowQ.style.display = "block";
     }
 
   } else {
     console.error("StPageFlip no está disponible.");
     controles.style.display = "none";
+   btnShowQ.style.display = "block";
   }
 }
-
+const destinoPreguntas = document.createElement("div");
+destinoPreguntas.id = "readerPreguntasWrap";
+if (exam.tipoExamen === "readers") destinoPreguntas.style.display = "none";
+cont.appendChild(destinoPreguntas);
   exam.preguntas.forEach((p, i) => {
     const div = document.createElement("div"); div.className = "pregunta";
 
@@ -5721,7 +5769,7 @@ readerBox.appendChild(controles);
       ops.appendChild(label);
     });
     div.appendChild(ops);
-    cont.appendChild(div);
+    destinoPreguntas.appendChild(div);
   });
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
