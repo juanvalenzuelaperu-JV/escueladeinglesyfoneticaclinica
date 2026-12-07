@@ -5591,6 +5591,22 @@ btnSiguiente.textContent = "Siguiente →";
 const btnPantallaCompleta = document.createElement("button");
 btnPantallaCompleta.type = "button";
 btnPantallaCompleta.textContent = "⛶ Pantalla completa";
+btnPantallaCompleta.style.cssText = `
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:relative;
+  z-index:30;
+  min-width:145px;
+  min-height:40px;
+  padding:9px 16px;
+  background:#0f766e;
+  color:white;
+  border:0;
+  border-radius:9px;
+  font-weight:600;
+  cursor:pointer;
+`;
 
 
 controles.appendChild(btnAnterior);
