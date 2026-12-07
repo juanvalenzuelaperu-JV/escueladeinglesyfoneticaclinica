@@ -5159,8 +5159,7 @@ document.getElementById('btnAlumnoCalCerrarDia')?.addEventListener('click', () =
 const exams = (state.exams || []).filter(ex => {
   if (ex.grupoId && !myGroups.includes(ex.grupoId)) return false;
   const tipo = ex.tipoExamen || "final_exam";
-  // Mostrar final_exam Y readers (todo excepto online_workbook)
-  return tipo !== "online_workbook";
+  return tipo === "final_exam";   // solo Examen Final
 });
   if (!exams.length) {
     cont.innerHTML = `<div class="empty-state">📭 No hay exámenes disponibles.</div>`;
@@ -5726,7 +5725,6 @@ readerBox.appendChild(controles);
   });
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-document.getElementById("btnCancelarTestA").addEventListener("click", () => { document.getElementById("studentExamRunner").classList.remove("visible"); document.getElementById("studentExamsLista").style.display = "block"; document.getElementById("testResultadoA").classList.remove("visible"); testActual = null; });
 document.getElementById("runnerFormA").addEventListener("submit", (e) => {
   e.preventDefault(); if (!testActual || !currentStudent) return;
   let correctas = 0, sinResp = 0;
@@ -5759,8 +5757,26 @@ state.examResults[testActual.id][currentStudentCode] = {
 };
   saveState();
 });
-document.getElementById("btnVolverTestsA").addEventListener("click", () => { document.getElementById("studentExamRunner").classList.remove("visible"); document.getElementById("studentExamsLista").style.display = "block"; document.getElementById("testResultadoA").classList.remove("visible"); testActual = null; renderStudentExams(); });
-function renderStudentAsistencia() {
+document.getElementById("btnVolverTestsA").addEventListener("click", () => {
+  const eraReader = testActual && testActual.tipoExamen === "readers";
+
+  document.getElementById("studentExamRunner").classList.remove("visible");
+  document.getElementById("studentExamsLista").style.display = "block";
+  document.getElementById("testResultadoA").classList.remove("visible");
+  testActual = null;
+
+  if (eraReader) {
+    // Volver al tab Readers
+    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
+    document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+    document.querySelector('#dashboardAlumno [data-atab="readers"]')?.classList.add("activo");
+    document.getElementById("panel-readers")?.classList.add("activo");
+    renderStudentReaders();
+  } else {
+    renderStudentExams();
+  }
+});
+ function renderStudentAsistencia() {
   const body = document.getElementById("asistenciaBodyA"); body.innerHTML = "";
   const regs = asistenciaDe(currentStudentCode);
   if (!regs.length) { body.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#6b7280;">Sin registros.</td></tr>`; return; }
