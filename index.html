@@ -2068,7 +2068,24 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
                   class="btn btn-mini btn-slate">
             Siguiente ❯
           </button>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
 
+  <button type="button" id="admReaderPrev"
+          class="btn btn-mini btn-slate">
+    ❮ Anterior
+  </button>
+
+  <span id="admReaderPageNumber"
+        style="font-size:.82rem;color:#64748b;">
+    Página 0
+  </span>
+
+  <button type="button" id="admReaderNext"
+          class="btn btn-mini btn-slate">
+    Siguiente ❯
+  </button>
+
+</div>
         </div>
       </div>
 
@@ -8294,6 +8311,63 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
           height: 390px;
         }
       }
+      
+      /* Pantalla completa — preview Coordinación */
+      #admReaderPreview:fullscreen,
+      #admReaderPreview:-webkit-full-screen {
+        background: #0f172a;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        width: 100%;
+        height: 100%;
+      }
+      #admReaderPreview:fullscreen #admReaderBook,
+      #admReaderPreview:-webkit-full-screen #admReaderBook {
+        width: min(92vw, 980px) !important;
+        height: min(82vh, 900px) !important;
+        max-width: none !important;
+        max-height: none !important;
+      }
+      #admReaderFsBar {
+        display: none;
+        margin-top: 18px;
+        gap: 10px;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      #admReaderPreview:fullscreen #admReaderFsBar,
+      #admReaderPreview:-webkit-full-screen #admReaderFsBar {
+        display: flex;
+      }
+      #admReaderFsBar button {
+        min-width: 120px;
+        min-height: 40px;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 10px;
+        font-weight: 700;
+        cursor: pointer;
+        background: #0e7490;
+        color: #fff;
+      }
+      #admReaderFsBar button:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+      }
+      #admReaderFsBar #admReaderFsExit {
+        background: #b91c1c;
+      }
+      #admReaderFsBar span {
+        color: #e2e8f0;
+        font-weight: 700;
+        font-size: .9rem;
+        min-width: 120px;
+        text-align: center;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -8491,6 +8565,9 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
     actualizarControles();
 
     pageFlip.on('flip', actualizarControles);
+   
+    // Reinyectar barra fullscreen (construirFlipbook limpia innerHTML)
+    if (typeof window.ensureAdmFsBar === 'function') window.ensureAdmFsBar();
   }
 
   // -----------------------------------------------------
@@ -8510,6 +8587,19 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
 
     btnPrev.style.opacity = btnPrev.disabled ? '.4' : '1';
     btnNext.style.opacity = btnNext.disabled ? '.4' : '1';
+   
+    const fsPage = document.getElementById('admReaderFsPage');
+    const fsPrev = document.getElementById('admReaderFsPrev');
+    const fsNext = document.getElementById('admReaderFsNext');
+    if (fsPage) fsPage.textContent = `Página ${actual + 1} de ${total}`;
+    if (fsPrev) {
+      fsPrev.disabled = actual === 0;
+      fsPrev.style.opacity = fsPrev.disabled ? '.4' : '1';
+    }
+    if (fsNext) {
+      fsNext.disabled = actual >= total - 1;
+      fsNext.style.opacity = fsNext.disabled ? '.4' : '1';
+    }
   }
 
   // -----------------------------------------------------
@@ -8552,6 +8642,75 @@ document.querySelectorAll('input[name="admExamTipo"]').forEach(r =>
   btnNext.addEventListener('click', () => {
     if (pageFlip) pageFlip.flipNext();
   });
+ 
+  // -----------------------------------------------------
+  // PANTALLA COMPLETA (preview Coordinación)
+  // -----------------------------------------------------
+  const btnFs = document.getElementById('admReaderFullscreen');
+
+  window.ensureAdmFsBar = function ensureAdmFsBar() {
+    if (!preview || document.getElementById('admReaderFsBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'admReaderFsBar';
+    bar.innerHTML = `
+      <button type="button" id="admReaderFsPrev">❮ Anterior</button>
+      <span id="admReaderFsPage">Página 0</span>
+      <button type="button" id="admReaderFsNext">Siguiente ❯</button>
+      <button type="button" id="admReaderFsExit">✕ Salir</button>
+    `;
+    preview.appendChild(bar);
+    bar.querySelector('#admReaderFsPrev').addEventListener('click', () => {
+      if (pageFlip) pageFlip.flipPrev();
+    });
+    bar.querySelector('#admReaderFsNext').addEventListener('click', () => {
+      if (pageFlip) pageFlip.flipNext();
+    });
+    bar.querySelector('#admReaderFsExit').addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+      } catch (e) {}
+    });
+  };
+
+  if (btnFs && preview) {
+    window.ensureAdmFsBar();
+    btnFs.addEventListener('click', async () => {
+      try {
+        window.ensureAdmFsBar();
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (preview.requestFullscreen) await preview.requestFullscreen();
+          else if (preview.webkitRequestFullscreen) preview.webkitRequestFullscreen();
+          btnFs.textContent = '✕ Salir de pantalla completa';
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          btnFs.textContent = '⛶ Pantalla completa';
+        }
+        setTimeout(() => {
+          try {
+            if (pageFlip && typeof pageFlip.update === 'function') pageFlip.update();
+            else if (pageFlip) construirFlipbook();
+          } catch (e) {}
+        }, 120);
+      } catch (error) {
+        console.error('No se pudo activar pantalla completa (Readers admin):', error);
+        alert('Tu navegador bloqueó el modo pantalla completa.');
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        btnFs.textContent = '⛶ Pantalla completa';
+        setTimeout(() => {
+          try {
+            if (pageFlip && typeof pageFlip.update === 'function') pageFlip.update();
+          } catch (e) {}
+        }, 120);
+      }
+    });
+  }
+
 
   // -----------------------------------------------------
   // ESCUCHAR CAMBIOS DE TIPO DE EXAMEN
