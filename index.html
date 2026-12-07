@@ -26699,5 +26699,138 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Puente exámenes → registro docente (v final) activo.');
 })();
 </script>
+           <script>
+/* ===== AUTOGUARDADO DE EXÁMENES EN CURSO ===== */
+(function () {
+  'use strict';
+
+  const KEY = (code, examId) => `jv_draft_${code}_${examId}`;
+  let timerNube = null;
+
+  function leerBorrador(examId) {
+    const code = currentStudentCode;
+    let local = null;
+    try { local = JSON.parse(localStorage.getItem(KEY(code, examId)) || 'null'); } catch (e) {}
+    const nube = state.examDrafts?.[examId]?.[code] || null;
+    if (local && nube) return (local.updatedAt >= nube.updatedAt) ? local : nube;
+    return local || nube;
+  }
+
+  function recogerRespuestas() {
+    const out = {};
+    (testActual?.preguntas || []).forEach((_, i) => {
+      const sel = document.querySelector(`input[name="rp${i}"]:checked`);
+      if (sel) out[i] = Number(sel.value);
+    });
+    return out;
+  }
+
+  function subirNube() {
+    if (typeof window.saveStateRaw === 'function') {
+      window.saveStateRaw(state).catch(() => {});
+    }
+  }
+
+  function guardarBorrador() {
+    if (!testActual || !currentStudentCode) return;
+    const d = { answers: recogerRespuestas(), updatedAt: Date.now() };
+    try { localStorage.setItem(KEY(currentStudentCode, testActual.id), JSON.stringify(d)); } catch (e) {}
+    if (!state.examDrafts) state.examDrafts = {};
+    if (!state.examDrafts[testActual.id]) state.examDrafts[testActual.id] = {};
+    state.examDrafts[testActual.id][currentStudentCode] = d;
+    clearTimeout(timerNube);
+    timerNube = setTimeout(subirNube, 4000);
+  }
+
+  function borrarBorrador(examId) {
+    const code = currentStudentCode;
+    try { localStorage.removeItem(KEY(code, examId)); } catch (e) {}
+    if (state.examDrafts?.[examId]) delete state.examDrafts[examId][code];
+  }
+
+  // Envolver iniciarExamen
+  const _orig = window.iniciarExamen;
+  if (typeof _orig === 'function') {
+    window.iniciarExamen = function (examId) {
+      const r = _orig.apply(this, arguments);
+      if (!testActual || testActual.id !== examId) return r; // el examen no arrancó (bloqueado, etc.)
+
+      const cont = document.getElementById('runnerPreguntasA');
+      if (!cont) return r;
+
+      // Restaurar respuestas
+      const b = leerBorrador(examId);
+      let restauradas = 0;
+      if (b && b.answers) {
+        Object.keys(b.answers).forEach(i => {
+          const inp = document.querySelector(`input[name="rp${i}"][value="${b.answers[i]}"]`);
+          if (inp) { inp.checked = true; restauradas++; }
+        });
+      }
+
+      // Aviso de recuperación
+      document.getElementById('avisoBorradorExamen')?.remove();
+      if (restauradas > 0) {
+        const aviso = document.createElement('div');
+        aviso.id = 'avisoBorradorExamen';
+        aviso.style.cssText = 'background:#ecfdf5;border:1px solid #86efac;color:#166534;padding:10px 14px;border-radius:10px;font-size:.88rem;font-weight:600;margin-bottom:14px;';
+        aviso.textContent = `💾 Recuperamos tus respuestas guardadas (${restauradas} de ${testActual.preguntas.length}). Puedes continuar donde te quedaste.`;
+        cont.parentNode.insertBefore(aviso, cont);
+
+        // Readers: ir directo a las preguntas
+        if (testActual.tipoExamen === 'readers') {
+          document.getElementById('btnShowQuestions')?.click();
+        }
+      }
+
+      // Guardar en cada cambio (onchange evita duplicar listeners)
+      cont.onchange = guardarBorrador;
+      return r;
+    };
+  }
+
+  // Al enviar: borrar el borrador (corre después del handler original)
+  document.getElementById('runnerFormA')?.addEventListener('submit', () => {
+    if (testActual) borrarBorrador(testActual.id);
+  });
+
+  // Subir a la nube si el alumno cierra o cambia de pestaña
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && timerNube) {
+      clearTimeout(timerNube);
+      subirNube();
+    }
+  });
+
+  // Cambiar "Iniciar" por "Continuar" si hay un borrador
+  function marcarContinuar(containerId) {
+    const cont = document.getElementById(containerId);
+    if (!cont || !currentStudentCode) return;
+    cont.querySelectorAll('[data-start-exam], [data-ow-start-exam]').forEach(btn => {
+      const id = btn.dataset.startExam || btn.dataset.owStartExam;
+      const b = leerBorrador(id);
+      if (b && b.answers && Object.keys(b.answers).length && !btn.textContent.includes('Continuar')) {
+        btn.textContent = '▶️ Continuar examen';
+      }
+    });
+  }
+  ['studentExamsLista', 'studentOnlineWorkbookLista', 'studentReadersLista'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) new MutationObserver(() => marcarContinuar(id)).observe(el, { childList: true });
+  });
+  // Los Readers usan data-readers-start
+  const rl = document.getElementById('studentReadersLista');
+  if (rl) new MutationObserver(() => {
+    rl.querySelectorAll('[data-readers-start]').forEach(btn => {
+      const b = leerBorrador(btn.dataset.readersStart);
+      if (b && b.answers && Object.keys(b.answers).length && !btn.textContent.includes('Continuar') && !btn.textContent.includes('Reintentar')) {
+        btn.textContent = '▶️ Continuar Readers';
+      }
+    });
+  }).observe(rl, { childList: true });
+
+  console.log('✅ Autoguardado de exámenes activo.');
+})();
+</script>
  </body>
 </html>
