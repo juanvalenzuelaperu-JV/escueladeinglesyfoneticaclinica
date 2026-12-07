@@ -19843,20 +19843,37 @@ document.querySelectorAll('input[name="docTipoExamen"]').forEach(radio => {
 });
 
 // Dividir el texto en páginas
+
 function generarPaginasReaderDocumento(texto) {
-  const palabras = String(texto || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-
+  const palabras = String(texto || '').trim().split(/\s+/);
   const paginas = [];
-  const palabrasPorPagina = 150;
 
-  for (let i = 0; i < palabras.length; i += palabrasPorPagina) {
+  if (!palabras.length || !palabras[0]) return paginas;
+
+  // Capacidad máxima aproximada por página.
+  const maxPalabras = 180;
+
+  // Calcular cuántas páginas necesitamos.
+  const totalPaginas = Math.ceil(palabras.length / maxPalabras);
+
+  // Distribuir las palabras equitativamente.
+  const palabrasBase = Math.floor(palabras.length / totalPaginas);
+  const sobrantes = palabras.length % totalPaginas;
+
+  let inicio = 0;
+
+  for (let i = 0; i < totalPaginas; i++) {
+    const cantidad = palabrasBase + (i < sobrantes ? 1 : 0);
+
     paginas.push(
-      palabras.slice(i, i + palabrasPorPagina).join(' ')
+      palabras.slice(inicio, inicio + cantidad).join(' ')
     );
+
+    inicio += cantidad;
   }
+
+  return paginas;
+}
 
   return paginas;
 }
@@ -20662,17 +20679,6 @@ if (correcta === -1) {
 
       // Separar lectura y preguntas desde la misma cadena normalizada.
       const separacion = separarLecturaYPreguntasDocumento(textoExtraido);
-     console.log('========== TEXTO EXTRAÍDO DEL DOCUMENTO ==========');
-console.log('Longitud:', textoExtraido.length);
-
-console.log('========== INICIO DEL DOCUMENTO ==========');
-console.log(textoExtraido.slice(0, 6000));
-
-console.log('========== FINAL DEL DOCUMENTO ==========');
-console.log(textoExtraido.slice(-3000));
-
-console.log('========== RESULTADO DE LA SEPARACIÓN ==========');
-console.log(separacion);
 
       if (tipoDocumento === 'readers') {
         const readerText = $('docReaderText');
