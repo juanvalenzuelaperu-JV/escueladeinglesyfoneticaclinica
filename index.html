@@ -27032,5 +27032,184 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Protección de eventos del calendario activa.');
 })();
 </script>
+ 
+<!-- =====================================================
+     RESPALDO MANUAL SUPABASE - PORTAL EDUCATIVO
+     Descarga una copia de app_state sin modificar la nube
+     ===================================================== -->
+<script>
+(function () {
+  'use strict';
+
+  const admin = document.getElementById('tal-panel-admin');
+  const nav = admin?.querySelector('.dash-tabs.sub-tabs');
+
+  if (!admin || !nav) {
+    console.error('No se encontró el panel de Coordinación Académica.');
+    return;
+  }
+
+  // Evitar duplicados
+  if (document.getElementById('adm-panel-respaldos')) return;
+
+  // Crear acceso en las pestañas
+  nav.insertAdjacentHTML('beforeend', `
+    <button class="dash-tab" type="button"
+      data-admtab="respaldos">🛡️ Respaldos</button>
+  `);
+
+  // Crear panel de respaldos
+  admin.insertAdjacentHTML('beforeend', `
+    <div class="panel" id="adm-panel-respaldos">
+      <h4 style="color:var(--slate);margin-bottom:10px;">
+        🛡️ Seguridad y respaldos
+      </h4>
+
+      <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">
+        Descarga una copia completa del estado académico y administrativo
+        almacenado en Supabase.
+      </p>
+
+      <div class="tform admin-form">
+        <h4>📦 Backup manual</h4>
+
+        <p style="font-size:.88rem;color:var(--gris);margin-bottom:14px;">
+          Se descargará la información directamente desde Supabase,
+          sin modificar ni sobrescribir los datos.
+        </p>
+
+        <button type="button" class="btn btn-verde"
+          id="btnCrearBackupManual">
+          ⬇️ Descargar backup ahora
+        </button>
+
+        <div id="backupManualEstado"
+          style="margin-top:14px;font-size:.88rem;color:var(--gris);">
+          Aún no se ha generado ningún respaldo en esta sesión.
+        </div>
+      </div>
+    </div>
+  `);
+
+  // Activar la pestaña nueva
+  const tab = nav.querySelector('[data-admtab="respaldos"]');
+  tab.addEventListener('click', () => {
+    admin.querySelectorAll('[data-admtab]')
+      .forEach(t => t.classList.remove('activo'));
+
+    admin.querySelectorAll('.panel')
+      .forEach(p => p.classList.remove('activo'));
+
+    tab.classList.add('activo');
+    document.getElementById('adm-panel-respaldos')
+      .classList.add('activo');
+  });
+
+  // Generar backup
+  const btn = document.getElementById('btnCrearBackupManual');
+  const estado = document.getElementById('backupManualEstado');
+
+  btn.addEventListener('click', async () => {
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Generando respaldo...';
+    estado.textContent = 'Consultando Supabase...';
+
+    try {
+      const sb = window.supabase;
+
+      if (!sb || typeof sb.from !== 'function') {
+        throw new Error('Supabase no está inicializado.');
+      }
+
+      // Leer directamente la copia remota
+      const { data: fila, error } = await sb
+        .from('app_state')
+        .select('data, updated_at')
+        .eq('id', 'main')
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!fila || fila.data == null) {
+        throw new Error('No se encontró el registro principal app_state.');
+      }
+
+      let contenido = typeof fila.data === 'string'
+        ? JSON.parse(fila.data)
+        : fila.data;
+
+      if (
+        contenido?.data &&
+        !contenido.students &&
+        !contenido.teachers
+      ) {
+        contenido = contenido.data;
+      }
+
+      if (!contenido || typeof contenido !== 'object') {
+        throw new Error('Los datos recibidos no tienen un formato válido.');
+      }
+
+      const respaldo = {
+        tipo: 'BACKUP_PORTAL_EDUCATIVO',
+        version: 1,
+        generadoEn: new Date().toISOString(),
+        origen: 'Supabase app_state',
+        actualizadoEnSupabase: fila.updated_at || null,
+        datos: contenido
+      };
+
+      const json = JSON.stringify(respaldo, null, 2);
+      const blob = new Blob([json], {
+        type: 'application/json;charset=utf-8'
+      });
+
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+
+      const fecha = new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-');
+
+      enlace.href = url;
+      enlace.download = `backup_portal_${fecha}.json`;
+
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+
+      const alumnos = Object.keys(contenido.students || {}).length;
+      const notas = Object.keys(contenido.grades || {}).length;
+      const examenes = Object.keys(contenido.examResults || {}).length;
+
+      estado.innerHTML = `
+        <div style="padding:14px;background:#ecfdf5;
+          border:1px solid #a7f3d0;border-radius:10px;color:#065f46;">
+          <strong>✅ Respaldo generado correctamente.</strong><br>
+          Alumnos: ${alumnos}<br>
+          Registros de notas: ${notas}<br>
+          Resultados de exámenes: ${examenes}<br>
+          Tamaño: ${(blob.size / 1024 / 1024).toFixed(2)} MB
+        </div>
+      `;
+
+      console.log('✅ Backup descargado:', respaldo);
+
+    } catch (error) {
+      console.error('Error generando backup:', error);
+      estado.textContent = '❌ No se pudo generar el backup: ' +
+        error.message;
+      alert('No se pudo generar el respaldo. Revisa la consola.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+    }
+  });
+
+  console.log('🛡️ Sistema de backup manual instalado.');
+})();
+</script>
  </body>
 </html>
