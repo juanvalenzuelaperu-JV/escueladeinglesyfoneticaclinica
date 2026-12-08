@@ -1014,6 +1014,47 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 }
 .mapa-proyeccion h4 { color: var(--azul); font-size: 1.1rem; margin-bottom: 8px; font-weight: 800;}
 .mapa-proyeccion p { color: var(--slate-medio); font-size: .95rem; line-height: 1.6; }
+ /* ===== Tarjetas con más presencia sobre fondo blanco ===== */
+
+/* Matrículas y Programas */
+.tarjeta-curso {
+  background: #fcfdff;
+  border: 1px solid #dbe4ee;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .06),
+              0 10px 28px rgba(15, 23, 42, .10);
+}
+.tarjeta-curso:hover {
+  border-color: #b9cde4;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .08),
+              0 18px 40px rgba(15, 23, 42, .16);
+}
+ .tarjeta-curso.clinica { border-top: 4px solid var(--morado); }
+
+/* Portales */
+.portal-card {
+  background: #fcfdff;
+  border: 1px solid #dbe4ee;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .06),
+              0 10px 28px rgba(15, 23, 42, .10);
+}
+.portal-card:hover {
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .08),
+              0 18px 40px rgba(15, 23, 42, .16);
+}
+
+/* Galería: marco sutil */
+.gallery-item {
+  border: 1px solid #dbe4ee;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .06),
+              0 8px 22px rgba(15, 23, 42, .10);
+}
+
+/* Recuadro "sin grupos / sin fotos" */
+.gallery-empty,
+#gridHorarios .empty-state {
+  background: #f4f7fb;
+  border-color: #c3d0df;
+}
 </style>
 </head>
 <body>
