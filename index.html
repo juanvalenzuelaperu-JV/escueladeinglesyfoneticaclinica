@@ -26918,5 +26918,119 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Indicador de autoguardado activo.');
 })();
 </script>
+           <script>
+/* ===== PROTECCIÓN DE EVENTOS DEL CALENDARIO ===== */
+(function () {
+  'use strict';
+
+  // 1) Todo borrado legítimo pasa por confirm(); anotamos cuándo aceptaste uno
+  let ultimoConfirm = 0;
+  const _confirm = window.confirm;
+  window.confirm = function () {
+    const r = _confirm.apply(this, arguments);
+    if (r) ultimoConfirm = Date.now();
+    return r;
+  };
+
+  function toast(msg, ok) {
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:50px;font-weight:700;z-index:999999;color:#fff;max-width:90%;text-align:center;background:' + (ok ? '#10b981' : '#dc2626');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 5000);
+  }
+
+  function mapaEventos(s) {
+    const m = {};
+    Object.entries(s.calendarEvents || {}).forEach(([fecha, arr]) =>
+      (arr || []).forEach(ev => { m[ev.id] = { fecha, ev }; }));
+    return m;
+  }
+
+  let ultimoBueno = null; // eventos del último guardado correcto
+
+  // 2) Envolver el guardado
+  const _save = window.saveStateRaw;
+  window.saveStateRaw = async function (s) {
+    if (s && typeof s === 'object') {
+      if (!s.calendarEvents) s.calendarEvents = {};
+
+      // 2a) ¿Faltan eventos sin que hayas confirmado un borrado?
+      if (ultimoBueno) {
+        const actual = mapaEventos(s);
+        const perdidos = Object.keys(ultimoBueno).filter(id => !actual[id]);
+        const autorizado = (Date.now() - ultimoConfirm) < 15000;
+        if (perdidos.length && !autorizado) {
+          perdidos.forEach(id => {
+            const { fecha, ev } = ultimoBueno[id];
+            if (!s.calendarEvents[fecha]) s.calendarEvents[fecha] = [];
+            s.calendarEvents[fecha].push(ev);
+            if (s._deletedEventIds) delete s._deletedEventIds[id];
+          });
+          console.warn('🛡️ Se restauraron', perdidos.length, 'evento(s) que se perdían sin confirmación.');
+          toast('🛡️ Se evitó perder ' + perdidos.length + ' evento(s) del calendario.', true);
+          try { if (typeof window.renderCalendarizacion === 'function') window.renderCalendarizacion(); } catch (e) {}
+        }
+      }
+
+      // 2b) Respaldo aparte (solo calendario)
+      const copia = {
+        calendarEvents: s.calendarEvents,
+        clasesPorGrupo: s.clasesPorGrupo || {},
+        ciclosPorGrupo: s.ciclosPorGrupo || {},
+        at: new Date().toISOString()
+      };
+      try { localStorage.setItem('jv_calendar_backup', JSON.stringify(copia)); } catch (e) {}
+      try { await supabase.from('app_state').upsert({ id: 'calendar_backup', data: copia, updated_at: copia.at }); } catch (e) {}
+    }
+
+    const r = await _save.apply(this, arguments);
+    if (r !== false && s) ultimoBueno = mapaEventos(s);
+    return r;
+  };
+
+  // 3) Al cargar: si el respaldo es más nuevo que el estado principal, recuperar lo que falte
+  async function recuperarSiHaceFalta() {
+    try {
+      const { data } = await supabase.from('app_state').select('data').eq('id', 'calendar_backup').maybeSingle();
+      let b = data && data.data ? (typeof data.data === 'string' ? JSON.parse(data.data) : data.data) : null;
+      if (!b) { try { b = JSON.parse(localStorage.getItem('jv_calendar_backup') || 'null'); } catch (e) {} }
+      if (!b || !b.at) return;
+
+      const principal = state._savedAt || '';
+      if (b.at <= principal) { ultimoBueno = mapaEventos(state); return; } // el principal está al día
+
+      const actual = mapaEventos(state);
+      let n = 0;
+      Object.entries(b.calendarEvents || {}).forEach(([fecha, arr]) =>
+        (arr || []).forEach(ev => {
+          if (actual[ev.id]) return;
+          if (state._deletedEventIds && state._deletedEventIds[ev.id]) delete state._deletedEventIds[ev.id];
+          if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
+          state.calendarEvents[fecha].push(ev);
+          n++;
+        }));
+      if (!state.clasesPorGrupo) state.clasesPorGrupo = {};
+      Object.keys(b.clasesPorGrupo || {}).forEach(g => {
+        state.clasesPorGrupo[g] = [...new Set([...(state.clasesPorGrupo[g] || []), ...b.clasesPorGrupo[g]])].sort();
+      });
+      if (!state.ciclosPorGrupo) state.ciclosPorGrupo = {};
+      Object.keys(b.ciclosPorGrupo || {}).forEach(g => {
+        if (!state.ciclosPorGrupo[g]) state.ciclosPorGrupo[g] = b.ciclosPorGrupo[g];
+      });
+
+      ultimoBueno = mapaEventos(state);
+      if (n > 0) {
+        toast('♻️ Recuperamos ' + n + ' evento(s) del calendario desde el respaldo.', true);
+        await window.saveStateRaw(state);
+        try { if (typeof window.renderCalendarizacion === 'function') window.renderCalendarizacion(); } catch (e) {}
+      }
+    } catch (e) { console.warn('Recuperación de calendario:', e); }
+  }
+
+  setTimeout(recuperarSiHaceFalta, 2500);
+  console.log('✅ Protección de eventos del calendario activa.');
+})();
+</script>
  </body>
 </html>
