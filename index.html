@@ -26832,5 +26832,91 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Autoguardado de exámenes activo.');
 })();
 </script>
+           <script>
+/* ===== INDICADOR DE AUTOGUARDADO PARA EL ALUMNO ===== */
+(function () {
+  'use strict';
+
+  let timerNube = null;
+
+  function hora() {
+    return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function crearBarra() {
+    document.getElementById('barraAutoguardado')?.remove();
+    const cont = document.getElementById('runnerPreguntasA');
+    if (!cont) return null;
+
+    const barra = document.createElement('div');
+    barra.id = 'barraAutoguardado';
+    barra.style.cssText = `
+      position: sticky; top: 72px; z-index: 50;
+      background: #eff6ff; border: 1px solid #bfdbfe; border-left: 5px solid #2563eb;
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; font-size: .85rem;
+      box-shadow: 0 2px 8px rgba(37,99,235,.12);
+    `;
+    barra.innerHTML = `
+      <span style="color:#1e40af;font-weight:600;">
+        💾 Tus respuestas se guardan automáticamente. Si sales por un imprevisto, podrás continuar donde te quedaste.
+      </span>
+      <strong id="estadoAutoguardado" style="color:#64748b;white-space:nowrap;">Sin cambios aún</strong>
+    `;
+    cont.parentNode.insertBefore(barra, cont);
+    return barra;
+  }
+
+  function mostrar(texto, color) {
+    const el = document.getElementById('estadoAutoguardado');
+    if (!el) return;
+    el.textContent = texto;
+    el.style.color = color;
+  }
+
+  function alCambiar() {
+    mostrar('⏳ Guardando…', '#b45309');
+    setTimeout(() => mostrar('✅ Guardado a las ' + hora(), '#15803d'), 250);
+
+    clearTimeout(timerNube);
+    timerNube = setTimeout(() => {
+      mostrar('☁️ Respaldado en la nube · ' + hora(), '#1d4ed8');
+    }, 4800); // el autoguardado sube a la nube a los 4 s
+  }
+
+  const _orig = window.iniciarExamen;
+  if (typeof _orig === 'function') {
+    window.iniciarExamen = function (examId) {
+      const r = _orig.apply(this, arguments);
+      if (!testActual || testActual.id !== examId) return r;
+
+      const cont = document.getElementById('runnerPreguntasA');
+      if (!cont) return r;
+
+      crearBarra();
+
+      // Si se recuperó un borrador, indicarlo en la barra
+      if (document.getElementById('avisoBorradorExamen')) {
+        mostrar('♻️ Respuestas recuperadas', '#15803d');
+      }
+
+      // addEventListener (no onchange) para no pisar el autoguardado
+      if (cont.dataset.indicadorGuardado !== '1') {
+        cont.dataset.indicadorGuardado = '1';
+        cont.addEventListener('change', alCambiar);
+      }
+      return r;
+    };
+  }
+
+  // Al enviar, ocultar la barra
+  document.getElementById('runnerFormA')?.addEventListener('submit', () => {
+    document.getElementById('barraAutoguardado')?.remove();
+  });
+
+  console.log('✅ Indicador de autoguardado activo.');
+})();
+</script>
  </body>
 </html>
