@@ -27211,5 +27211,307 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('🛡️ Sistema de backup manual instalado.');
 })();
 </script>
+ <script>
+/* ===== REGISTRO DE NOTAS: rango de visualización + aviso de notas sin guardar ===== */
+(function () {
+  'use strict';
+
+  let rangoPrevio = 'ninguna';
+  let grupoPrevio = '';
+  let snap = {};
+  let bypass = false;
+
+  const $ = id => document.getElementById(id);
+  const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+  const dm = iso => { const [, m, d] = iso.split('-'); return d + '/' + m; };
+  const sumarDias = (iso, n) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  };
+  const diasEntre = (a, b) => {
+    const [y1, m1, d1] = a.split('-').map(Number);
+    const [y2, m2, d2] = b.split('-').map(Number);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+  };
+
+  /* ---------- Interfaz ---------- */
+  function crearUI() {
+    if ($('dNotasRango')) return;
+    const grupo = $('dNotasGrupo');
+    const wrapGrupo = grupo && grupo.closest('.campo');
+    const tabla = $('dNotasTable') && $('dNotasTable').closest('.tabla-wrap');
+    if (!wrapGrupo || !tabla) return;
+
+    const campo = document.createElement('div');
+    campo.className = 'campo';
+    campo.style.cssText = 'max-width:320px;margin-bottom:10px;';
+    campo.innerHTML = `
+      <label>Rango de visualización</label>
+      <select id="dNotasRango">
+        <option value="ninguna">Ninguna opción</option>
+        <option value="completo">Ver registro completo</option>
+        <option value="1">Ver primera semana</option>
+        <option value="2">Ver segunda semana</option>
+        <option value="3">Ver tercera semana</option>
+        <option value="4">Ver cuarta semana</option>
+      </select>`;
+    wrapGrupo.insertAdjacentElement('afterend', campo);
+
+    const info = document.createElement('div');
+    info.id = 'dNotasRangoInfo';
+    info.style.cssText = 'margin-bottom:12px;font-size:.86rem;color:var(--gris);';
+    campo.insertAdjacentElement('afterend', info);
+
+    const ph = document.createElement('div');
+    ph.id = 'dNotasPlaceholder';
+    ph.style.cssText = 'padding:40px 20px;margin-bottom:14px;text-align:center;background:#f9fafb;border:1px dashed #cbd5e1;border-radius:12px;color:var(--gris);';
+    tabla.insertAdjacentElement('beforebegin', ph);
+
+    $('dNotasRango').addEventListener('change', alCambiarRango);
+  }
+
+  /* ---------- Cambios sin guardar ---------- */
+  function tomarSnapshot() {
+    snap = {};
+    document.querySelectorAll('#dNotasBody input[data-notas-st]').forEach(i => {
+      snap[i.dataset.notasSt + '|' + i.dataset.notasCl] = i.value;
+    });
+  }
+  function hayCambios() {
+    let sucio = false;
+    document.querySelectorAll('#dNotasBody input[data-notas-st]').forEach(i => {
+      const k = i.dataset.notasSt + '|' + i.dataset.notasCl;
+      if (k in snap && snap[k] !== i.value) sucio = true;
+    });
+    return sucio;
+  }
+  function restaurarValores() {
+    document.querySelectorAll('#dNotasBody input[data-notas-st]').forEach(i => {
+      const k = i.dataset.notasSt + '|' + i.dataset.notasCl;
+      if (k in snap) i.value = snap[k];
+    });
+  }
+
+  /* ---------- Ventana de confirmación ---------- */
+  function confirmar(texto, pregunta, textoOk) {
+    return new Promise(resolve => {
+      $('notasConfirmModal')?.remove();
+      const m = document.createElement('div');
+      m.id = 'notasConfirmModal';
+      m.className = 'modal-overlay visible';
+      m.style.zIndex = 1500;
+      m.innerHTML = `
+        <div class="modal-box" style="max-width:440px;text-align:center;padding:30px 26px;">
+          <button class="modal-close" type="button" data-r="no">✕</button>
+          <div style="font-size:2.6rem;margin-bottom:8px;">⚠️</div>
+          <h3 style="color:#b45309;margin-bottom:10px;">Notas sin guardar</h3>
+          <p style="color:var(--texto);font-size:.95rem;margin-bottom:6px;">${texto}</p>
+          <p style="color:var(--texto);font-size:.95rem;font-weight:700;margin-bottom:20px;">${pregunta}</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-slate btn-mini" data-r="no">Volver y guardar</button>
+            <button type="button" class="btn btn-mini" data-r="si" style="background:#dc2626;color:#fff;">${textoOk}</button>
+          </div>
+        </div>`;
+      document.body.appendChild(m);
+      m.addEventListener('click', e => {
+        const r = e.target.closest('[data-r]')?.dataset.r;
+        if (r || e.target === m) {
+          m.remove();
+          resolve(r === 'si');
+        }
+      });
+    });
+  }
+
+  /* ---------- Rango ---------- */
+  function inicioCiclo(gid, cols) {
+    const c = state.ciclosPorGrupo && state.ciclosPorGrupo[gid];
+    if (c && c.inicio) return { ini: c.inicio, definido: true };
+    let min = null;
+    Object.keys(state.calendarEvents || {}).forEach(f => {
+      if ((state.calendarEvents[f] || []).some(ev => ev.grupoId === gid) && (!min || f < min)) min = f;
+    });
+    cols.forEach(c => { if (!min || c.fecha < min) min = c.fecha; });
+    return { ini: min, definido: false };
+  }
+
+  function semanaDe(fecha, ini) {
+    const d = diasEntre(ini, fecha);
+    if (d < 0) return 0;               // anterior al inicio: solo en "completo"
+    return d >= 21 ? 4 : Math.floor(d / 7) + 1;
+  }
+
+  function aplicarRango() {
+    crearUI();
+    const sel = $('dNotasRango'), info = $('dNotasRangoInfo');
+    const ph = $('dNotasPlaceholder');
+    const wrap = $('dNotasTable') && $('dNotasTable').closest('.tabla-wrap');
+    if (!sel || !ph || !wrap) return;
+
+    const gid = $('dNotasGrupo')?.value || '';
+    const cols = (typeof notasCalColumns !== 'undefined' && notasCalColumns) ? notasCalColumns : [];
+    const rango = sel.value;
+
+    if (!gid) {
+      sel.disabled = true;
+      ph.textContent = '🔍 Selecciona un grupo para comenzar.';
+      ph.style.display = ''; wrap.style.display = 'none'; info.innerHTML = '';
+      return sincronizarBotones();
+    }
+    sel.disabled = false;
+
+    if (rango === 'ninguna') {
+      ph.innerHTML = '🔍<br>Elige un rango de visualización para ver el registro de notas.';
+      ph.style.display = ''; wrap.style.display = 'none'; info.innerHTML = '';
+      return sincronizarBotones();
+    }
+
+    ph.style.display = 'none';
+    wrap.style.display = '';
+
+    const { ini, definido } = inicioCiclo(gid, cols);
+    const visibles = cols.map(c => {
+      if (rango === 'completo') return true;
+      if (!ini) return false;
+      return semanaDe(c.fecha, ini) === Number(rango);
+    });
+    const n = visibles.filter(Boolean).length;
+
+    // Mostrar/ocultar columnas (las de índice mayor a cols.length son extras inyectadas)
+    const headRow = document.querySelector('#dNotasHead tr');
+    const bodyRows = document.querySelectorAll('#dNotasBody tr');
+    const total = headRow ? headRow.children.length - 1 : 0;
+    for (let i = 0; i < total; i++) {
+      const mostrar = i < cols.length ? visibles[i] : rango === 'completo';
+      const disp = mostrar ? '' : 'none';
+      if (headRow.children[i + 1]) headRow.children[i + 1].style.display = disp;
+      bodyRows.forEach(tr => { if (tr.children[i + 1]) tr.children[i + 1].style.display = disp; });
+    }
+
+    // Texto informativo
+    let txt = '';
+    if (rango === 'completo') {
+      txt = cols.length ? `Mostrando ${n === 1 ? 'la evaluación' : 'las ' + n + ' evaluaciones'} del grupo.`
+                        : 'Este grupo no tiene evaluaciones calendarizadas.';
+    } else if (!ini) {
+      txt = 'Este grupo no tiene eventos calendarizados.';
+    } else {
+      const s = Number(rango);
+      const desde = sumarDias(ini, (s - 1) * 7);
+      const hasta = sumarDias(ini, s * 7 - 1);
+      const rangoTxt = s === 4 ? `Desde el ${dm(desde)} hasta el final del ciclo` : `Del ${dm(desde)} al ${dm(hasta)}`;
+      txt = rangoTxt + ' · ' + (n ? `Mostrando ${plural(n, 'evaluación', 'evaluaciones')}.` : 'No hay evaluaciones programadas.');
+    }
+    if (rango !== 'completo' && ini && !definido) {
+      txt += `<br><span style="color:#b45309;">⚠️ Este grupo no tiene ciclo definido. Las semanas se cuentan desde su primer evento: ${dm(ini)}.</span>`;
+    }
+    info.innerHTML = txt;
+    sincronizarBotones();
+  }
+
+  function sincronizarBotones() {
+    const sel = $('dNotasRango');
+    const sinVista = !$('dNotasGrupo')?.value || (sel && sel.value === 'ninguna');
+    if (sinVista) {
+      const g = $('btnGuardarRegistroNotas'), e = $('btnEditarNotas');
+      if (g) g.disabled = true;
+      if (e) e.disabled = true;
+    }
+  }
+
+  async function alCambiarRango() {
+    const sel = $('dNotasRango');
+    const nuevo = sel.value;
+    if (nuevo === 'ninguna' && hayCambios()) {
+      const ok = await confirmar(
+        'Tienes notas sin guardar. Si continúas, se perderán.',
+        '¿Quieres ocultar el registro de todos modos?',
+        'Sí, descartar y ocultar'
+      );
+      if (!ok) { sel.value = rangoPrevio; return; }
+      restaurarValores();
+    }
+    rangoPrevio = nuevo;
+    aplicarRango();
+    if (typeof notasSyncBotones === 'function' && nuevo !== 'ninguna') notasSyncBotones();
+  }
+
+  function reiniciarRango() {
+    const sel = $('dNotasRango');
+    if (sel) sel.value = 'ninguna';
+    rangoPrevio = 'ninguna';
+    aplicarRango();
+  }
+
+  /* ---------- Envolver tus funciones ---------- */
+  const _build = window.buildNotasTableFromCalendar;
+  if (typeof _build === 'function') {
+    window.buildNotasTableFromCalendar = function () {
+      const r = _build.apply(this, arguments);
+      tomarSnapshot();
+      aplicarRango();
+      return r;
+    };
+  }
+
+  const _sync = window.notasSyncBotones;
+  if (typeof _sync === 'function') {
+    window.notasSyncBotones = function () {
+      const r = _sync.apply(this, arguments);
+      sincronizarBotones();
+      return r;
+    };
+  }
+
+  // Cambio de grupo: se carga por loadNotasFromCalendar
+  const _load = window.loadNotasFromCalendar;
+  if (typeof _load === 'function') {
+    window.loadNotasFromCalendar = async function () {
+      const sel = $('dNotasGrupo');
+      const nuevoGrupo = sel ? sel.value : '';
+      const cambiaGrupo = nuevoGrupo !== grupoPrevio;
+
+      if (cambiaGrupo && hayCambios()) {
+        const ok = await confirmar(
+          'Tienes notas sin guardar. Si cambias de grupo, se perderán.',
+          '¿Quieres cambiar de grupo de todos modos?',
+          'Sí, descartar y cambiar'
+        );
+        if (!ok) { sel.value = grupoPrevio; return; }
+      }
+      if (cambiaGrupo) { grupoPrevio = nuevoGrupo; reiniciarRango(); }
+
+      const r = _load.apply(this, arguments);
+      tomarSnapshot();
+      aplicarRango();
+      return r;
+    };
+  }
+
+  // Botón "Volver": mismo aviso
+  document.addEventListener('click', async function (e) {
+    const b = e.target.closest && e.target.closest('#btnVolverNotas');
+    if (!b || bypass) return;
+    if (!hayCambios()) { setTimeout(() => { grupoPrevio = ''; snap = {}; reiniciarRango(); }, 0); return; }
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const ok = await confirmar(
+      'Tienes notas sin guardar. Si sales, se perderán.',
+      '¿Quieres salir de todos modos?',
+      'Sí, descartar y salir'
+    );
+    if (!ok) return;
+    restaurarValores();
+    bypass = true; b.click(); bypass = false;
+    grupoPrevio = ''; snap = {}; reiniciarRango();
+  }, true);
+
+  crearUI();
+  setTimeout(crearUI, 1000);
+  setTimeout(() => { crearUI(); aplicarRango(); }, 1800);
+  console.log('✅ Rango de visualización del Registro de Notas activo.');
+})();
+</script>
  </body>
 </html>
