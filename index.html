@@ -27916,9 +27916,21 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
   }
 }
 
-  function esEvaluacionControlada(col) {
-    return !!col && TIPOS_EVALUACION.includes(col.tipo);
-  }
+
+function esEvaluacionControlada(col) {
+  if (!col) return false;
+
+  const tiposControlados = [
+    'online_workbook',
+    'class_participation',
+    'final_exam'
+  ];
+
+  return tiposControlados.includes(col.tipo);
+}
+
+window.esEvaluacionControlada = esEvaluacionControlada;
+
    window.esEvaluacionControlada = esEvaluacionControlada;
 
   function comprobarEvaluacion(gid, col) {
@@ -28204,41 +28216,66 @@ if (info && asisCalColumns.length) {
   // 3. REGISTRO DE EVALUACIONES: BLOQUEO VISUAL
   // ------------------------------------------------------------
 
-  function aplicarBloqueosEvaluaciones() {
-    const gid = document.getElementById('dNotasGrupo')?.value;
-    if (!gid || !Array.isArray(notasCalColumns)) return;
+ 
+function aplicarBloqueosEvaluaciones() {
+  const gid = document.getElementById('dNotasGrupo')?.value;
 
-    notasCalColumns.forEach((col, i) => {
-      if (!esEvaluacionControlada(col)) return;
+  if (!gid || !Array.isArray(notasCalColumns)) return;
 
-      const estado = comprobarEvaluacion(gid, col);
+  notasCalColumns.forEach((col, i) => {
 
-      document.querySelectorAll(
-        `[data-notas-cl="${i + 1}"]`
-      ).forEach(inp => {
+    // Determinar si es una evaluación con control horario.
+    const controlada = esEvaluacionControlada(col);
+
+    // Las evaluaciones controladas deben cumplir las reglas
+    // de horario o autorización administrativa.
+    const estado = controlada
+      ? comprobarEvaluacion(gid, col)
+      : { permitido: true, motivo: 'Edición normal habilitada.' };
+
+    document.querySelectorAll(
+      `[data-notas-cl="${i + 1}"]`
+    ).forEach(inp => {
+
+      if (controlada) {
+        // Solo se habilita si:
+        // 1. El docente pulsó Editar Notas.
+        // 2. Está dentro del horario o tiene autorización.
         inp.disabled = !(notasEditMode && estado.permitido);
-        inp.title = estado.motivo;
-      });
+      } else {
+        // Las demás evaluaciones se habilitan normalmente
+        // al pulsar Editar Notas.
+        inp.disabled = !notasEditMode;
+      }
+
+      inp.title = controlada
+        ? estado.motivo
+        : 'Edición permitida mediante el botón Editar Notas.';
     });
+  });
 
-    const info = document.getElementById('dNotasCalInfo');
-if (info) {
-  let resumen = info.querySelector('#resumenBloqueoNotas');
+  const info = document.getElementById('dNotasCalInfo');
 
-  if (!resumen) {
-    info.innerHTML = '';
-    resumen = document.createElement('div');
-    resumen.id = 'resumenBloqueoNotas';
-    info.appendChild(resumen);
+  if (info) {
+    let resumen = info.querySelector('#resumenBloqueoNotas');
+
+    if (!resumen) {
+      info.innerHTML = '';
+      resumen = document.createElement('div');
+      resumen.id = 'resumenBloqueoNotas';
+      info.appendChild(resumen);
+    }
+
+    resumen.innerHTML =
+      '🔐 Las evaluaciones Online Workbook, Class Participation ' +
+      'y Final Exam requieren estar dentro del horario del grupo ' +
+      'o contar con autorización de Coordinación. ' +
+      'Las demás evaluaciones se editan normalmente.';
   }
 
-   resumen.innerHTML =
-    '🔐 Class participation, Speaking y Final exam se habilitan ' +
-    'durante el horario correspondiente del grupo. ' +
-    'Los eventos vencidos requieren autorización administrativa.';
+  actualizarAvisosDesbloqueo();
 }
-   actualizarAvisosDesbloqueo();
-  } // Cierra aplicarBloqueosEvaluaciones()
+
 
   const construirNotasOriginal = window.buildNotasTableFromCalendar;
   if (typeof construirNotasOriginal === 'function') {
