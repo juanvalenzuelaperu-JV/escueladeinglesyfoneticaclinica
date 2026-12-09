@@ -28701,28 +28701,14 @@ const eventosPendientes = eventos.filter(ev => {
     return !tieneAsistencia;
   }
 
-  // ---------------------------------
-  // COMPROBAR NOTAS
-  // ---------------------------------
-  const criterio = notasCritNormalizado(ev.tipo);
+// ---------------------------------
+// COMPROBAR NOTAS
+// ---------------------------------
+const resumen = getNotasDelDia(gid, ev.fecha);
 
-  const asignaciones = (state.assignments || []).filter(a =>
-    a.grupoId === gid &&
-    a.fechaInicio === ev.fecha &&
-    notasCritNormalizado(a.criterio) === criterio
-  );
-
-  const tieneNotas = asignaciones.some(asg =>
-    Object.values(state.grades || {}).some(notas =>
-      notas &&
-      Object.prototype.hasOwnProperty.call(notas, asg.id) &&
-      notas[asg.id] !== '' &&
-      notas[asg.id] !== null &&
-      notas[asg.id] !== undefined
-    )
-  );
-
-  return !tieneNotas;
+// Al menos un estudiante con nota
+// significa que la evaluación ya fue registrada.
+return !(resumen && resumen.gradedCount > 0);
 });
 
 eventos.length = 0;
