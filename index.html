@@ -27670,11 +27670,17 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   if (window.__controlEventosExtemporaneosActivo) return;
   window.__controlEventosExtemporaneosActivo = true;
 
-  const TIPOS_EVALUACION = [
-    'class_participation',
-    'speaking',
-    'final_exam'
-  ];
+
+const TIPOS_EVALUACION = [
+  'class_participation',
+  'online_workbook',
+  'online_homework',
+  'readers',
+  'writing',
+  'speaking',
+  'final_exam',
+  'intl_exam'
+];
 
   const ETIQUETAS = {
     class_participation: 'Class participation',
@@ -28625,118 +28631,169 @@ if (info) {
     llenarEventosDesbloqueo();
   }
 
-  function llenarEventosDesbloqueo() {
-    const gid = document.getElementById('unlockGrupo')?.value;
-    const sel = document.getElementById('unlockEvento');
 
-    if (!sel) return;
+function llenarEventosDesbloqueo() {
+  const gid = document.getElementById('unlockGrupo')?.value;
+  const sel = document.getElementById('unlockEvento');
+  if (!sel) return;
 
-    sel.innerHTML = '';
-    destinosDesbloqueo = [];
+  sel.innerHTML = '';
+  destinosDesbloqueo = [];
 
-    if (!gid) {
-      sel.disabled = true;
-      sel.innerHTML =
-        '<option value="">Primero selecciona un grupo...</option>';
-      return;
-    }
-
-    const eventos = [];
-
-    // Evaluaciones calendarizadas.
-    Object.keys(state.calendarEvents || {}).forEach(fecha => {
-      (state.calendarEvents[fecha] || []).forEach(ev => {
-        if (
-          ev.grupoId === gid &&
-          TIPOS_EVALUACION.includes(ev.tipo)
-        ) {
-          eventos.push({
-            tipo: ev.tipo,
-            fecha,
-            eventId: ev.id || '',
-            nombre: ev.nombre || ETIQUETAS[ev.tipo]
-          });
-        }
-      });
-    });
-
-    // Días de asistencia.
-    obtenerFechasClase(gid).forEach(fecha => {
-      eventos.push({
-        tipo: 'attendance',
-        fecha,
-        eventId: '',
-        nombre: 'Asistencia diaria'
-      });
-    });
-
-    // Mostrar únicamente eventos pasados sin registros.
-const hoy = fechaLocalISO();
-
-const eventosPendientes = eventos.filter(ev => {
-
-  // Solo fechas anteriores a hoy.
-  if (ev.fecha >= hoy) return false;
-
-  // Evitar ofrecer eventos que ya tienen autorización vigente.
-  if (buscarDesbloqueo(
-    gid, ev.fecha, ev.tipo, ev.eventId
-  )) return false;
-
-  // ---------------------------------
-  // COMPROBAR ASISTENCIA
-  // ---------------------------------
-  if (ev.tipo === 'attendance') {
-    const key = gid + '_' + ev.fecha;
-
-    const registros =
-      state.asistenciaDiaria?.[key]?.registros || {};
-
-    const tieneAsistencia = Object.values(registros).some(
-      valor => valor !== '' &&
-               valor !== null &&
-               valor !== undefined
-    );
-
-    return !tieneAsistencia;
+  if (!gid) {
+    sel.disabled = true;
+    sel.innerHTML =
+      '<option value="">Primero selecciona un grupo...</option>';
+    return;
   }
 
-// ---------------------------------
-// COMPROBAR NOTAS
-// ---------------------------------
-const resumen = getNotasDelDia(gid, ev.fecha);
+  const eventos = [];
 
-// Al menos un estudiante con nota
-// significa que la evaluación ya fue registrada.
-return !(resumen && resumen.gradedCount > 0);
-});
+  // 1. Evaluaciones calendarizadas, incluidos criterios personalizados.
+  Object.keys(state.calendarEvents || {}).forEach(fecha => {
+    (state.calendarEvents[fecha] || []).forEach(ev => {
 
-eventos.length = 0;
-eventos.push(...eventosPendientes);
-    eventos.sort((a, b) =>
-      a.fecha.localeCompare(b.fecha) ||
-      a.tipo.localeCompare(b.tipo)
+      const esPersonalizado = (state.customCriterios || [])
+        .some(c => c.id === ev.tipo);
+
+      if (
+        ev.grupoId === gid &&
+        (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
+      ) {
+        eventos.push({
+          tipo: ev.tipo,
+          fecha,
+          eventId: ev.id || '',
+          nombre: ev.nombre || ETIQUETAS[ev.tipo] || ev.tipo
+        });
+      }
+    });
+  });
+
+  // 2. Días de asistencia calendarizados.
+  obtenerFechasClase(gid).forEach(fecha => {
+    eventos.push({
+      tipo: 'attendance',
+      fecha,
+      eventId: '',
+      nombre: 'Asistencia diaria'
+    });
+  });
+
+  // 3. Comprobar si una evaluación específica tiene alguna nota.
+  function tieneNotaRegistrada(ev) {
+    const criterio = ev.tipo === 'online_workbook'
+      ? 'online_homework'
+      : ev.tipo;
+
+    const asignaciones = (state.assignments || []).filter(a => {
+      if (a.grupoId !== gid) return false;
+
+      // Vinculación exacta con el evento del calendario.
+      if (
+        ev.eventId &&
+        (
+          a.calendarEventId === ev.eventId ||
+          a.id === `asg_${gid}_${ev.eventId}`
+        )
+      ) {
+        return true;
+      }
+
+      // Compatibilidad con asignaciones anteriores.
+      return (
+        a.fechaInicio === ev.fecha &&
+        a.criterio === criterio &&
+        (!a.nombre || a.nombre === ev.nombre)
+      );
+    });
+
+    const ids = new Set(
+      asignaciones.map(a => a.id)
     );
 
-    if (!eventos.length) {
-      sel.disabled = true;
-      sel.innerHTML =
-        '<option value="">No hay eventos calendarizados para este grupo</option>';
-      return;
+    // Incluir el identificador canónico del evento.
+    if (ev.eventId) {
+      ids.add(`asg_${gid}_${ev.eventId}`);
     }
 
-    destinosDesbloqueo = eventos;
-    sel.disabled = false;
+    const grades = state.grades || {};
 
-    eventos.forEach((ev, i) => {
-      const op = document.createElement('option');
-      op.value = String(i);
-      op.textContent =
-        `${ETIQUETAS[ev.tipo]} · ${ev.fecha} · ${ev.nombre}`;
-
-      sel.appendChild(op);
-    });
+    return Object.values(grades).some(notasAlumno =>
+      notasAlumno &&
+      [...ids].some(id =>
+        notasAlumno[id] !== undefined &&
+        notasAlumno[id] !== null &&
+        notasAlumno[id] !== ''
+      )
+    );
   }
+
+  // 4. Mostrar únicamente eventos pasados sin registros.
+  const hoy = fechaLocalISO();
+
+  const eventosPendientes = eventos.filter(ev => {
+
+    // Excluir hoy y fechas futuras.
+    if (ev.fecha >= hoy) return false;
+
+    // Excluir autorizaciones todavía vigentes.
+    if (buscarDesbloqueo(
+      gid,
+      ev.fecha,
+      ev.tipo,
+      ev.eventId
+    )) return false;
+
+    // Comprobar asistencia.
+    if (ev.tipo === 'attendance') {
+      const key = gid + '_' + ev.fecha;
+
+      const registros =
+        state.asistenciaDiaria?.[key]?.registros || {};
+
+      const tieneAsistencia = Object.values(registros).some(
+        valor =>
+          valor !== '' &&
+          valor !== null &&
+          valor !== undefined
+      );
+
+      return !tieneAsistencia;
+    }
+
+    // Comprobar únicamente las notas de esta evaluación.
+    return !tieneNotaRegistrada(ev);
+  });
+
+  eventosPendientes.sort((a, b) =>
+    a.fecha.localeCompare(b.fecha) ||
+    a.tipo.localeCompare(b.tipo)
+  );
+
+  if (!eventosPendientes.length) {
+    sel.disabled = true;
+    sel.innerHTML =
+      '<option value="">No hay eventos pendientes de desbloqueo</option>';
+    return;
+  }
+
+  destinosDesbloqueo = eventosPendientes;
+  sel.disabled = false;
+
+  eventosPendientes.forEach((ev, i) => {
+    const op = document.createElement('option');
+    op.value = String(i);
+
+    const etiqueta =
+      ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
+
+    op.textContent =
+      `${etiqueta} · ${ev.fecha} · ${ev.nombre}`;
+
+    sel.appendChild(op);
+  });
+}
 
   // ------------------------------------------------------------
   // 8. CREAR DESBLOQUEO Y REGISTRAR AUDITORÍA
