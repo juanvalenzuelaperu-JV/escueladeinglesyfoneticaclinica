@@ -1361,6 +1361,18 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         </div>
         
         <div class="panel" id="panel-asistencia">
+         <div class="campo" style="max-width:280px;margin-bottom:16px;" id="wrap-aAsisSemana">
+  <label>Semana <span style="font-weight:400;color:var(--gris);font-size:.8rem;">(lun–dom)</span></label>
+  <select id="aAsisSemana" style="width:100%;">
+    <option value="todas" selected>Todas las semanas</option>
+    <option value="1">Semana 1</option>
+    <option value="2">Semana 2</option>
+    <option value="3">Semana 3</option>
+    <option value="4">Semana 4</option>
+  </select>
+  <small id="aAsisSemana-rango" style="display:block;margin-top:6px;color:var(--gris);font-size:.78rem;"></small>
+</div>
+<div id="aAsisEventosSemana"></div>
           <div class="tabla-wrap" style="box-shadow:none;border:1px solid var(--borde);">
             <table style="min-width:520px;"><thead><tr><th>Fecha</th><th>Clase / Módulo</th><th>Estado</th></tr></thead><tbody id="asistenciaBodyA"></tbody></table>
           </div>
@@ -1451,6 +1463,30 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <label>Grupo asignado <span class="req">*</span></label>
             <select id="dNotasGrupo"><option value="">Selecciona un grupo...</option></select>
           </div>
+         <div class="campo" style="max-width:280px;margin-bottom:14px;" id="wrap-dAsisSemana">
+  <label>Semana <span style="font-weight:400;color:var(--gris);font-size:.8rem;">(lun–dom)</span></label>
+  <select id="dAsisSemana" style="width:100%;">
+    <option value="todas" selected>Todas las semanas</option>
+    <option value="1">Semana 1</option>
+    <option value="2">Semana 2</option>
+    <option value="3">Semana 3</option>
+    <option value="4">Semana 4</option>
+  </select>
+  <small id="dAsisSemana-rango" style="display:block;margin-top:6px;color:var(--gris);font-size:.78rem;"></small>
+</div>
+<div id="dAsisEventosSemana"></div>
+         <div class="campo" style="max-width:280px;margin-bottom:14px;" id="wrap-dNotasSemana">
+  <label>Semana <span style="font-weight:400;color:var(--gris);font-size:.8rem;">(lun–dom)</span></label>
+  <select id="dNotasSemana" style="width:100%;">
+    <option value="todas" selected>Todas las semanas</option>
+    <option value="1">Semana 1</option>
+    <option value="2">Semana 2</option>
+    <option value="3">Semana 3</option>
+    <option value="4">Semana 4</option>
+  </select>
+  <small id="dNotasSemana-rango" style="display:block;margin-top:6px;color:var(--gris);font-size:.78rem;"></small>
+</div>
+<div id="dNotasEventosSemana"></div>
           <div id="dNotasCalInfo" style="margin-bottom:12px;font-size:.88rem;color:var(--gris);"></div>
           <div class="tabla-wrap" style="box-shadow:none;border:1px solid var(--borde);margin-bottom:14px;overflow-x:auto;max-width:100%;">
             <table id="dNotasTable" style="width:100%;min-width:100%;">
@@ -27209,6 +27245,338 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   });
 
   console.log('🛡️ Sistema de backup manual instalado.');
+})();
+</script>
+ <script>
+/* ============================================================
+   FILTRO POR SEMANA (1–4) — Registro docente y asistencia alumno
+   Semanas = bloques lun–dom del mes de los eventos
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+
+  function semanaDelMes(iso) {
+    if (!iso || iso.length < 10) return 1;
+    const [y, m, d] = iso.split('-').map(Number);
+    const first = new Date(y, m - 1, 1);
+    const firstMonOffset = (first.getDay() + 6) % 7;
+    return Math.max(1, Math.min(5, Math.floor((d - 1 + firstMonOffset) / 7) + 1));
+  }
+
+  function rangoSemanaMes(yyyyMm, semana) {
+    const [y, m] = yyyyMm.split('-').map(Number);
+    const first = new Date(y, m - 1, 1);
+    const firstMonOffset = (first.getDay() + 6) % 7;
+    const mondayDay = 1 - firstMonOffset + (semana - 1) * 7;
+    const mon = new Date(y, m - 1, mondayDay);
+    const sun = new Date(y, m - 1, mondayDay + 6);
+    const iso = (dt) => dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+    return { inicio: iso(mon), fin: iso(sun) };
+  }
+
+  function mesDeColumnas(cols) {
+    if (!cols || !cols.length) {
+      const n = new Date();
+      return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0');
+    }
+    return String(cols[0].fecha).slice(0, 7);
+  }
+
+  function filtrarPorSemana(cols, semana) {
+    if (!semana || semana === 'todas') return (cols || []).slice();
+    const s = parseInt(semana, 10);
+    return (cols || []).filter(c => semanaDelMes(c.fecha) === s);
+  }
+
+  function etiquetaRango(yyyyMm, semana) {
+    if (!semana || semana === 'todas') return 'Todas las semanas';
+    const r = rangoSemanaMes(yyyyMm, parseInt(semana, 10));
+    const fmt = (iso) => iso.slice(8) + '/' + iso.slice(5, 7);
+    return 'Semana ' + semana + ' · ' + fmt(r.inicio) + ' – ' + fmt(r.fin) + ' (lun–dom)';
+  }
+
+  function actualizarRangoLabel(selectId, cols) {
+    const sel = document.getElementById(selectId);
+    const lab = document.getElementById(selectId + '-rango');
+    if (!sel || !lab) return;
+    lab.textContent = etiquetaRango(mesDeColumnas(cols), sel.value);
+  }
+
+  let _notasAll = [];
+  let _asisAll = [];
+
+  function renderEventosSemana(containerId, gid, semana) {
+    const cont = document.getElementById(containerId);
+    if (!cont) return;
+    if (!gid || !semana || semana === 'todas') {
+      cont.innerHTML = '';
+      return;
+    }
+    const events = (typeof getCalEventsForGroup === 'function')
+      ? getCalEventsForGroup(gid, false)
+      : [];
+    const filtrados = filtrarPorSemana(events, semana);
+    const mes = mesDeColumnas(filtrados.length ? filtrados : events);
+    const porDia = {};
+    DIAS.forEach((_, i) => { porDia[i] = []; });
+    filtrados.forEach(ev => {
+      const [y, m, d] = ev.fecha.split('-').map(Number);
+      const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+      porDia[dow].push(ev);
+    });
+
+    let html = '<div style="background:#f8fafc;border:1px solid var(--borde);border-radius:12px;padding:14px 16px;margin-bottom:14px;">' +
+      '<div style="font-weight:800;color:var(--slate);margin-bottom:10px;font-size:.9rem;">📆 Eventos programados · ' + etiquetaRango(mes, semana) + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;">';
+    DIAS.forEach((nombre, i) => {
+      const items = porDia[i];
+      html += '<div style="background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px;">' +
+        '<div style="font-weight:800;font-size:.78rem;color:var(--azul);margin-bottom:6px;">' + nombre + '</div>';
+      if (!items.length) html += '<div style="font-size:.75rem;color:#94a3b8;">—</div>';
+      else items.forEach(ev => {
+        const label = (typeof calTipoLabel === 'function') ? calTipoLabel(ev.tipo, ev.nombre) : (ev.nombre || ev.tipo);
+        html += '<div style="font-size:.75rem;margin-bottom:4px;">• ' + label +
+          '<br><span style="color:var(--gris);">' + ev.fecha.slice(8) + '/' + ev.fecha.slice(5, 7) + '</span></div>';
+      });
+      html += '</div>';
+    });
+    html += '</div></div>';
+    cont.innerHTML = html;
+  }
+
+  function aplicarFiltroNotas() {
+    const sel = document.getElementById('dNotasSemana');
+    const semana = sel ? sel.value : 'todas';
+    if (typeof notasCalColumns === 'undefined') return;
+    if (!_notasAll.length && notasCalColumns && notasCalColumns.length) {
+      _notasAll = notasCalColumns.slice();
+    }
+    const fuente = _notasAll.length ? _notasAll : (notasCalColumns || []);
+    window.notasCalColumns = filtrarPorSemana(fuente, semana);
+    actualizarRangoLabel('dNotasSemana', fuente);
+    if (typeof buildNotasTableFromCalendar === 'function') {
+      try { buildNotasTableFromCalendar(); } catch (e) {}
+    }
+    if (typeof notasSyncBotones === 'function') {
+      try { notasSyncBotones(); } catch (e) {}
+    }
+  }
+
+  function aplicarFiltroAsis() {
+    const sel = document.getElementById('dAsisSemana');
+    const semana = sel ? sel.value : 'todas';
+    if (typeof asisCalColumns === 'undefined') return;
+    if (!_asisAll.length && asisCalColumns && asisCalColumns.length) {
+      _asisAll = asisCalColumns.slice();
+    }
+    const fuente = _asisAll.length ? _asisAll : (asisCalColumns || []);
+    window.asisCalColumns = filtrarPorSemana(fuente, semana);
+    actualizarRangoLabel('dAsisSemana', fuente);
+    if (typeof buildAsisTableFromCal === 'function') {
+      try { buildAsisTableFromCal(); } catch (e) {}
+    }
+    if (typeof asisSyncBotones === 'function') {
+      try { asisSyncBotones(); } catch (e) {}
+    }
+  }
+
+  // Interceptar carga de notas / asistencia
+  const _loadNotas = window.loadNotasFromCalendar;
+  if (typeof _loadNotas === 'function') {
+    window.loadNotasFromCalendar = function () {
+      const r = _loadNotas.apply(this, arguments);
+      setTimeout(() => {
+        _notasAll = (typeof notasCalColumns !== 'undefined' && notasCalColumns)
+          ? notasCalColumns.slice() : [];
+        const sel = document.getElementById('dNotasSemana');
+        if (sel && sel.value !== 'todas') aplicarFiltroNotas();
+        else actualizarRangoLabel('dNotasSemana', _notasAll);
+      }, 0);
+      return r;
+    };
+  }
+
+  const _loadAsis = window.loadAsisFromCalendar;
+  if (typeof _loadAsis === 'function') {
+    window.loadAsisFromCalendar = function () {
+      const r = _loadAsis.apply(this, arguments);
+      setTimeout(() => {
+        _asisAll = (typeof asisCalColumns !== 'undefined' && asisCalColumns)
+          ? asisCalColumns.slice() : [];
+        const sel = document.getElementById('dAsisSemana');
+        if (sel && sel.value !== 'todas') aplicarFiltroAsis();
+        else actualizarRangoLabel('dAsisSemana', _asisAll);
+      }, 0);
+      return r;
+    };
+  }
+
+  // Cambio de grupo → reset a "todas"
+  document.addEventListener('change', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'dNotasGrupo') {
+      const s = document.getElementById('dNotasSemana');
+      if (s) s.value = 'todas';
+      _notasAll = [];
+    }
+    if (e.target.id === 'dAsisGrupo') {
+      const s = document.getElementById('dAsisSemana');
+      if (s) s.value = 'todas';
+      _asisAll = [];
+    }
+    if (e.target.id === 'dNotasSemana') {
+      const gid = document.getElementById('dNotasGrupo')?.value;
+      renderEventosSemana('dNotasEventosSemana', gid, e.target.value);
+      aplicarFiltroNotas();
+    }
+    if (e.target.id === 'dAsisSemana') {
+      const gid = document.getElementById('dAsisGrupo')?.value;
+      renderEventosSemana('dAsisEventosSemana', gid, e.target.value);
+      aplicarFiltroAsis();
+    }
+  });
+
+  // ─── Asistencia del alumno ───
+  function filasAsistenciaAlumno() {
+    const code = typeof currentStudentCode !== 'undefined' ? currentStudentCode : null;
+    if (!code || !state) return [];
+    const groups = (typeof getStudentGroups === 'function' ? getStudentGroups(code) : [])
+      .filter(g => !g.cerrado);
+    if (!groups.length) return [];
+
+    const dias = [];
+    groups.forEach(g => {
+      const fechas = new Set((state.clasesPorGrupo && state.clasesPorGrupo[g.id]) || []);
+      Object.keys(state.asistenciaDiaria || {}).forEach(k => {
+        if (k.startsWith(g.id + '_')) fechas.add(k.slice(g.id.length + 1));
+      });
+      fechas.forEach(fecha => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+        const rec = state.asistenciaDiaria?.[g.id + '_' + fecha];
+        dias.push({
+          fecha,
+          grupo: g.nombre || g.programa || g.id,
+          raw: rec?.registros?.[code] || '',
+          registrado: !!rec
+        });
+      });
+    });
+    dias.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return dias;
+  }
+
+  function renderAsistenciaAlumnoConSemana() {
+    const body = document.getElementById('asistenciaBodyA');
+    const sel = document.getElementById('aAsisSemana');
+    if (!body) return;
+
+    const semana = sel ? sel.value : 'todas';
+    let dias = filasAsistenciaAlumno();
+    if (semana && semana !== 'todas') {
+      dias = dias.filter(d => semanaDelMes(d.fecha) === parseInt(semana, 10));
+    }
+
+    body.innerHTML = '';
+    if (!dias.length) {
+      body.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#6b7280;padding:18px;">📭 ' +
+        (semana && semana !== 'todas'
+          ? ('No hay asistencia en la semana ' + semana + '.')
+          : 'No hay registros de asistencia.') +
+        '</td></tr>';
+    } else {
+      const MAP = {
+        present:'Present', late:'Late', absent:'Absent', justified:'Justified',
+        Present:'Present', Late:'Late', Absent:'Absent', Justified:'Justified'
+      };
+      dias.forEach(d => {
+        let estadoHtml;
+        if (!d.registrado) {
+          estadoHtml = '<span class="estado" style="background:#f1f5f9;color:#64748b;font-weight:700;">Sin registrar</span>';
+        } else if (!d.raw) {
+          estadoHtml = '<span class="estado" style="background:#fef3c7;color:#b45309;font-weight:700;">Sin marcar</span>';
+        } else {
+          const e = MAP[d.raw] || d.raw;
+          const cls = (typeof claseEstadoAsistencia === 'function') ? claseEstadoAsistencia(e) : '';
+          estadoHtml = '<span class="estado ' + cls + '">' + e + '</span>';
+        }
+        const tr = document.createElement('tr');
+        const fechaTxt = (typeof formatearFecha === 'function') ? formatearFecha(d.fecha) : d.fecha;
+        tr.innerHTML = '<td data-fecha="' + d.fecha + '">' + fechaTxt + '</td><td>' + d.grupo + '</td><td>' + estadoHtml + '</td>';
+        body.appendChild(tr);
+      });
+    }
+
+    const lab = document.getElementById('aAsisSemana-rango');
+    if (lab) {
+      if (!semana || semana === 'todas') lab.textContent = 'Mostrando todos los registros';
+      else {
+        const mes = dias[0] ? dias[0].fecha.slice(0, 7) : (new Date().toISOString().slice(0, 7));
+        lab.textContent = etiquetaRango(mes, semana) + ' · ' + dias.length + ' registro(s)';
+      }
+    }
+
+    // Grilla lun–dom de eventos del alumno
+    const box = document.getElementById('aAsisEventosSemana');
+    if (box) {
+      const groups = (typeof getStudentGroups === 'function' && currentStudentCode)
+        ? getStudentGroups(currentStudentCode).filter(g => !g.cerrado) : [];
+      if (groups.length && semana && semana !== 'todas') {
+        const all = [];
+        groups.forEach(g => {
+          if (typeof getCalEventsForGroup === 'function') {
+            getCalEventsForGroup(g.id, false).forEach(ev => all.push(ev));
+          }
+        });
+        const filtrados = filtrarPorSemana(all, semana);
+        const mes = mesDeColumnas(filtrados.length ? filtrados : all);
+        const porDia = {};
+        DIAS.forEach((_, i) => { porDia[i] = []; });
+        filtrados.forEach(ev => {
+          const [y, m, d] = ev.fecha.split('-').map(Number);
+          const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+          porDia[dow].push(ev);
+        });
+        let html = '<div style="background:#f8fafc;border:1px solid var(--borde);border-radius:12px;padding:14px 16px;margin-bottom:14px;">' +
+          '<div style="font-weight:800;color:var(--slate);margin-bottom:10px;font-size:.9rem;">📆 Eventos programados · ' + etiquetaRango(mes, semana) + '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;">';
+        DIAS.forEach((nombre, i) => {
+          const items = porDia[i];
+          html += '<div style="background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px;">' +
+            '<div style="font-weight:800;font-size:.78rem;color:var(--azul);margin-bottom:6px;">' + nombre + '</div>';
+          if (!items.length) html += '<div style="font-size:.75rem;color:#94a3b8;">—</div>';
+          else items.forEach(ev => {
+            const label = (typeof calTipoLabel === 'function') ? calTipoLabel(ev.tipo, ev.nombre) : (ev.nombre || ev.tipo);
+            html += '<div style="font-size:.75rem;margin-bottom:4px;">• ' + label +
+              '<br><span style="color:var(--gris);">' + ev.fecha.slice(8) + '/' + ev.fecha.slice(5, 7) + '</span></div>';
+          });
+          html += '</div>';
+        });
+        html += '</div></div>';
+        box.innerHTML = html;
+      } else {
+        box.innerHTML = '';
+      }
+    }
+  }
+
+  const _renderAsisAlumno = window.renderStudentAsistencia;
+  window.renderStudentAsistencia = function () {
+    try {
+      renderAsistenciaAlumnoConSemana();
+    } catch (e) {
+      if (typeof _renderAsisAlumno === 'function') _renderAsisAlumno.apply(this, arguments);
+    }
+  };
+
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'aAsisSemana') {
+      try { window.renderStudentAsistencia(); } catch (err) {}
+    }
+  });
+
+  console.log('✅ Filtro por semanas (1–4) activo.');
 })();
 </script>
  </body>
