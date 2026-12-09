@@ -27514,10 +27514,7 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
       const rangoTxt = s === 4 ? `Desde el ${dm(desde)} hasta el final del ciclo` : `Del ${dm(desde)} al ${dm(hasta)}`;
       txt = rangoTxt + ' · ' + (n ? `Mostrando ${plural(n, 'evaluación', 'evaluaciones')}.` : 'No hay evaluaciones programadas.');
     }
-    if (rango !== 'completo' && ini && !definido) {
-      txt += `<br><span style="color:#b45309;">⚠️ Este grupo no tiene ciclo definido. Las semanas se cuentan desde su primer evento: ${dm(ini)}.</span>`;
-    }
-    info.innerHTML = txt;
+      info.innerHTML = txt;
     sincronizarBotones();
   }
 
