@@ -12044,8 +12044,18 @@ function buildAsisTableFromCal() {
     const idx = i + 1;
     th += `<th style="min-width:120px;color:#fff;">
       <div style="font-size:.8rem;font-weight:800;color:#fff;">🔒 ${col.nombre || 'Clase'}</div>
-      <div style="font-size:.78rem;color:#fff;margin-top:4px;font-weight:600;">📅 ${formatearFecha(col.fecha)}</div>
-      <input type="hidden" data-asis-fecha="${idx}" value="${col.fecha}">
+    <div style="font-size:.78rem;color:#fff;margin-top:4px;font-weight:600;">
+  📅 ${formatearFecha(col.fecha)}
+</div>
+
+${col.fecha === fechaLocalISO() ? `
+  <div
+    data-contador-asistencia="${idx}"
+    style="font-size:.72rem;color:#fff;margin-top:5px;font-weight:700;">
+  </div>
+` : ''}
+
+<input type="hidden" data-asis-fecha="${idx}" value="${col.fecha}">
     </th>`;
   });
   head.innerHTML = th + '</tr>';
@@ -12504,9 +12514,22 @@ function buildNotasTableFromCalendar() {
     const crit = notasCritNormalizado(col.tipo);
     const label = (typeof calTipoLabel === 'function') ? calTipoLabel(col.tipo, col.nombre) : (col.nombre || col.tipo);
     th += `<th style="min-width:130px;color:#fff;">
-      <div style="font-size:.8rem;font-weight:800;color:#fff;">🔒 ${label}</div>
-      <div style="font-size:.78rem;color:#fff;margin-top:4px;font-weight:600;">📅 ${formatearFecha(col.fecha)}</div>
-      <input type="hidden" data-notas-fecha="${idx}" value="${col.fecha}">
+     <div style="font-size:.8rem;font-weight:800;color:#fff;">
+  🔒 ${label}
+</div>
+
+<div style="font-size:.78rem;color:#fff;margin-top:4px;font-weight:600;">
+  📅 ${formatearFecha(col.fecha)}
+</div>
+
+${col.fecha === fechaLocalISO() && esEvaluacionControlada(col) ? `
+  <div
+    data-contador-evaluacion="${idx}"
+    style="font-size:.72rem;color:#fff;margin-top:5px;font-weight:700;">
+  </div>
+` : ''}
+
+<input type="hidden" data-notas-fecha="${idx}" value="${col.fecha}">
       <input type="hidden" data-notas-crit="${idx}" value="${crit}">
     </th>`;
   });
@@ -27905,58 +27928,57 @@ function obtenerEstadoContador(gid, fecha, tipo, eventId) {
 function actualizarContadoresHorario() {
   const gidNotas = document.getElementById('dNotasGrupo')?.value;
   const gidAsis = document.getElementById('dAsisGrupo')?.value;
+  const hoy = fechaLocalISO();
 
-  // Evaluaciones
-  const infoNotas = document.getElementById('dNotasCalInfo');
+  // ==========================================================
+  // REGISTRO DE NOTAS: actualizar solo cabeceras de hoy
+  // ==========================================================
 
-  if (infoNotas && gidNotas && Array.isArray(notasCalColumns)) {
-    const filas = notasCalColumns
-      .filter(col => esEvaluacionControlada(col))
-      .map(col => {
-        const estado = obtenerEstadoContador(
-          gidNotas,
-          col.fecha,
-          col.tipo,
-          col.id
-        );
+  document.querySelectorAll('[data-contador-evaluacion]')
+    .forEach(el => {
+      const idx = Number(el.dataset.contadorEvaluacion);
+      const col = notasCalColumns?.[idx - 1];
 
-        const nombre = escaparHTML(
-          col.nombre || col.tipo
-        );
+      if (
+        !gidNotas ||
+        !col ||
+        col.fecha !== hoy ||
+        !esEvaluacionControlada(col)
+      ) {
+        el.innerHTML = '';
+        return;
+      }
 
-        const cuenta = estado.restante !== undefined
-          ? formatearCuentaRegresiva(estado.restante)
-          : '';
+      const estado = obtenerEstadoContador(
+        gidNotas,
+        col.fecha,
+        col.tipo,
+        col.id
+      );
 
-        return `
-          <div style="padding:7px 0;border-bottom:1px solid #ddd;">
-            <strong>${nombre}</strong><br>
-            <span>${escaparHTML(estado.texto)}</span>
-            <strong style="font-variant-numeric:tabular-nums;">
-              ${cuenta}
-            </strong>
-          </div>
-        `;
-      });
+      const cuenta = estado.restante !== undefined
+        ? formatearCuentaRegresiva(estado.restante)
+        : '';
 
-    let panel = infoNotas.querySelector('#contadorNotasHorario');
+      el.innerHTML = estado.restante !== undefined
+        ? `${escaparHTML(estado.texto)} <strong>${cuenta}</strong>`
+        : escaparHTML(estado.texto);
+    });
 
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = 'contadorNotasHorario';
-      infoNotas.appendChild(panel);
-    }
+  // ==========================================================
+  // ASISTENCIA: actualizar solo la cabecera de hoy
+  // ==========================================================
 
-    panel.innerHTML = filas.length
-      ? filas.join('')
-      : '';
-  }
+  document.querySelectorAll('[data-contador-asistencia]')
+    .forEach(el => {
+      const idx = Number(el.dataset.contadorAsistencia);
+      const col = asisCalColumns?.[idx - 1];
 
-  // Asistencia
-  const infoAsis = document.getElementById('dAsisCalInfo');
+      if (!gidAsis || !col || col.fecha !== hoy) {
+        el.innerHTML = '';
+        return;
+      }
 
-  if (infoAsis && gidAsis && Array.isArray(asisCalColumns)) {
-    const filas = asisCalColumns.map(col => {
       const estado = obtenerEstadoContador(
         gidAsis,
         col.fecha,
@@ -27968,29 +27990,11 @@ function actualizarContadoresHorario() {
         ? formatearCuentaRegresiva(estado.restante)
         : '';
 
-      return `
-        <div style="padding:7px 0;border-bottom:1px solid #ddd;">
-          <strong>${escaparHTML(col.fecha)}</strong><br>
-          <span>${escaparHTML(estado.texto)}</span>
-          <strong style="font-variant-numeric:tabular-nums;">
-            ${cuenta}
-          </strong>
-        </div>
-      `;
+      el.innerHTML = estado.restante !== undefined
+        ? `${escaparHTML(estado.texto)} <strong>${cuenta}</strong>`
+        : escaparHTML(estado.texto);
     });
-
-    let panel = infoAsis.querySelector('#contadorAsistenciaHorario');
-
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = 'contadorAsistenciaHorario';
-      infoAsis.appendChild(panel);
-    }
-
-    panel.innerHTML = filas.join('');
-  }
 }
-
   // Conservamos el cargador original, pero priorizamos los días
   // de clase que están en Calendarización de clases.
   const cargarAsistenciaOriginal = window.loadAsisFromCalendar;
