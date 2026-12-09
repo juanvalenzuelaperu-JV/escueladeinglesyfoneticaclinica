@@ -27657,6 +27657,7 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   if (!state.eventUnlocks) state.eventUnlocks = [];
   if (!state.eventUnlockAudit) state.eventUnlockAudit = [];
 
+ 
   function fechaLocalISO() {
     const d = new Date();
     return [
@@ -27665,6 +27666,9 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
       String(d.getDate()).padStart(2, '0')
     ].join('-');
   }
+
+  window.fechaLocalISO = fechaLocalISO;
+
 
   function escaparHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({
