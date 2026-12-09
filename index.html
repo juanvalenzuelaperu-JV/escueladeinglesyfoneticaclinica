@@ -27800,6 +27800,7 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
   function esEvaluacionControlada(col) {
     return !!col && TIPOS_EVALUACION.includes(col.tipo);
   }
+   window.esEvaluacionControlada = esEvaluacionControlada;
 
   function comprobarEvaluacion(gid, col) {
     if (!esEvaluacionControlada(col)) {
