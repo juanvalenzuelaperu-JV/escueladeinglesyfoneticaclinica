@@ -12076,6 +12076,16 @@ ${col.fecha === fechaLocalISO() ? `
   </div>
 ` : ''}
 
+<div
+  data-aviso-desbloqueo-asistencia="${idx}"
+  style="font-size:.68rem;line-height:1.35;margin-top:6px;font-weight:700;">
+</div>
+
+<div
+  data-aviso-desbloqueo-notas="${idx}"
+  style="font-size:.68rem;line-height:1.35;margin-top:6px;font-weight:700;">
+</div>
+
 <input type="hidden" data-asis-fecha="${idx}" value="${col.fecha}">
     </th>`;
   });
@@ -12549,6 +12559,11 @@ ${col.fecha === fechaLocalISO() && esEvaluacionControlada(col) ? `
     style="font-size:.72rem;color:#FFD166;margin-top:5px;font-weight:700;">
   </div>
 ` : ''}
+
+<div
+  data-aviso-desbloqueo-notas="${idx}"
+  style="font-size:.68rem;line-height:1.35;margin-top:6px;font-weight:700;">
+</div>
 
 <input type="hidden" data-notas-fecha="${idx}" value="${col.fecha}">
       <input type="hidden" data-notas-crit="${idx}" value="${crit}">
@@ -27814,6 +27829,86 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
 
     return { permitido: true, motivo: 'Dentro del horario del grupo.' };
   }
+ function actualizarAvisosDesbloqueo() {
+  // -------------------------
+  // AVISOS DE NOTAS
+  // -------------------------
+  const gidNotas = document.getElementById('dNotasGrupo')?.value;
+
+  if (gidNotas && Array.isArray(notasCalColumns)) {
+    notasCalColumns.forEach((col, i) => {
+      const aviso = document.querySelector(
+        `[data-aviso-desbloqueo-notas="${i + 1}"]`
+      );
+
+      if (!aviso) return;
+
+      aviso.textContent = '';
+      if (!esEvaluacionControlada(col)) return;
+
+      const estado = comprobarEvaluacion(gidNotas, col);
+      const desbloqueo = estado.desbloqueo;
+
+      if (!desbloqueo?.expiresAt) return;
+
+      const vencimiento = new Date(desbloqueo.expiresAt);
+      if (!Number.isFinite(vencimiento.getTime())) return;
+
+      const plazo = vencimiento.toLocaleString('es-PE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+
+      aviso.style.whiteSpace = 'pre-line';
+      aviso.textContent = notasEditMode
+        ? `🔓 Edición habilitada\nAutorizada por Coordinación Académica\nPuedes editar hasta el ${plazo}`
+        : `🔒 Autorización especial\nCoordinación Académica habilitó este registro hasta el ${plazo}`;
+    });
+  }
+
+  // -------------------------
+  // AVISOS DE ASISTENCIA
+  // -------------------------
+  const gidAsis = document.getElementById('dAsisGrupo')?.value;
+
+  if (gidAsis && Array.isArray(asisCalColumns)) {
+    asisCalColumns.forEach((col, i) => {
+      const aviso = document.querySelector(
+        `[data-aviso-desbloqueo-asistencia="${i + 1}"]`
+      );
+
+      if (!aviso) return;
+
+      aviso.textContent = '';
+
+      const estado = comprobarAsistencia(gidAsis, col.fecha);
+      const desbloqueo = estado.desbloqueo;
+
+      if (!desbloqueo?.expiresAt) return;
+
+      const vencimiento = new Date(desbloqueo.expiresAt);
+      if (!Number.isFinite(vencimiento.getTime())) return;
+
+      const plazo = vencimiento.toLocaleString('es-PE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+
+      aviso.style.whiteSpace = 'pre-line';
+      aviso.textContent = asisEditMode
+        ? `🔓 Edición habilitada\nAutorizada por Coordinación Académica\nPuedes editar hasta el ${plazo}`
+        : `🔒 Autorización especial\nCoordinación Académica habilitó este registro hasta el ${plazo}`;
+    });
+  }
+}
 
   function esEvaluacionControlada(col) {
     return !!col && TIPOS_EVALUACION.includes(col.tipo);
@@ -28070,7 +28165,7 @@ function actualizarContadoresHorario() {
       document.querySelectorAll(
         `[data-asis-cl="${i + 1}"]`
       ).forEach(sel => {
-        sel.disabled = !estado.permitido;
+        sel.disabled = !(asisEditMode && estado.permitido);
         sel.title = estado.motivo;
       });
     });
@@ -28096,6 +28191,7 @@ if (info && asisCalColumns.length) {
     `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
     `La asistencia solo se puede registrar dentro del horario del grupo.`;
 }
+   aplicarBloqueosEvaluaciones();
   }
 
   // ------------------------------------------------------------
@@ -28114,7 +28210,7 @@ if (info && asisCalColumns.length) {
       document.querySelectorAll(
         `[data-notas-cl="${i + 1}"]`
       ).forEach(inp => {
-        inp.disabled = !estado.permitido;
+        inp.disabled = !(notasEditMode && estado.permitido);
         inp.title = estado.motivo;
       });
     });
@@ -28135,6 +28231,7 @@ if (info) {
     'durante el horario correspondiente del grupo. ' +
     'Los eventos vencidos requieren autorización administrativa.';
 }
+   actualizarAvisosDesbloqueo();
   } // Cierra aplicarBloqueosEvaluaciones()
 
   const construirNotasOriginal = window.buildNotasTableFromCalendar;
@@ -28372,8 +28469,7 @@ if (info) {
       btn.disabled = false;
       aplicarBloqueosAsistencia();
     }
-
-  }, true);
+    }, true);
 
   // ------------------------------------------------------------
   // 6. INTERFAZ ADMINISTRATIVA
