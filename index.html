@@ -28493,7 +28493,7 @@ if (info) {
 
     sel.innerHTML = '<option value="">Selecciona un grupo...</option>';
 
-    (state.groups || []).forEach(g => {
+    (state.groups || []).filter(g => !g.cerrado).forEach(g => {
       const op = document.createElement('option');
       op.value = g.id;
       op.textContent =
