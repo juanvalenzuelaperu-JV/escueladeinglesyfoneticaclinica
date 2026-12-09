@@ -28103,14 +28103,14 @@ if (info) {
     info.appendChild(resumen);
   }
 
-  resumen.innerHTML =
+   resumen.innerHTML =
     '🔐 Class participation, Speaking y Final exam se habilitan ' +
     'durante el horario correspondiente del grupo. ' +
     'Los eventos vencidos requieren autorización administrativa.';
 }
+  } // Cierra aplicarBloqueosEvaluaciones()
 
   const construirNotasOriginal = window.buildNotasTableFromCalendar;
-
   if (typeof construirNotasOriginal === 'function') {
     window.buildNotasTableFromCalendar = function () {
       const resultado = construirNotasOriginal.apply(this, arguments);
