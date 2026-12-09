@@ -28670,6 +28670,33 @@ if (info) {
       });
     });
 
+       // Mostrar únicamente eventos cuyo horario ya venció.
+    const hoy = fechaLocalISO();
+
+    const eventosVencidos = eventos.filter(ev => {
+      // Las fechas anteriores a hoy ya vencieron.
+      if (ev.fecha < hoy) {
+        return !buscarDesbloqueo(
+          gid, ev.fecha, ev.tipo, ev.eventId
+        );
+      }
+
+      // Las fechas futuras todavía no vencieron.
+      if (ev.fecha > hoy) return false;
+
+      // Para eventos de hoy, comprobar si terminó la clase.
+      const estado = ev.tipo === 'attendance'
+        ? comprobarAsistencia(gid, ev.fecha)
+        : comprobarVentana(gid, ev.fecha, ev.tipo, ev.eventId);
+
+      return (
+        !estado.permitido &&
+        estado.motivo === 'El horario de la clase ya terminó.'
+      );
+    });
+
+    eventos.length = 0;
+    eventos.push(...eventosVencidos);
     eventos.sort((a, b) =>
       a.fecha.localeCompare(b.fecha) ||
       a.tipo.localeCompare(b.tipo)
