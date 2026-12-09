@@ -27657,47 +27657,61 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     return (state.groups || []).find(g => g.id === gid);
   }
 
-  function obtenerHorario(grupo) {
-    if (!grupo || !grupo.horario) return null;
+ function obtenerHorario(grupo) {
+  if (!grupo || !grupo.horario) return null;
 
-    const match = String(grupo.horario).match(
-      /(\d{1,2}):(\d{2})\s*(?:-|a|–|—)\s*(\d{1,2}):(\d{2})/i
-    );
-
-    if (!match) return null;
-
-    const inicio = Number(match[1]) * 60 + Number(match[2]);
-    const fin = Number(match[3]) * 60 + Number(match[4]);
-
-    if (
-      inicio < 0 || inicio >= 1440 ||
-      fin < 0 || fin >= 1440 ||
-      fin <= inicio
-    ) return null;
-
-    return { inicio, fin };
+  if (typeof window.interpretarHorarioGrupo !== 'function') {
+    console.error('No se encontró el interpretador de horarios.');
+    return null;
   }
+
+  const resultado = window.interpretarHorarioGrupo(grupo.horario);
+
+  if (!resultado || !resultado.valido) {
+    console.warn(
+      'Horario no válido para el grupo:',
+      grupo.nombre,
+      grupo.horario
+    );
+    return null;
+  }
+
+  return {
+    inicio: resultado.inicio,
+    fin: resultado.fin,
+    horaInicio: resultado.horaInicio,
+    horaFin: resultado.horaFin
+  };
+}
 
   function obtenerMinutosActuales() {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
   }
 
-  function buscarDesbloqueo(gid, fecha, tipo, eventId) {
-    const ahora = Date.now();
+function buscarDesbloqueo(gid, fecha, tipo, eventId) {
+  const ahora = Date.now();
 
-    return (state.eventUnlocks || []).find(u => {
-      if (u.grupoId !== gid || u.fecha !== fecha || u.tipo !== tipo) {
-        return false;
-      }
+  return (state.eventUnlocks || []).find(u => {
+    if (
+      u.grupoId !== gid ||
+      u.fecha !== fecha ||
+      u.tipo !== tipo
+    ) {
+      return false;
+    }
 
-      if (eventId && u.eventId && u.eventId !== eventId) {
-        return false;
-      }
+    // Las evaluaciones deben coincidir con su ID exacto.
+    // La asistencia utiliza eventId vacío.
+    if ((u.eventId || '') !== (eventId || '')) {
+      return false;
+    }
 
-      return new Date(u.expiresAt).getTime() > ahora;
-    });
-  }
+    const vencimiento = new Date(u.expiresAt).getTime();
+
+    return Number.isFinite(vencimiento) && vencimiento > ahora;
+  });
+}
 
   function comprobarVentana(gid, fecha, tipo, eventId) {
     const desbloqueo = buscarDesbloqueo(
@@ -27795,7 +27809,187 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
   function comprobarAsistencia(gid, fecha) {
     return comprobarVentana(gid, fecha, 'attendance', '');
+   }
+
+// ============================================================
+// MOTOR DE CUENTA REGRESIVA PARA EVALUACIONES Y ASISTENCIA
+// ============================================================
+
+function formatearCuentaRegresiva(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+
+  const horas = Math.floor(total / 3600);
+  const minutos = Math.floor((total % 3600) / 60);
+  const segundos = total % 60;
+
+  return [horas, minutos, segundos]
+    .map(n => String(n).padStart(2, '0'))
+    .join(':');
+}
+
+function obtenerEstadoContador(gid, fecha, tipo, eventId) {
+  const ahora = Date.now();
+
+  // 1. Prioridad: desbloqueo administrativo.
+  const desbloqueo = buscarDesbloqueo(
+    gid, fecha, tipo, eventId
+  );
+
+  if (desbloqueo) {
+    const vencimiento = new Date(
+      desbloqueo.expiresAt
+    ).getTime();
+
+    return {
+      estado: 'administrativo',
+      texto: 'Desbloqueado por Coordinación Académica',
+      restante: vencimiento - ahora
+    };
   }
+
+  // 2. Verificar grupo y horario.
+  const grupo = obtenerGrupo(gid);
+
+  if (!grupo) {
+    return { estado: 'bloqueado', texto: 'Grupo no encontrado' };
+  }
+
+  if (grupo.cerrado) {
+    return { estado: 'bloqueado', texto: 'Grupo cerrado' };
+  }
+
+  const horario = obtenerHorario(grupo);
+
+  if (!horario) {
+    return { estado: 'bloqueado', texto: 'Horario no válido' };
+  }
+
+  // 3. Construir inicio y fin usando la fecha calendarizada.
+  const inicio = new Date(
+    `${fecha}T${horario.horaInicio}:00`
+  ).getTime();
+
+  const fin = new Date(
+    `${fecha}T${horario.horaFin}:00`
+  ).getTime();
+
+  if (!Number.isFinite(inicio) || !Number.isFinite(fin)) {
+    return { estado: 'bloqueado', texto: 'Fecha u horario no válido' };
+  }
+
+  // 4. Antes del inicio.
+  if (ahora < inicio) {
+    return {
+      estado: 'proximo',
+      texto: 'Se habilita en',
+      restante: inicio - ahora
+    };
+  }
+
+  // 5. Dentro del horario.
+  if (ahora < fin) {
+    return {
+      estado: 'abierto',
+      texto: 'Se bloquea en',
+      restante: fin - ahora
+    };
+  }
+
+  // 6. Horario vencido.
+  return {
+    estado: 'bloqueado',
+    texto: 'Plazo terminado'
+  };
+}
+
+function actualizarContadoresHorario() {
+  const gidNotas = document.getElementById('dNotasGrupo')?.value;
+  const gidAsis = document.getElementById('dAsisGrupo')?.value;
+
+  // Evaluaciones
+  const infoNotas = document.getElementById('dNotasCalInfo');
+
+  if (infoNotas && gidNotas && Array.isArray(notasCalColumns)) {
+    const filas = notasCalColumns
+      .filter(col => esEvaluacionControlada(col))
+      .map(col => {
+        const estado = obtenerEstadoContador(
+          gidNotas,
+          col.fecha,
+          col.tipo,
+          col.id
+        );
+
+        const nombre = escaparHTML(
+          col.nombre || col.tipo
+        );
+
+        const cuenta = estado.restante !== undefined
+          ? formatearCuentaRegresiva(estado.restante)
+          : '';
+
+        return `
+          <div style="padding:7px 0;border-bottom:1px solid #ddd;">
+            <strong>${nombre}</strong><br>
+            <span>${escaparHTML(estado.texto)}</span>
+            <strong style="font-variant-numeric:tabular-nums;">
+              ${cuenta}
+            </strong>
+          </div>
+        `;
+      });
+
+    let panel = infoNotas.querySelector('#contadorNotasHorario');
+
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'contadorNotasHorario';
+      infoNotas.appendChild(panel);
+    }
+
+    panel.innerHTML = filas.length
+      ? filas.join('')
+      : '';
+  }
+
+  // Asistencia
+  const infoAsis = document.getElementById('dAsisCalInfo');
+
+  if (infoAsis && gidAsis && Array.isArray(asisCalColumns)) {
+    const filas = asisCalColumns.map(col => {
+      const estado = obtenerEstadoContador(
+        gidAsis,
+        col.fecha,
+        'attendance',
+        ''
+      );
+
+      const cuenta = estado.restante !== undefined
+        ? formatearCuentaRegresiva(estado.restante)
+        : '';
+
+      return `
+        <div style="padding:7px 0;border-bottom:1px solid #ddd;">
+          <strong>${escaparHTML(col.fecha)}</strong><br>
+          <span>${escaparHTML(estado.texto)}</span>
+          <strong style="font-variant-numeric:tabular-nums;">
+            ${cuenta}
+          </strong>
+        </div>
+      `;
+    });
+
+    let panel = infoAsis.querySelector('#contadorAsistenciaHorario');
+
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'contadorAsistenciaHorario';
+      infoAsis.appendChild(panel);
+    }
+
+    panel.innerHTML = filas.join('');
+  }
+}
 
   // Conservamos el cargador original, pero priorizamos los días
   // de clase que están en Calendarización de clases.
@@ -27856,16 +28050,25 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
     const info = document.getElementById('dAsisCalInfo');
 
-    if (info && asisCalColumns.length) {
-      const abiertas = asisCalColumns.filter(col =>
-        comprobarAsistencia(gid, col.fecha).permitido
-      ).length;
+if (info && asisCalColumns.length) {
+  const abiertas = asisCalColumns.filter(col =>
+    comprobarAsistencia(gid, col.fecha).permitido
+  ).length;
 
-      info.innerHTML =
-        `🔐 <strong>Control de horario activo.</strong> ` +
-        `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
-        `La asistencia solo se puede registrar dentro del horario del grupo.`;
-    }
+  let resumen = info.querySelector('#resumenBloqueoAsistencia');
+
+  if (!resumen) {
+    info.innerHTML = '';
+    resumen = document.createElement('div');
+    resumen.id = 'resumenBloqueoAsistencia';
+    info.appendChild(resumen);
+  }
+
+  resumen.innerHTML =
+    `🔐 <strong>Control de horario activo.</strong> ` +
+    `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
+    `La asistencia solo se puede registrar dentro del horario del grupo.`;
+}
   }
 
   // ------------------------------------------------------------
@@ -27890,14 +28093,21 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     });
 
     const info = document.getElementById('dNotasCalInfo');
+if (info) {
+  let resumen = info.querySelector('#resumenBloqueoNotas');
 
-    if (info) {
-      info.innerHTML =
-        '🔐 Class participation, Speaking y Final exam se habilitan ' +
-        'durante el horario correspondiente del grupo. ' +
-        'Los eventos vencidos requieren autorización administrativa.';
-    }
+  if (!resumen) {
+    info.innerHTML = '';
+    resumen = document.createElement('div');
+    resumen.id = 'resumenBloqueoNotas';
+    info.appendChild(resumen);
   }
+
+  resumen.innerHTML =
+    '🔐 Class participation, Speaking y Final exam se habilitan ' +
+    'durante el horario correspondiente del grupo. ' +
+    'Los eventos vencidos requieren autorización administrativa.';
+}
 
   const construirNotasOriginal = window.buildNotasTableFromCalendar;
 
@@ -28539,13 +28749,15 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   // 10. REFRESCO AUTOMÁTICO DEL ESTADO
   // ------------------------------------------------------------
 
-  function refrescarControles() {
+  
+function refrescarControles() {
     try { aplicarBloqueosEvaluaciones(); } catch (e) {}
     try { aplicarBloqueosAsistencia(); } catch (e) {}
+    try { actualizarContadoresHorario(); } catch (e) {}
 
     const historial = document.getElementById('unlockHistorial');
     if (historial) renderHistorialDesbloqueos();
-  }
+}
 
   // Recalcular al cambiar de grupo o entrar en los tabs del docente.
   document.getElementById('dNotasGrupo')?.addEventListener(
@@ -28567,6 +28779,15 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
   // El vencimiento se verifica continuamente.
   setInterval(refrescarControles, 30000);
+ 
+  // Actualización en tiempo real de contadores y bloqueos.
+  // No reconstruye el historial administrativo cada segundo.
+  setInterval(() => {
+    try { aplicarBloqueosEvaluaciones(); } catch (e) {}
+    try { aplicarBloqueosAsistencia(); } catch (e) {}
+    try { actualizarContadoresHorario(); } catch (e) {}
+  }, 1000);
+
 
   // Inicialización.
   crearPanelDesbloqueos();
