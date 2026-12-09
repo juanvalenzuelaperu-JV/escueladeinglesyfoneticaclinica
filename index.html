@@ -27513,5 +27513,983 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('✅ Rango de visualización del Registro de Notas activo.');
 })();
 </script>
+ 
+<script>
+/* ============================================================
+   CONTROL DE HORARIOS Y DESBLOQUEO DE EVENTOS EXTEMPORÁNEOS
+   Registro docente + asistencia + Coordinación Académica
+   ============================================================ */
+(function () {
+  'use strict';
+
+  if (window.__controlEventosExtemporaneosActivo) return;
+  window.__controlEventosExtemporaneosActivo = true;
+
+  const TIPOS_EVALUACION = [
+    'class_participation',
+    'speaking',
+    'final_exam'
+  ];
+
+  const ETIQUETAS = {
+    class_participation: 'Class participation',
+    speaking: 'Speaking',
+    final_exam: 'Final exam',
+    attendance: 'Asistencia diaria'
+  };
+
+  // ------------------------------------------------------------
+  // 1. ESTADO Y UTILIDADES
+  // ------------------------------------------------------------
+
+  if (!state.eventUnlocks) state.eventUnlocks = [];
+  if (!state.eventUnlockAudit) state.eventUnlockAudit = [];
+
+  function fechaLocalISO() {
+    const d = new Date();
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0')
+    ].join('-');
+  }
+
+  function escaparHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[c]);
+  }
+
+  function obtenerGrupo(gid) {
+    return (state.groups || []).find(g => g.id === gid);
+  }
+
+  function obtenerHorario(grupo) {
+    if (!grupo || !grupo.horario) return null;
+
+    const match = String(grupo.horario).match(
+      /(\d{1,2}):(\d{2})\s*(?:-|a|–|—)\s*(\d{1,2}):(\d{2})/i
+    );
+
+    if (!match) return null;
+
+    const inicio = Number(match[1]) * 60 + Number(match[2]);
+    const fin = Number(match[3]) * 60 + Number(match[4]);
+
+    if (
+      inicio < 0 || inicio >= 1440 ||
+      fin < 0 || fin >= 1440 ||
+      fin <= inicio
+    ) return null;
+
+    return { inicio, fin };
+  }
+
+  function obtenerMinutosActuales() {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+
+  function buscarDesbloqueo(gid, fecha, tipo, eventId) {
+    const ahora = Date.now();
+
+    return (state.eventUnlocks || []).find(u => {
+      if (u.grupoId !== gid || u.fecha !== fecha || u.tipo !== tipo) {
+        return false;
+      }
+
+      if (eventId && u.eventId && u.eventId !== eventId) {
+        return false;
+      }
+
+      return new Date(u.expiresAt).getTime() > ahora;
+    });
+  }
+
+  function comprobarVentana(gid, fecha, tipo, eventId) {
+    const desbloqueo = buscarDesbloqueo(
+      gid, fecha, tipo, eventId
+    );
+
+    if (desbloqueo) {
+      return {
+        permitido: true,
+        motivo: 'Desbloqueado por Coordinación Académica',
+        desbloqueo
+      };
+    }
+
+    if (fecha !== fechaLocalISO()) {
+      return {
+        permitido: false,
+        motivo: 'La fecha de este evento no corresponde al día actual.'
+      };
+    }
+
+    const grupo = obtenerGrupo(gid);
+    if (!grupo) {
+      return { permitido: false, motivo: 'Grupo no encontrado.' };
+    }
+
+    if (grupo.cerrado) {
+      return { permitido: false, motivo: 'El grupo está cerrado.' };
+    }
+
+    const horario = obtenerHorario(grupo);
+
+    if (!horario) {
+      return {
+        permitido: false,
+        motivo: 'No se pudo interpretar el horario del grupo.'
+      };
+    }
+
+    const actual = obtenerMinutosActuales();
+
+    if (actual < horario.inicio) {
+      return {
+        permitido: false,
+        motivo: 'El horario de la clase todavía no ha comenzado.'
+      };
+    }
+
+    if (actual >= horario.fin) {
+      return {
+        permitido: false,
+        motivo: 'El horario de la clase ya terminó.'
+      };
+    }
+
+    return { permitido: true, motivo: 'Dentro del horario del grupo.' };
+  }
+
+  function esEvaluacionControlada(col) {
+    return !!col && TIPOS_EVALUACION.includes(col.tipo);
+  }
+
+  function comprobarEvaluacion(gid, col) {
+    if (!esEvaluacionControlada(col)) {
+      return { permitido: true, motivo: 'Evento sin restricción.' };
+    }
+
+    return comprobarVentana(
+      gid,
+      col.fecha,
+      col.tipo,
+      col.id
+    );
+  }
+
+  // ------------------------------------------------------------
+  // 2. ASISTENCIA: UTILIZAR LOS DÍAS DE CLASE CALENDARIZADOS
+  // ------------------------------------------------------------
+
+  function obtenerFechasClase(gid) {
+    const fechas = new Set(
+      (state.clasesPorGrupo?.[gid] || []).filter(Boolean)
+    );
+
+    Object.keys(state.calendarEvents || {}).forEach(fecha => {
+      (state.calendarEvents[fecha] || []).forEach(ev => {
+        if (ev.grupoId === gid && ev.tipo === 'clase') {
+          fechas.add(fecha);
+        }
+      });
+    });
+
+    return [...fechas].sort();
+  }
+
+  function comprobarAsistencia(gid, fecha) {
+    return comprobarVentana(gid, fecha, 'attendance', '');
+  }
+
+  // Conservamos el cargador original, pero priorizamos los días
+  // de clase que están en Calendarización de clases.
+  const cargarAsistenciaOriginal = window.loadAsisFromCalendar;
+
+  if (typeof cargarAsistenciaOriginal === 'function') {
+    window.loadAsisFromCalendar = function () {
+      cargarAsistenciaOriginal.apply(this, arguments);
+
+      const gid = document.getElementById('dAsisGrupo')?.value;
+      if (!gid) return;
+
+      const fechas = obtenerFechasClase(gid);
+
+      // Si existen fechas de clase explícitas, estas son la fuente
+      // principal para la asistencia.
+      if (fechas.length) {
+        const eventos = [];
+
+        fechas.forEach(fecha => {
+          const ev = (state.calendarEvents?.[fecha] || [])
+            .find(x => x.grupoId === gid && x.tipo === 'clase');
+
+          eventos.push({
+            fecha,
+            tipo: 'clase',
+            nombre: ev?.nombre || 'Clase',
+            id: ev?.id || ''
+          });
+        });
+
+        asisCalColumns = eventos;
+        asisClaseCount = eventos.length;
+
+        if (typeof buildAsisTableFromCal === 'function') {
+          buildAsisTableFromCal();
+        }
+      }
+
+      aplicarBloqueosAsistencia();
+    };
+  }
+
+  function aplicarBloqueosAsistencia() {
+    const gid = document.getElementById('dAsisGrupo')?.value;
+    if (!gid || !Array.isArray(asisCalColumns)) return;
+
+    asisCalColumns.forEach((col, i) => {
+      const estado = comprobarAsistencia(gid, col.fecha);
+
+      document.querySelectorAll(
+        `[data-asis-cl="${i + 1}"]`
+      ).forEach(sel => {
+        sel.disabled = !estado.permitido;
+        sel.title = estado.motivo;
+      });
+    });
+
+    const info = document.getElementById('dAsisCalInfo');
+
+    if (info && asisCalColumns.length) {
+      const abiertas = asisCalColumns.filter(col =>
+        comprobarAsistencia(gid, col.fecha).permitido
+      ).length;
+
+      info.innerHTML =
+        `🔐 <strong>Control de horario activo.</strong> ` +
+        `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
+        `La asistencia solo se puede registrar dentro del horario del grupo.`;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 3. REGISTRO DE EVALUACIONES: BLOQUEO VISUAL
+  // ------------------------------------------------------------
+
+  function aplicarBloqueosEvaluaciones() {
+    const gid = document.getElementById('dNotasGrupo')?.value;
+    if (!gid || !Array.isArray(notasCalColumns)) return;
+
+    notasCalColumns.forEach((col, i) => {
+      if (!esEvaluacionControlada(col)) return;
+
+      const estado = comprobarEvaluacion(gid, col);
+
+      document.querySelectorAll(
+        `[data-notas-cl="${i + 1}"]`
+      ).forEach(inp => {
+        inp.disabled = !estado.permitido;
+        inp.title = estado.motivo;
+      });
+    });
+
+    const info = document.getElementById('dNotasCalInfo');
+
+    if (info) {
+      info.innerHTML =
+        '🔐 Class participation, Speaking y Final exam se habilitan ' +
+        'durante el horario correspondiente del grupo. ' +
+        'Los eventos vencidos requieren autorización administrativa.';
+    }
+  }
+
+  const construirNotasOriginal = window.buildNotasTableFromCalendar;
+
+  if (typeof construirNotasOriginal === 'function') {
+    window.buildNotasTableFromCalendar = function () {
+      const resultado = construirNotasOriginal.apply(this, arguments);
+      aplicarBloqueosEvaluaciones();
+      return resultado;
+    };
+  }
+
+  const construirAsistenciaOriginal = window.buildAsisTableFromCal;
+
+  if (typeof construirAsistenciaOriginal === 'function') {
+    window.buildAsisTableFromCal = function () {
+      const resultado = construirAsistenciaOriginal.apply(this, arguments);
+      aplicarBloqueosAsistencia();
+      return resultado;
+    };
+  }
+
+  // Al entrar en modo edición, volver a aplicar los límites.
+  document.getElementById('btnEditarNotas')?.addEventListener(
+    'click',
+    () => setTimeout(aplicarBloqueosEvaluaciones, 0)
+  );
+
+  document.getElementById('btnEditarAsistencia')?.addEventListener(
+    'click',
+    () => setTimeout(aplicarBloqueosAsistencia, 0)
+  );
+
+  // ------------------------------------------------------------
+  // 4. GUARDADO REAL DE NOTAS
+  //    Solo guarda las columnas permitidas.
+  // ------------------------------------------------------------
+
+  document.addEventListener('click', async function (ev) {
+    const btn = ev.target.closest('#btnGuardarRegistroNotas');
+    if (!btn) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+
+    const gid = document.getElementById('dNotasGrupo')?.value;
+
+    if (!gid || !Array.isArray(notasCalColumns) || !notasCalColumns.length) {
+      alert('Selecciona un grupo con evaluaciones calendarizadas.');
+      return;
+    }
+
+    const columnasPermitidas = [];
+
+    notasCalColumns.forEach((col, i) => {
+      const estado = comprobarEvaluacion(gid, col);
+
+      if (estado.permitido) {
+        columnasPermitidas.push({ col, indice: i + 1 });
+      }
+    });
+
+    if (!columnasPermitidas.length) {
+      alert(
+        '🔒 No hay evaluaciones habilitadas para guardar. ' +
+        'Espera el horario del grupo o solicita un desbloqueo.'
+      );
+      return;
+    }
+
+    if (!state.assignments) state.assignments = [];
+    if (!state.grades) state.grades = {};
+
+    columnasPermitidas.forEach(({ col, indice }) => {
+      const fecha = col.fecha;
+      const criterio = notasCritNormalizado(col.tipo);
+      const asgId = notasAsgId(gid, col, indice);
+
+      if (!state.assignments.find(a => a.id === asgId)) {
+        state.assignments.push({
+          id: asgId,
+          grupoId: gid,
+          criterio,
+          nombre: col.nombre || (criterio + ' · ' + fecha),
+          fechaInicio: fecha,
+          fechaFin: fecha,
+          teacherCode: currentTeacherCode,
+          createdBy: 'calendarizacion'
+        });
+      }
+
+      document.querySelectorAll(
+        `[data-notas-cl="${indice}"]`
+      ).forEach(inp => {
+        const code = inp.dataset.notasSt;
+        if (!state.grades[code]) state.grades[code] = {};
+
+        if (inp.value.trim() === '') {
+          delete state.grades[code][asgId];
+        } else {
+          const n = parseFloat(inp.value);
+
+          if (!isNaN(n) && n >= 0 && n <= 20) {
+            state.grades[code][asgId] = n;
+          }
+        }
+      });
+    });
+
+    btn.disabled = true;
+    const textoOriginal = btn.textContent;
+    btn.textContent = 'Guardando...';
+
+    try {
+      await window.saveStateRaw(state);
+
+      notasEditMode = false;
+
+      if (typeof buildNotasTableFromCalendar === 'function') {
+        buildNotasTableFromCalendar();
+      }
+
+      if (typeof notasSyncBotones === 'function') {
+        notasSyncBotones();
+      }
+
+      alert(
+        '✅ Notas guardadas correctamente. ' +
+        'Las evaluaciones fuera del horario no fueron modificadas.'
+      );
+
+    } catch (error) {
+      console.error('Error guardando notas:', error);
+      alert('❌ No se pudieron guardar las notas: ' + error.message);
+
+    } finally {
+      btn.textContent = textoOriginal;
+      btn.disabled = false;
+      aplicarBloqueosEvaluaciones();
+    }
+
+  }, true);
+
+  // ------------------------------------------------------------
+  // 5. GUARDADO REAL DE ASISTENCIA
+  //    Solo guarda los días que están habilitados.
+  // ------------------------------------------------------------
+
+  document.addEventListener('click', async function (ev) {
+    const btn = ev.target.closest('#dBtnGuardarAsistencia');
+    if (!btn) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+
+    const gid = document.getElementById('dAsisGrupo')?.value;
+
+    if (!gid || !Array.isArray(asisCalColumns) || !asisCalColumns.length) {
+      alert('Selecciona un grupo con días de clase calendarizados.');
+      return;
+    }
+
+    const permitidas = asisCalColumns
+      .map((col, i) => ({
+        fecha: col.fecha,
+        indice: i + 1,
+        estado: comprobarAsistencia(gid, col.fecha)
+      }))
+      .filter(x => x.estado.permitido);
+
+    if (!permitidas.length) {
+      alert(
+        '🔒 La asistencia está fuera del horario permitido. ' +
+        'Solicita un desbloqueo a Coordinación Académica.'
+      );
+      return;
+    }
+
+    if (!state.asistenciaDiaria) state.asistenciaDiaria = {};
+
+    permitidas.forEach(({ fecha, indice }) => {
+      const key = gid + '_' + fecha;
+      const rows = {};
+
+      document.querySelectorAll(
+        `[data-asis-cl="${indice}"]`
+      ).forEach(sel => {
+        if (sel.value) {
+          rows[sel.dataset.asisSt] = sel.value;
+        }
+      });
+
+      state.asistenciaDiaria[key] = {
+        fecha,
+        grupoId: gid,
+        teacherCode: currentTeacherCode,
+        registros: rows,
+        savedAt: new Date().toISOString()
+      };
+    });
+
+    btn.disabled = true;
+    const textoOriginal = btn.textContent;
+    btn.textContent = 'Guardando...';
+
+    try {
+      await window.saveStateRaw(state);
+
+      asisEditMode = false;
+
+      if (typeof buildAsisTableFromCal === 'function') {
+        buildAsisTableFromCal();
+      }
+
+      if (typeof asisSyncBotones === 'function') {
+        asisSyncBotones();
+      }
+
+      if (typeof renderAsisHistorial === 'function') {
+        renderAsisHistorial();
+      }
+
+      alert(
+        '✅ Asistencia guardada. Los días fuera del horario ' +
+        'no fueron modificados.'
+      );
+
+    } catch (error) {
+      console.error('Error guardando asistencia:', error);
+      alert('❌ No se pudo guardar la asistencia: ' + error.message);
+
+    } finally {
+      btn.textContent = textoOriginal;
+      btn.disabled = false;
+      aplicarBloqueosAsistencia();
+    }
+
+  }, true);
+
+  // ------------------------------------------------------------
+  // 6. INTERFAZ ADMINISTRATIVA
+  // ------------------------------------------------------------
+
+  function crearPanelDesbloqueos() {
+    const admin = document.getElementById('tal-panel-admin');
+    if (!admin) return;
+
+    const nav = admin.querySelector('.dash-tabs.sub-tabs');
+    if (!nav) return;
+
+    if (document.getElementById('adm-panel-desbloqueo_eventos')) return;
+
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'dash-tab';
+    tab.dataset.admtab = 'desbloqueo_eventos';
+    tab.textContent = '🔓 Desbloqueo de eventos extemporáneos';
+
+    nav.appendChild(tab);
+
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.id = 'adm-panel-desbloqueo_eventos';
+
+    panel.innerHTML = `
+      <div style="max-width:1100px;margin:auto;">
+
+        <div style="
+          background:#eff6ff;
+          border:1px solid #bfdbfe;
+          border-radius:12px;
+          padding:18px;
+          margin-bottom:20px;
+        ">
+          <h3 style="margin:0 0 8px;color:#1e40af;">
+            🔓 Desbloqueo de eventos extemporáneos
+          </h3>
+          <p style="margin:0;color:#334155;font-size:.9rem;">
+            Autoriza temporalmente el registro o la edición de
+            evaluaciones y asistencia que ya quedaron fuera del
+            horario regular del grupo.
+          </p>
+        </div>
+
+        <div class="tform admin-form">
+          <h4>➕ Crear autorización de desbloqueo</h4>
+
+          <div class="tform-grid">
+
+            <div class="campo">
+              <label>Grupo</label>
+              <select id="unlockGrupo">
+                <option value="">Selecciona un grupo...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label>Evento que se desbloqueará</label>
+              <select id="unlockEvento" disabled>
+                <option value="">Primero selecciona un grupo...</option>
+              </select>
+            </div>
+
+            <div class="campo">
+              <label>Nuevo límite de acceso</label>
+              <input type="datetime-local" id="unlockVencimiento">
+            </div>
+
+            <div class="campo completo">
+              <label>Motivo de la autorización</label>
+              <textarea id="unlockMotivo" rows="3"
+                placeholder="Ej.: El docente tuvo inconvenientes para registrar las notas..."></textarea>
+            </div>
+
+            <div class="campo completo">
+              <div class="tform-acciones">
+                <button type="button" class="btn btn-verde btn-mini"
+                  id="btnCrearDesbloqueo">
+                  🔓 Autorizar desbloqueo
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div style="margin-top:24px;">
+          <h4 style="color:var(--slate);margin-bottom:12px;">
+            📋 Autorizaciones e historial
+          </h4>
+          <div id="unlockHistorial"></div>
+        </div>
+
+      </div>
+    `;
+
+    admin.appendChild(panel);
+
+    // Activar la navegación del nuevo subtab.
+    tab.addEventListener('click', () => {
+      admin.querySelectorAll('[data-admtab]').forEach(t =>
+        t.classList.remove('activo')
+      );
+
+      admin.querySelectorAll('.panel').forEach(p =>
+        p.classList.remove('activo')
+      );
+
+      tab.classList.add('activo');
+      panel.classList.add('activo');
+
+      llenarGruposDesbloqueo();
+      renderHistorialDesbloqueos();
+    });
+
+    document.getElementById('unlockGrupo')
+      .addEventListener('change', llenarEventosDesbloqueo);
+
+    document.getElementById('btnCrearDesbloqueo')
+      .addEventListener('click', guardarDesbloqueo);
+
+    llenarGruposDesbloqueo();
+  }
+
+  // ------------------------------------------------------------
+  // 7. SELECTORES ADMINISTRATIVOS
+  // ------------------------------------------------------------
+
+  let destinosDesbloqueo = [];
+
+  function llenarGruposDesbloqueo() {
+    const sel = document.getElementById('unlockGrupo');
+    if (!sel) return;
+
+    const actual = sel.value;
+
+    sel.innerHTML = '<option value="">Selecciona un grupo...</option>';
+
+    (state.groups || []).forEach(g => {
+      const op = document.createElement('option');
+      op.value = g.id;
+      op.textContent =
+        `${g.nombre || g.programa || g.id}` +
+        `${g.horario ? ' · ' + g.horario : ''}`;
+
+      sel.appendChild(op);
+    });
+
+    if (actual && obtenerGrupo(actual)) sel.value = actual;
+
+    llenarEventosDesbloqueo();
+  }
+
+  function llenarEventosDesbloqueo() {
+    const gid = document.getElementById('unlockGrupo')?.value;
+    const sel = document.getElementById('unlockEvento');
+
+    if (!sel) return;
+
+    sel.innerHTML = '';
+    destinosDesbloqueo = [];
+
+    if (!gid) {
+      sel.disabled = true;
+      sel.innerHTML =
+        '<option value="">Primero selecciona un grupo...</option>';
+      return;
+    }
+
+    const eventos = [];
+
+    // Evaluaciones calendarizadas.
+    Object.keys(state.calendarEvents || {}).forEach(fecha => {
+      (state.calendarEvents[fecha] || []).forEach(ev => {
+        if (
+          ev.grupoId === gid &&
+          TIPOS_EVALUACION.includes(ev.tipo)
+        ) {
+          eventos.push({
+            tipo: ev.tipo,
+            fecha,
+            eventId: ev.id || '',
+            nombre: ev.nombre || ETIQUETAS[ev.tipo]
+          });
+        }
+      });
+    });
+
+    // Días de asistencia.
+    obtenerFechasClase(gid).forEach(fecha => {
+      eventos.push({
+        tipo: 'attendance',
+        fecha,
+        eventId: '',
+        nombre: 'Asistencia diaria'
+      });
+    });
+
+    eventos.sort((a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      a.tipo.localeCompare(b.tipo)
+    );
+
+    if (!eventos.length) {
+      sel.disabled = true;
+      sel.innerHTML =
+        '<option value="">No hay eventos calendarizados para este grupo</option>';
+      return;
+    }
+
+    destinosDesbloqueo = eventos;
+    sel.disabled = false;
+
+    eventos.forEach((ev, i) => {
+      const op = document.createElement('option');
+      op.value = String(i);
+      op.textContent =
+        `${ETIQUETAS[ev.tipo]} · ${ev.fecha} · ${ev.nombre}`;
+
+      sel.appendChild(op);
+    });
+  }
+
+  // ------------------------------------------------------------
+  // 8. CREAR DESBLOQUEO Y REGISTRAR AUDITORÍA
+  // ------------------------------------------------------------
+
+  async function guardarDesbloqueo() {
+    const gid = document.getElementById('unlockGrupo')?.value;
+    const indice = document.getElementById('unlockEvento')?.value;
+    const vencimiento = document.getElementById('unlockVencimiento')?.value;
+    const motivo = document.getElementById('unlockMotivo')?.value.trim();
+
+    if (!gid || indice === '' || !destinosDesbloqueo.length) {
+      alert('Selecciona un grupo y un evento.');
+      return;
+    }
+
+    const destino = destinosDesbloqueo[Number(indice)];
+
+    if (!destino) {
+      alert('El evento seleccionado no es válido.');
+      return;
+    }
+
+    if (!vencimiento) {
+      alert('Indica la fecha y hora hasta la que estará habilitado.');
+      return;
+    }
+
+    const vence = new Date(vencimiento);
+
+    if (isNaN(vence.getTime()) || vence.getTime() <= Date.now()) {
+      alert('El nuevo límite debe ser una fecha y hora futura.');
+      return;
+    }
+
+    if (!motivo) {
+      alert('Escribe el motivo del desbloqueo.');
+      return;
+    }
+
+    const grupo = obtenerGrupo(gid);
+    const administrador =
+      window.currentAdminCode ||
+      window.currentUserCode ||
+      'Coordinación Académica';
+
+    const registro = {
+      id: 'unlock_' + Date.now() + '_' +
+        Math.random().toString(36).slice(2, 7),
+      grupoId: gid,
+      grupoNombre: grupo?.nombre || grupo?.programa || gid,
+      tipo: destino.tipo,
+      fecha: destino.fecha,
+      eventId: destino.eventId || '',
+      expiresAt: vence.toISOString(),
+      motivo,
+      administrador,
+      creadoEn: new Date().toISOString()
+    };
+
+    if (!state.eventUnlocks) state.eventUnlocks = [];
+    if (!state.eventUnlockAudit) state.eventUnlockAudit = [];
+
+    // Se conserva el historial anterior.
+    state.eventUnlocks.push(registro);
+    state.eventUnlockAudit.push({ ...registro });
+
+    const btn = document.getElementById('btnCrearDesbloqueo');
+    const texto = btn.textContent;
+
+    btn.disabled = true;
+    btn.textContent = 'Guardando autorización...';
+
+    try {
+      await window.saveStateRaw(state);
+
+      document.getElementById('unlockMotivo').value = '';
+      document.getElementById('unlockVencimiento').value = '';
+
+      renderHistorialDesbloqueos();
+
+      aplicarBloqueosEvaluaciones();
+      aplicarBloqueosAsistencia();
+
+      alert(
+        '✅ Desbloqueo autorizado y guardado. ' +
+        'El acceso se cerrará automáticamente al vencer el plazo.'
+      );
+
+    } catch (error) {
+      // Revertir el permiso local si no se pudo guardar.
+      state.eventUnlocks = state.eventUnlocks.filter(
+        x => x.id !== registro.id
+      );
+
+      state.eventUnlockAudit = state.eventUnlockAudit.filter(
+        x => x.id !== registro.id
+      );
+
+      alert('❌ No se pudo guardar la autorización: ' + error.message);
+
+    } finally {
+      btn.disabled = false;
+      btn.textContent = texto;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 9. HISTORIAL DE DESBLOQUEOS
+  // ------------------------------------------------------------
+
+  function renderHistorialDesbloqueos() {
+    const cont = document.getElementById('unlockHistorial');
+    if (!cont) return;
+
+    const lista = [...(state.eventUnlockAudit || [])].sort(
+      (a, b) => (b.creadoEn || '').localeCompare(a.creadoEn || '')
+    );
+
+    if (!lista.length) {
+      cont.innerHTML = `
+        <div class="empty-state">
+          📭 Todavía no se han realizado desbloqueos.
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div class="tabla-wrap"
+        style="box-shadow:none;border:1px solid var(--borde);">
+        <table class="admin-table" style="min-width:900px;">
+          <thead>
+            <tr>
+              <th>Grupo</th>
+              <th>Evento</th>
+              <th>Fecha del evento</th>
+              <th>Nuevo vencimiento</th>
+              <th>Motivo</th>
+              <th>Autorizado por</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lista.map(u => {
+              const activo =
+                new Date(u.expiresAt).getTime() > Date.now();
+
+              return `
+                <tr>
+                  <td>${escaparHTML(u.grupoNombre)}</td>
+                  <td>${escaparHTML(ETIQUETAS[u.tipo] || u.tipo)}</td>
+                  <td>${escaparHTML(u.fecha)}</td>
+                  <td>${escaparHTML(
+                    new Date(u.expiresAt).toLocaleString('es-PE')
+                  )}</td>
+                  <td>${escaparHTML(u.motivo)}</td>
+                  <td>${escaparHTML(u.administrador)}</td>
+                  <td>
+                    <span class="estado ${
+                      activo ? 'estado-present' : 'estado-absent'
+                    }">
+                      ${activo ? 'Activo' : 'Vencido'}
+                    </span>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // ------------------------------------------------------------
+  // 10. REFRESCO AUTOMÁTICO DEL ESTADO
+  // ------------------------------------------------------------
+
+  function refrescarControles() {
+    try { aplicarBloqueosEvaluaciones(); } catch (e) {}
+    try { aplicarBloqueosAsistencia(); } catch (e) {}
+
+    const historial = document.getElementById('unlockHistorial');
+    if (historial) renderHistorialDesbloqueos();
+  }
+
+  // Recalcular al cambiar de grupo o entrar en los tabs del docente.
+  document.getElementById('dNotasGrupo')?.addEventListener(
+    'change',
+    () => setTimeout(refrescarControles, 100)
+  );
+
+  document.getElementById('dAsisGrupo')?.addEventListener(
+    'change',
+    () => setTimeout(refrescarControles, 100)
+  );
+
+  document.querySelectorAll('#dashboardDocente [data-dtab]')
+    .forEach(tab => {
+      tab.addEventListener('click', () => {
+        setTimeout(refrescarControles, 150);
+      });
+    });
+
+  // El vencimiento se verifica continuamente.
+  setInterval(refrescarControles, 30000);
+
+  // Inicialización.
+  crearPanelDesbloqueos();
+
+  setTimeout(() => {
+    try { aplicarBloqueosEvaluaciones(); } catch (e) {}
+    try { aplicarBloqueosAsistencia(); } catch (e) {}
+  }, 1200);
+
+  console.log('✅ Control de horarios y desbloqueos extemporáneos activado.');
+
+})();
+</script>
  </body>
 </html>
