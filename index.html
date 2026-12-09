@@ -28670,33 +28670,63 @@ if (info) {
       });
     });
 
-       // Mostrar únicamente eventos cuyo horario ya venció.
-    const hoy = fechaLocalISO();
+    // Mostrar únicamente eventos pasados sin registros.
+const hoy = fechaLocalISO();
 
-    const eventosVencidos = eventos.filter(ev => {
-      // Las fechas anteriores a hoy ya vencieron.
-      if (ev.fecha < hoy) {
-        return !buscarDesbloqueo(
-          gid, ev.fecha, ev.tipo, ev.eventId
-        );
-      }
+const eventosPendientes = eventos.filter(ev => {
 
-      // Las fechas futuras todavía no vencieron.
-      if (ev.fecha > hoy) return false;
+  // Solo fechas anteriores a hoy.
+  if (ev.fecha >= hoy) return false;
 
-      // Para eventos de hoy, comprobar si terminó la clase.
-      const estado = ev.tipo === 'attendance'
-        ? comprobarAsistencia(gid, ev.fecha)
-        : comprobarVentana(gid, ev.fecha, ev.tipo, ev.eventId);
+  // Evitar ofrecer eventos que ya tienen autorización vigente.
+  if (buscarDesbloqueo(
+    gid, ev.fecha, ev.tipo, ev.eventId
+  )) return false;
 
-      return (
-        !estado.permitido &&
-        estado.motivo === 'El horario de la clase ya terminó.'
-      );
-    });
+  // ---------------------------------
+  // COMPROBAR ASISTENCIA
+  // ---------------------------------
+  if (ev.tipo === 'attendance') {
+    const key = gid + '_' + ev.fecha;
 
-    eventos.length = 0;
-    eventos.push(...eventosVencidos);
+    const registros =
+      state.asistenciaDiaria?.[key]?.registros || {};
+
+    const tieneAsistencia = Object.values(registros).some(
+      valor => valor !== '' &&
+               valor !== null &&
+               valor !== undefined
+    );
+
+    return !tieneAsistencia;
+  }
+
+  // ---------------------------------
+  // COMPROBAR NOTAS
+  // ---------------------------------
+  const criterio = notasCritNormalizado(ev.tipo);
+
+  const asignaciones = (state.assignments || []).filter(a =>
+    a.grupoId === gid &&
+    a.fechaInicio === ev.fecha &&
+    notasCritNormalizado(a.criterio) === criterio
+  );
+
+  const tieneNotas = asignaciones.some(asg =>
+    Object.values(state.grades || {}).some(notas =>
+      notas &&
+      Object.prototype.hasOwnProperty.call(notas, asg.id) &&
+      notas[asg.id] !== '' &&
+      notas[asg.id] !== null &&
+      notas[asg.id] !== undefined
+    )
+  );
+
+  return !tieneNotas;
+});
+
+eventos.length = 0;
+eventos.push(...eventosPendientes);
     eventos.sort((a, b) =>
       a.fecha.localeCompare(b.fecha) ||
       a.tipo.localeCompare(b.tipo)
