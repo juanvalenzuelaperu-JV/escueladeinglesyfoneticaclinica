@@ -9298,7 +9298,19 @@ document.getElementById("formEditarGrupo").addEventListener("submit", (e) => {
   const gid = document.getElementById("editGroupId").value; const g = state.groups.find(x => x.id === gid); if (!g) return;
   g.nombre = document.getElementById("editGroupNombre").value.trim(); g.programa = document.getElementById("editGroupPrograma").value.trim();
   g.nivel = document.getElementById("editGroupNivel").value; g.frecuencia = document.getElementById("editGroupFrecuencia").value.trim();
-  g.horario = document.getElementById("editGroupHorario").value.trim(); g.totalHoras = parseInt(document.getElementById("editGroupTotalHoras").value) || 0;
+ const nuevoHorario = document.getElementById("editGroupHorario").value.trim();
+const horarioInterpretado = window.interpretarHorarioGrupo(nuevoHorario);
+
+if (!horarioInterpretado.valido) {
+  alert(
+    "El horario del grupo no es válido.\n\n" +
+    horarioInterpretado.error +
+    "\n\nEjemplo correcto: 19:20 to 20:50"
+  );
+  document.getElementById("editGroupHorario")?.focus();
+  return;
+} 
+ g.horario = document.getElementById("editGroupHorario").value.trim(); g.totalHoras = parseInt(document.getElementById("editGroupTotalHoras").value) || 0;
   g.teacherCode = document.getElementById("editGroupTeacher").value;
   saveState(); document.getElementById("modalEditarGrupo").classList.remove("visible"); alert("✅ Grupo actualizado.");
 });
@@ -15683,6 +15695,72 @@ console.log('Planilla lista y visible');
   console.log('✅ Dropdowns de padres en el modal Editar cargados.');
 })();
 </script>
+
+<script>
+/* ============================================================
+   INTERPRETADOR DE HORARIOS DE GRUPOS
+   Acepta: 19:20 to 20:50
+           9:00 to 10:30
+           19:20-20:50
+   No modifica ni reemplaza los horarios guardados.
+   ============================================================ */
+
+window.interpretarHorarioGrupo = function (horario) {
+  const texto = String(horario || "").trim();
+
+  // Aceptar "to", guion normal, guion largo o guion corto.
+  const coincidencia = texto.match(
+    /^(\d{1,2}):(\d{2})\s*(?:to|a|[-–—])\s*(\d{1,2}):(\d{2})$/i
+  );
+
+  if (!coincidencia) {
+    return {
+      valido: false,
+      error: "Formato de horario no reconocido."
+    };
+  }
+
+  const horaInicio = Number(coincidencia[1]);
+  const minutoInicio = Number(coincidencia[2]);
+  const horaFin = Number(coincidencia[3]);
+  const minutoFin = Number(coincidencia[4]);
+
+  // Validar rangos de horas y minutos.
+  if (
+    horaInicio > 23 ||
+    horaFin > 23 ||
+    minutoInicio > 59 ||
+    minutoFin > 59
+  ) {
+    return {
+      valido: false,
+      error: "La hora o los minutos están fuera de rango."
+    };
+  }
+
+  const inicio = horaInicio * 60 + minutoInicio;
+  const fin = horaFin * 60 + minutoFin;
+
+  // Por ahora no se admiten horarios que terminen al día siguiente.
+  if (fin <= inicio) {
+    return {
+      valido: false,
+      error: "La hora de finalización debe ser posterior a la de inicio."
+    };
+  }
+
+  return {
+    valido: true,
+    inicio,
+    fin,
+    horaInicio: `${String(horaInicio).padStart(2, "0")}:${String(minutoInicio).padStart(2, "0")}`,
+    horaFin: `${String(horaFin).padStart(2, "0")}:${String(minutoFin).padStart(2, "0")}`
+  };
+};
+
+console.log("✅ Interpretador de horarios de grupos activado.");
+</script>
+
  <!-- ============================================================
      FIX: handler del formulario "Crear grupo"
      Evita que el submit nativo recargue y mande al inicio
@@ -15738,6 +15816,17 @@ console.log('Planilla lista y visible');
         alert('El docente seleccionado no existe. Refresca la página.');
         return;
       }
+     const horarioInterpretado = window.interpretarHorarioGrupo(horario);
+
+if (!horarioInterpretado.valido) {
+  alert(
+    "El horario del grupo no es válido.\n\n" +
+    horarioInterpretado.error +
+    "\n\nEjemplo correcto: 19:20 to 20:50"
+  );
+  document.getElementById("admGroupHorario")?.focus();
+  return;
+}
 
       // ── Verificar duplicado ──
       const existe = (state.groups || []).some(g =>
