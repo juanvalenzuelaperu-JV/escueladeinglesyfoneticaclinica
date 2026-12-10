@@ -27920,13 +27920,16 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
 function esEvaluacionControlada(col) {
   if (!col) return false;
 
-  const tiposControlados = [
-    'online_workbook',
+  return [
     'class_participation',
-    'final_exam'
-  ];
-
-  return tiposControlados.includes(col.tipo);
+    'online_workbook',
+    'online_homework',
+    'readers',
+    'writing',
+    'speaking',
+    'final_exam',
+    'intl_exam'
+  ].includes(col.tipo);
 }
 
 window.esEvaluacionControlada = esEvaluacionControlada;
