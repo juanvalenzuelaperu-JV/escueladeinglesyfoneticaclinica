@@ -1342,22 +1342,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="panel" id="panel-examenes">
           <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">ℹ️ Los exámenes son creados por el área administrativa.</p>
           <div id="studentExamsLista"></div>
-          <div class="test-runner" id="studentExamRunner">
-            <div class="runner-cabecera"><h3 id="runnerTituloA">Examen</h3><div class="runner-progreso" id="runnerProgresoA"></div></div>
-            <form id="runnerFormA">
-              <div id="runnerPreguntasA"></div>
-              <div class="runner-acciones">
-                <button type="button" class="btn btn-mini btn-azul" id="btnCancelarTestA">Cancelar</button>
-                <button type="submit" class="btn btn-mini btn-verde">Enviar y calificar</button>
-              </div>
-            </form>
-            <div class="test-resultado" id="testResultadoA">
-              <div class="nota-detalle" id="resDetalleA"></div>
-              <div class="nota-grande" id="resNotaA"></div>
-              <p class="nota-msg" id="resMsgA"></p>
-              <div style="margin-top:18px;"><button type="button" class="btn btn-mini btn-azul" id="btnVolverTestsA">Volver a la lista</button></div>
-            </div>
-          </div>
         </div>
         
         <div class="panel" id="panel-asistencia">
@@ -1407,7 +1391,25 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </p>
   <div id="studentReadersLista"></div>
 </div>
-        
+
+        <!-- Runner de exámenes compartido (fuera de los paneles para Readers / OW / Final) -->
+        <div class="test-runner" id="studentExamRunner">
+            <div class="runner-cabecera"><h3 id="runnerTituloA">Examen</h3><div class="runner-progreso" id="runnerProgresoA"></div></div>
+            <form id="runnerFormA">
+              <div id="runnerPreguntasA"></div>
+              <div class="runner-acciones">
+                <button type="button" class="btn btn-mini btn-azul" id="btnCancelarTestA">Cancelar</button>
+                <button type="submit" class="btn btn-mini btn-verde">Enviar y calificar</button>
+              </div>
+            </form>
+            <div class="test-resultado" id="testResultadoA">
+              <div class="nota-detalle" id="resDetalleA"></div>
+              <div class="nota-grande" id="resNotaA"></div>
+              <p class="nota-msg" id="resMsgA"></p>
+              <div style="margin-top:18px;"><button type="button" class="btn btn-mini btn-azul" id="btnVolverTestsA">Volver a la lista</button></div>
+            </div>
+          </div>
+
       </div> <!-- Cierra dash-contenido -->
     </div> <!-- Cierra dashboardAlumno -->
     <!-- DASHBOARD DOCENTE -->
@@ -5275,7 +5277,12 @@ const exams = (state.exams || []).filter(ex => {
 
   testActual = exam;
   
-  document.getElementById("studentExamsLista").style.display = "none";
+  const listaFinal = document.getElementById("studentExamsLista");
+  if (listaFinal) listaFinal.style.display = "none";
+  const listaOW = document.getElementById("studentOnlineWorkbookLista");
+  if (listaOW) listaOW.style.display = "none";
+  const listaReaders = document.getElementById("studentReadersLista");
+  if (listaReaders) listaReaders.style.display = "none";
   document.getElementById("studentExamRunner").classList.add("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
   document.getElementById("runnerTituloA").textContent = exam.nombre;
@@ -5865,23 +5872,39 @@ state.examResults[testActual.id][currentStudentCode] = {
   saveState();
 });
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
-  const eraReader = testActual && testActual.tipoExamen === "readers";
+  const tipo = testActual && testActual.tipoExamen;
 
   document.getElementById("studentExamRunner").classList.remove("visible");
-  document.getElementById("studentExamsLista").style.display = "block";
+  const lista = document.getElementById("studentExamsLista");
+  if (lista) lista.style.display = "block";
+  const listaOW = document.getElementById("studentOnlineWorkbookLista");
+  if (listaOW) listaOW.style.display = "block";
+  const listaReaders = document.getElementById("studentReadersLista");
+  if (listaReaders) listaReaders.style.display = "block";
   document.getElementById("testResultadoA").classList.remove("visible");
   testActual = null;
 
-  if (eraReader) {
-    // Volver al tab Readers
-    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
-    document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+  document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
+  document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+
+  if (tipo === "readers") {
     document.querySelector('#dashboardAlumno [data-atab="readers"]')?.classList.add("activo");
     document.getElementById("panel-readers")?.classList.add("activo");
-    renderStudentReaders();
+    if (typeof renderStudentReaders === "function") renderStudentReaders();
+  } else if (tipo === "online_workbook") {
+    document.querySelector('#dashboardAlumno [data-atab="online_workbook"]')?.classList.add("activo");
+    document.getElementById("panel-online_workbook")?.classList.add("activo");
+    if (typeof renderStudentOnlineWorkbook === "function") renderStudentOnlineWorkbook();
   } else {
-    renderStudentExams();
+    document.querySelector('#dashboardAlumno [data-atab="examenes"]')?.classList.add("activo");
+    document.getElementById("panel-examenes")?.classList.add("activo");
+    if (typeof renderStudentExams === "function") renderStudentExams();
   }
+});
+
+// Cancelar examen: misma lógica de retorno al tab de origen
+document.getElementById("btnCancelarTestA")?.addEventListener("click", () => {
+  document.getElementById("btnVolverTestsA")?.click();
 });
  function renderStudentAsistencia() {
   const body = document.getElementById("asistenciaBodyA"); body.innerHTML = "";
@@ -20017,15 +20040,7 @@ function abrirExamenDesdeOW(examId) {
   const exam = (state.exams || []).find(e => e.id === examId);
   if (!exam) { alert("Examen no encontrado."); return; }
 
-  // 1. Cambiar automáticamente al tab "examenes" (donde vive el runner)
-  document.querySelectorAll('#dashboardAlumno .dash-tab').forEach(t => t.classList.remove('activo'));
-  document.querySelectorAll('#dashboardAlumno .panel').forEach(p => p.classList.remove('activo'));
-  const tabBtn = document.querySelector('#dashboardAlumno [data-atab="examenes"]');
-  if (tabBtn) tabBtn.classList.add('activo');
-  const panel = document.getElementById('panel-examenes');
-  if (panel) panel.classList.add('activo');
-
-  // 2. Iniciar el examen
+  // El runner es compartido (fuera de los paneles): no cambiar de pestaña
   if (typeof iniciarExamen === 'function') {
     iniciarExamen(examId);
   }
@@ -20132,28 +20147,10 @@ function renderStudentReaders() {
 
  cont.querySelectorAll("[data-readers-start]").forEach(btn => {
   btn.addEventListener("click", () => {
-
-    // Cambiar a la pestaña donde funciona el reproductor de exámenes
-    document.querySelectorAll('#dashboardAlumno .dash-tab')
-      .forEach(t => t.classList.remove("activo"));
-
-    document.querySelectorAll('#dashboardAlumno .panel')
-      .forEach(p => p.classList.remove("activo"));
-
-    const tabBtn = document.querySelector(
-      '#dashboardAlumno [data-atab="examenes"]'
-    );
-
-    if (tabBtn) tabBtn.classList.add("activo");
-
-    const panel = document.getElementById("panel-examenes");
-    if (panel) panel.classList.add("activo");
-
-    // Iniciar el examen Readers
+    // El runner es compartido: permanecer en el tab Readers
     if (typeof iniciarExamen === "function") {
       iniciarExamen(btn.dataset.readersStart);
     }
-
   });
 });
 }
