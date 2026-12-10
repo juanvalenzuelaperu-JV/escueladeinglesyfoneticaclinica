@@ -1342,7 +1342,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="panel" id="panel-examenes">
           <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">ℹ️ Los exámenes son creados por el área administrativa.</p>
           <div id="studentExamsLista"></div>
-         <div id="studentExamRunnerPlaceholder"></div>
           <div class="test-runner" id="studentExamRunner">
             <div class="runner-cabecera"><h3 id="runnerTituloA">Examen</h3><div class="runner-progreso" id="runnerProgresoA"></div></div>
             <form id="runnerFormA">
@@ -3534,8 +3533,6 @@ let currentTeacherCode = null;
 let currentTeacher = null;
 let adminLoggedIn = false;
 let testActual = null;
-let examenModuloOrigen = null;
-let examenRunnerPlaceholder = null;
 let memoriaFallback = null;
 let rcChartInstance = null;
 let currentRcData = null;
@@ -5276,54 +5273,10 @@ const exams = (state.exams || []).filter(ex => {
     }
   }
 
-testActual = exam;
-
-// Identificar el módulo de origen del examen
-const moduloOrigen = examenModuloOrigen ||
-  (exam.tipoExamen === "readers"
-    ? "readers"
-    : exam.tipoExamen === "online_workbook"
-      ? "online_workbook"
-      : "examenes");
-
-examenModuloOrigen = moduloOrigen;
-
-// Identificar la lista correspondiente
-const listasPorModulo = {
-  examenes: "studentExamsLista",
-  readers: "studentReadersLista",
-  online_workbook: "studentOnlineWorkbookLista"
-};
-
-const listaOrigen = document.getElementById(listasPorModulo[moduloOrigen]);
-const runner = document.getElementById("studentExamRunner");
-
-// Guardar la ubicación original del reproductor
-examenRunnerPlaceholder = document.getElementById("studentExamRunnerPlaceholder");
-
-// Colocar el reproductor inmediatamente después de la lista de su módulo
-if (listaOrigen && runner) {
-  if (moduloOrigen !== "examenes") {
-    listaOrigen.insertAdjacentElement("afterend", runner);
-  }
-
-  listaOrigen.style.display = "none";
-}
-
-// Activar la pestaña y el panel correspondientes
-document.querySelectorAll("#dashboardAlumno .dash-tab")
-  .forEach(t => t.classList.remove("activo"));
-
-document.querySelectorAll("#dashboardAlumno .panel")
-  .forEach(p => p.classList.remove("activo"));
-
-document.querySelector(`#dashboardAlumno [data-atab="${moduloOrigen}"]`)
-  ?.classList.add("activo");
-
-document.getElementById(`panel-${moduloOrigen}`)
-  ?.classList.add("activo");
-
-runner?.classList.add("visible");
+  testActual = exam;
+  
+  document.getElementById("studentExamsLista").style.display = "none";
+  document.getElementById("studentExamRunner").classList.add("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
   document.getElementById("runnerTituloA").textContent = exam.nombre;
   document.getElementById("runnerProgresoA").textContent = exam.preguntas.length + " preguntas";
@@ -5911,110 +5864,24 @@ state.examResults[testActual.id][currentStudentCode] = {
 };
   saveState();
 });
- function regresarModuloExamen() {
-
-  const modulo = examenModuloOrigen || "examenes";
-
-  const listasPorModulo = {
-    examenes: "studentExamsLista",
-    readers: "studentReadersLista",
-    online_workbook: "studentOnlineWorkbookLista"
-  };
-
-  const listaOrigen = document.getElementById(listasPorModulo[modulo]);
-  const runner = document.getElementById("studentExamRunner");
-
-  runner?.classList.remove("visible");
-  document.getElementById("testResultadoA")?.classList.remove("visible");
-
-  if (runner && examenRunnerPlaceholder) {
-    examenRunnerPlaceholder.insertAdjacentElement("afterend", runner);
-  }
-
-  if (listaOrigen) {
-    listaOrigen.style.display = "block";
-  }
-
-  document.querySelectorAll("#dashboardAlumno .dash-tab")
-    .forEach(t => t.classList.remove("activo"));
-
-  document.querySelectorAll("#dashboardAlumno .panel")
-    .forEach(p => p.classList.remove("activo"));
-
-  document.querySelector(`#dashboardAlumno [data-atab="${modulo}"]`)
-    ?.classList.add("activo");
-
-  document.getElementById(`panel-${modulo}`)
-    ?.classList.add("activo");
-
-  if (modulo === "readers") {
-    renderStudentReaders();
-  } else if (modulo === "online_workbook") {
-    renderStudentOnlineWorkbook();
-  } else {
-    renderStudentExams();
-  }
-
-  testActual = null;
-  examenModuloOrigen = null;
-}
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
-  regresarModuloExamen();
-});
-document.getElementById("btnCancelarTestA")?.addEventListener("click", () => {
-  regresarModuloExamen();
-});
+  const eraReader = testActual && testActual.tipoExamen === "readers";
 
-  const modulo = examenModuloOrigen || "examenes";
+  document.getElementById("studentExamRunner").classList.remove("visible");
+  document.getElementById("studentExamsLista").style.display = "block";
+  document.getElementById("testResultadoA").classList.remove("visible");
+  testActual = null;
 
-  const listasPorModulo = {
-    examenes: "studentExamsLista",
-    readers: "studentReadersLista",
-    online_workbook: "studentOnlineWorkbookLista"
-  };
-
-  const listaOrigen = document.getElementById(listasPorModulo[modulo]);
-  const runner = document.getElementById("studentExamRunner");
-
-  // Ocultar el reproductor y limpiar el resultado
-  runner?.classList.remove("visible");
-  document.getElementById("testResultadoA")?.classList.remove("visible");
-
-  // Restaurar el reproductor a su ubicación original
-  if (runner && examenRunnerPlaceholder) {
-    examenRunnerPlaceholder.insertAdjacentElement("afterend", runner);
-  }
-
-  // Mostrar la lista del módulo de origen
-  if (listaOrigen) {
-    listaOrigen.style.display = "block";
-  }
-
-  // Activar el panel correspondiente
-  document.querySelectorAll("#dashboardAlumno .dash-tab")
-    .forEach(t => t.classList.remove("activo"));
-
-  document.querySelectorAll("#dashboardAlumno .panel")
-    .forEach(p => p.classList.remove("activo"));
-
-  document.querySelector(`#dashboardAlumno [data-atab="${modulo}"]`)
-    ?.classList.add("activo");
-
-  document.getElementById(`panel-${modulo}`)
-    ?.classList.add("activo");
-
-  // Actualizar la lista del módulo
-  if (modulo === "readers") {
+  if (eraReader) {
+    // Volver al tab Readers
+    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
+    document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+    document.querySelector('#dashboardAlumno [data-atab="readers"]')?.classList.add("activo");
+    document.getElementById("panel-readers")?.classList.add("activo");
     renderStudentReaders();
-  } else if (modulo === "online_workbook") {
-    renderStudentOnlineWorkbook();
   } else {
     renderStudentExams();
   }
-
-  testActual = null;
-  examenModuloOrigen = null;
-
 });
  function renderStudentAsistencia() {
   const body = document.getElementById("asistenciaBodyA"); body.innerHTML = "";
@@ -20148,14 +20015,18 @@ function renderStudentOnlineWorkbook() {
 /* Helper: abre el runner del examen desde el tab OW */
 function abrirExamenDesdeOW(examId) {
   const exam = (state.exams || []).find(e => e.id === examId);
-  if (!exam) {
-    alert("Examen no encontrado.");
-    return;
-  }
+  if (!exam) { alert("Examen no encontrado."); return; }
 
-  examenModuloOrigen = "online_workbook";
+  // 1. Cambiar automáticamente al tab "examenes" (donde vive el runner)
+  document.querySelectorAll('#dashboardAlumno .dash-tab').forEach(t => t.classList.remove('activo'));
+  document.querySelectorAll('#dashboardAlumno .panel').forEach(p => p.classList.remove('activo'));
+  const tabBtn = document.querySelector('#dashboardAlumno [data-atab="examenes"]');
+  if (tabBtn) tabBtn.classList.add('activo');
+  const panel = document.getElementById('panel-examenes');
+  if (panel) panel.classList.add('activo');
 
-  if (typeof iniciarExamen === "function") {
+  // 2. Iniciar el examen
+  if (typeof iniciarExamen === 'function') {
     iniciarExamen(examId);
   }
 }
@@ -20258,11 +20129,27 @@ function renderStudentReaders() {
   });
 
   cont.innerHTML = html;
-cont.querySelectorAll("[data-readers-start]").forEach(btn => {
+
+ cont.querySelectorAll("[data-readers-start]").forEach(btn => {
   btn.addEventListener("click", () => {
 
-    examenModuloOrigen = "readers";
+    // Cambiar a la pestaña donde funciona el reproductor de exámenes
+    document.querySelectorAll('#dashboardAlumno .dash-tab')
+      .forEach(t => t.classList.remove("activo"));
 
+    document.querySelectorAll('#dashboardAlumno .panel')
+      .forEach(p => p.classList.remove("activo"));
+
+    const tabBtn = document.querySelector(
+      '#dashboardAlumno [data-atab="examenes"]'
+    );
+
+    if (tabBtn) tabBtn.classList.add("activo");
+
+    const panel = document.getElementById("panel-examenes");
+    if (panel) panel.classList.add("activo");
+
+    // Iniciar el examen Readers
     if (typeof iniciarExamen === "function") {
       iniciarExamen(btn.dataset.readersStart);
     }
@@ -27694,35 +27581,12 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     if (typeof notasSyncBotones === 'function' && nuevo !== 'ninguna') notasSyncBotones();
   }
 
-
-function reiniciarRango() {
-  const sel = $('dNotasRango');
-  const gid = $('dNotasGrupo')?.value || '';
-
-  if (!sel || !gid) {
+  function reiniciarRango() {
+    const sel = $('dNotasRango');
     if (sel) sel.value = 'ninguna';
     rangoPrevio = 'ninguna';
     aplicarRango();
-    return;
   }
-
-  // Obtener el inicio del ciclo del grupo
-  const { ini } = inicioCiclo(gid, []);
-
-  // Determinar la semana actual del ciclo
-  let semanaActual = ini
-    ? semanaDe(fechaLocalISO(), ini)
-    : 1;
-
-  // Mantener la selección dentro de las semanas disponibles
-  semanaActual = Math.max(1, Math.min(4, semanaActual || 1));
-
-  // Seleccionar automáticamente la semana actual
-  sel.value = String(semanaActual);
-  rangoPrevio = String(semanaActual);
-
-  aplicarRango();
-}
 
   /* ---------- Envolver tus funciones ---------- */
   const _build = window.buildNotasTableFromCalendar;
