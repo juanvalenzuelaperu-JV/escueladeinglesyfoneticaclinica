@@ -26434,7 +26434,7 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
   /* ---------- 1) Cola de guardado: uno a la vez, siempre el último estado ---------- */
   const rawSave = window.saveStateRaw;
-  let running = false, pending = false, waiters = [];
+  let running = false, pending = false, pendingState = null, waiters = [];
 
   function toast(msg, ok) {
     const t = document.createElement('div');
@@ -26444,31 +26444,63 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     setTimeout(() => t.remove(), 4000);
   }
 
-  async function run() {
-    running = true;
-    while (pending) {
-      pending = false;
-      const batch = waiters; waiters = [];
-      try {
-        const r = await rawSave(state);          // siempre guarda el estado MÁS reciente
-        if (r === false) toast('⚠️ Guardado bloqueado. Recarga con Ctrl+Shift+R.', false);
-        batch.forEach(w => w.resolve(r));
-      } catch (e) {
-        console.error('❌ Error guardando:', e);
-        toast('❌ No se guardó en la nube: ' + (e.message || e), false);
-        batch.forEach(w => w.reject(e));
+
+  
+async function run() {
+  running = true;
+
+  while (pending) {
+    pending = false;
+
+    const snapshot = pendingState;
+    pendingState = null;
+
+    const batch = waiters;
+    waiters = [];
+
+    try {
+      const r = await rawSave(snapshot);
+
+      if (r === false) {
+        toast('⚠️ Guardado bloqueado. Recarga con Ctrl+Shift+R.', false);
       }
+
+      batch.forEach(w => w.resolve(r));
+
+    } catch (e) {
+      console.error('❌ Error guardando:', e);
+
+      toast('❌ No se guardó en la nube: ' + (e.message || e), false);
+
+      batch.forEach(w => w.reject(e));
     }
-    running = false;
   }
 
-  window.saveStateRaw = function () {
-    return new Promise((resolve, reject) => {
-      waiters.push({ resolve, reject });
-      pending = true;
-      if (!running) run();
-    });
-  };
+  running = false;
+}
+
+window.saveStateRaw = function (s) {
+  return new Promise((resolve, reject) => {
+    const source = s && typeof s === 'object' ? s : state;
+
+    let snapshot;
+
+    try {
+      snapshot = JSON.parse(JSON.stringify(source));
+    } catch (e) {
+      reject(e);
+      return;
+    }
+
+    waiters.push({ resolve, reject });
+
+    pendingState = snapshot;
+    pending = true;
+
+    if (!running) run();
+  });
+};
+
 
   // Guardar de inmediato al agregar un evento (120 ms > los 50 ms del marcado de ciclo)
   document.addEventListener('click', function (e) {
