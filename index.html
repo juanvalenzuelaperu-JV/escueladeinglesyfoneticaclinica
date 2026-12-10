@@ -27581,12 +27581,35 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     if (typeof notasSyncBotones === 'function' && nuevo !== 'ninguna') notasSyncBotones();
   }
 
-  function reiniciarRango() {
-    const sel = $('dNotasRango');
+
+function reiniciarRango() {
+  const sel = $('dNotasRango');
+  const gid = $('dNotasGrupo')?.value || '';
+
+  if (!sel || !gid) {
     if (sel) sel.value = 'ninguna';
     rangoPrevio = 'ninguna';
     aplicarRango();
+    return;
   }
+
+  // Obtener el inicio del ciclo del grupo
+  const { ini } = inicioCiclo(gid, []);
+
+  // Determinar la semana actual del ciclo
+  let semanaActual = ini
+    ? semanaDe(fechaLocalISO(), ini)
+    : 1;
+
+  // Mantener la selección dentro de las semanas disponibles
+  semanaActual = Math.max(1, Math.min(4, semanaActual || 1));
+
+  // Seleccionar automáticamente la semana actual
+  sel.value = String(semanaActual);
+  rangoPrevio = String(semanaActual);
+
+  aplicarRango();
+}
 
   /* ---------- Envolver tus funciones ---------- */
   const _build = window.buildNotasTableFromCalendar;
