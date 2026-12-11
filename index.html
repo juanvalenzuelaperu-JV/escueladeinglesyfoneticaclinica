@@ -28231,44 +28231,98 @@ function actualizarContadoresHorario() {
     };
   }
 
-  function aplicarBloqueosAsistencia() {
-    const gid = document.getElementById('dAsisGrupo')?.value;
-    if (!gid || !Array.isArray(asisCalColumns)) return;
+  
+function obtenerLimitePresente(gid, fecha) {
+  const grupo = obtenerGrupo(gid);
+  const horario = obtenerHorario(grupo);
 
-    asisCalColumns.forEach((col, i) => {
-      const estado = comprobarAsistencia(gid, col.fecha);
+  if (!horario) return null;
 
-      document.querySelectorAll(
-        `[data-asis-cl="${i + 1}"]`
-      ).forEach(sel => {
-        sel.disabled = !(asisEditMode && estado.permitido);
-        sel.title = estado.motivo;
-      });
-    });
+  const inicio = new Date(
+    `${fecha}T${horario.horaInicio}:00`
+  ).getTime();
 
-    const info = document.getElementById('dAsisCalInfo');
+  if (!Number.isFinite(inicio)) return null;
 
-if (info && asisCalColumns.length) {
-  const abiertas = asisCalColumns.filter(col =>
-    comprobarAsistencia(gid, col.fecha).permitido
-  ).length;
-
-  let resumen = info.querySelector('#resumenBloqueoAsistencia');
-
-  if (!resumen) {
-    info.innerHTML = '';
-    resumen = document.createElement('div');
-    resumen.id = 'resumenBloqueoAsistencia';
-    info.appendChild(resumen);
-  }
-
-  resumen.innerHTML =
-    `🔐 <strong>Control de horario activo.</strong> ` +
-    `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
-    `La asistencia solo se puede registrar dentro del horario del grupo.`;
+  // Presente solo durante los primeros 5 minutos.
+  return inicio + (5 * 60 * 1000);
 }
-    actualizarAvisosDesbloqueo();
+
+function aplicarBloqueosAsistencia() {
+  const gid = document.getElementById('dAsisGrupo')?.value;
+  if (!gid || !Array.isArray(asisCalColumns)) return;
+
+  asisCalColumns.forEach((col, i) => {
+    const estado = comprobarAsistencia(gid, col.fecha);
+    const limitePresente = obtenerLimitePresente(gid, col.fecha);
+    const plazoVencido = limitePresente !== null &&
+      Date.now() >= limitePresente;
+
+    document.querySelectorAll(
+      `[data-asis-cl="${i + 1}"]`
+    ).forEach(sel => {
+      sel.disabled = !(asisEditMode && estado.permitido);
+      sel.title = estado.motivo;
+
+      const opcionPresente = sel.querySelector(
+        'option[value="present"]'
+      );
+
+      if (!opcionPresente) return;
+
+      const yaSeleccionado =
+        sel.value.toLowerCase() === 'present';
+
+      if (plazoVencido) {
+        if (yaSeleccionado) {
+          // Conserva el registro existente, pero impide seleccionarlo nuevamente.
+          opcionPresente.hidden = false;
+          opcionPresente.disabled = true;
+          opcionPresente.textContent = 'Presente (registrado)';
+        } else {
+          // Oculta Presente para nuevos registros después de los 5 minutos.
+          opcionPresente.hidden = true;
+          opcionPresente.disabled = true;
+          opcionPresente.textContent = 'Presente';
+        }
+      } else {
+        // Antes de cumplirse los 5 minutos, Presente está disponible.
+        opcionPresente.hidden = false;
+        opcionPresente.disabled = false;
+        opcionPresente.textContent = 'Presente';
+      }
+    });
+  });
+
+  const info = document.getElementById('dAsisCalInfo');
+
+  if (info && asisCalColumns.length) {
+    const abiertas = asisCalColumns.filter(col =>
+      comprobarAsistencia(gid, col.fecha).permitido
+    ).length;
+
+    let resumen = info.querySelector('#resumenBloqueoAsistencia');
+
+    if (!resumen) {
+      info.innerHTML = '';
+      resumen = document.createElement('div');
+      resumen.id = 'resumenBloqueoAsistencia';
+      info.appendChild(resumen);
+    }
+
+    resumen.innerHTML =
+      `🔐 <strong>Control de horario activo.</strong> ` +
+      `${abiertas} de ${asisCalColumns.length} día(s) habilitado(s). ` +
+      `La asistencia solo se puede registrar dentro del horario del grupo.` +
+      `<div style="margin-top:6px;">` +
+      `⏱️ <strong>Puntualidad:</strong> «Presente» solo está disponible ` +
+      `durante los primeros 5 minutos desde el inicio de la sesión. ` +
+      `Después de ese plazo, corresponde registrar «Tardanza».` +
+      `</div>`;
   }
+
+  actualizarAvisosDesbloqueo();
+}
 
   // ------------------------------------------------------------
   // 3. REGISTRO DE EVALUACIONES: BLOQUEO VISUAL
