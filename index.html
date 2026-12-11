@@ -29075,8 +29075,7 @@ function llenarEventosDesbloqueo() {
       ev.eventId
     )) return false;
 
-// Comprobar si existe alguna intervención manual
-// del docente en toda la columna de asistencia.
+// Comprobar alumnos pendientes de asistencia.
 if (ev.tipo === 'attendance') {
   const key = gid + '_' + ev.fecha;
 
@@ -29089,20 +29088,19 @@ if (ev.tipo === 'attendance') {
   // Sin alumnos identificados, no ofrecer desbloqueo.
   if (!codigosAlumnos.length) return false;
 
-  // Basta con que un alumno tenga un estado registrado
-  // para considerar que el docente ya intervino.
-  const hayRegistroManual = codigosAlumnos.some(codigo => {
+  // El evento aparece si al menos un alumno
+  // todavía no tiene un estado de asistencia.
+  const hayAlumnosPendientes = codigosAlumnos.some(codigo => {
     const valor = registros[codigo];
 
     return (
-      valor !== undefined &&
-      valor !== null &&
-      String(valor).trim() !== ''
+      valor === undefined ||
+      valor === null ||
+      String(valor).trim() === ''
     );
   });
 
-  // Solo se desbloquea si ningún alumno tiene registro.
-  return !hayRegistroManual;
+  return hayAlumnosPendientes;
 }
 
     // Comprobar únicamente las notas de esta evaluación.
