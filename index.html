@@ -12208,7 +12208,8 @@ document.getElementById('btnGuardarRegistroNotas')?.addEventListener('click', ()
     const col = notasCalColumns[i - 1];
     const fecha = col.fecha;                       // bloqueado: viene del calendario
     const criterio = notasCritNormalizado(col.tipo); // bloqueado: viene del calendario
-    const asgId = notasAsgId(gid, col, i);
+    const asgId = notasAsgId(gid, col, i + 1);
+   const estadoColumna = comprobarEvaluacion(gid, col);
     if (!state.assignments.find(a => a.id === asgId)) {
       state.assignments.push({
         id: asgId, grupoId: gid, criterio,
@@ -12217,7 +12218,7 @@ document.getElementById('btnGuardarRegistroNotas')?.addEventListener('click', ()
         teacherCode: currentTeacherCode, createdBy: 'calendarizacion'
       });
     }
-    document.querySelectorAll(`[data-notas-cl="${i}"]`).forEach(inp => {
+    document.querySelectorAll(`[data-notas-cl="${i + 1}"]`).forEach(inp => {
       const code = inp.dataset.notasSt;
       if (!state.grades[code]) state.grades[code] = {};
       if (inp.value === '') {
@@ -23040,8 +23041,36 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         const col = notasCalColumns[clIdx - 1];
         if (!col || !col.asgId) return;
 
-        const metaItem = meta[code] && meta[code][col.asgId];
-        if (!metaItem || metaItem.origen !== 'portal_alumno') return;
+// Buscar la asignación real vinculada al evento.
+const asignacionPortal =
+  (state.assignments || []).find(a =>
+    a.grupoId === gid &&
+    a.calendarEventId === col.id
+  );
+
+// Obtener también el examen vinculado, si existe.
+const examenPortal =
+  (state.exams || []).find(ex =>
+    ex.grupoId === gid &&
+    (
+      ex.calendarEventId === col.id ||
+      (
+        asignacionPortal &&
+        ex.assignmentId === asignacionPortal.id
+      )
+    )
+  );
+
+const asgIdPortal =
+  examenPortal?.assignmentId ||
+  asignacionPortal?.id;
+
+const metaItem =
+  asgIdPortal
+    ? meta[code]?.[asgIdPortal]
+    : null;
+
+if (!metaItem || metaItem.origen !== 'portal_alumno') return;
 
         const valorActual = (input.value !== '') ? parseFloat(input.value) : null;
         const sinCambios = (metaItem.valorOriginal === undefined) || (valorActual === metaItem.valorOriginal);
@@ -24024,20 +24053,50 @@ readerText: tipoExamen === 'readers' ? readerText : null,
             const res = state.examResults?.[exam.id]?.[c];
             const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
             
-            if (res && res.nota !== undefined && input) {
-              // Inyectamos la nota SOLO si el input pertenece a esta columna exacta
-              input.value = res.nota;
-              input.style.background = '#f5f3ff';
-              input.style.borderColor = '#c4b5fd';
-              input.style.color = '#6d28d9';
-              input.style.fontWeight = 'bold';
-              input.title = "Nota rendida por el alumno";
-              
-              // Sincronizamos la nota general para que el promedio la detecte
-              const asgId = typeof notasAsgId === 'function' ? notasAsgId(gid, col, idx) : col.fecha + '_' + col.tipo;
-              if (!state.grades[c]) state.grades[c] = {};
-              state.grades[c][asgId] = res.nota;
-            }
+if (
+  res &&
+  res.nota !== undefined &&
+  res.nota !== null &&
+  res.nota !== '' &&
+  input
+) {
+  const asgId = notasAsgId(gid, col, idx);
+
+  const metaItem =
+    state.gradesMeta?.[c]?.[exam.assignmentId];
+
+  const valorOriginal = metaItem?.origen === 'portal_alumno'
+    ? metaItem.valorOriginal
+    : undefined;
+
+  const existeNotaOriginal =
+    valorOriginal !== undefined &&
+    valorOriginal !== null &&
+    valorOriginal !== '';
+
+  if (!state.grades[c]) state.grades[c] = {};
+
+  // Si existía una nota docente antes del examen,
+  // restauramos y protegemos esa calificación.
+  if (existeNotaOriginal) {
+    state.grades[c][asgId] = valorOriginal;
+    input.value = valorOriginal;
+    return;
+  }
+
+  // Si el campo ya contiene una nota, no la sobrescribimos.
+  if (input.value !== '') return;
+
+  // Solo incorporamos la nota automática cuando falta.
+  input.value = res.nota;
+  state.grades[c][asgId] = res.nota;
+
+  input.style.background = '#f5f3ff';
+  input.style.borderColor = '#c4b5fd';
+  input.style.color = '#6d28d9';
+  input.style.fontWeight = 'bold';
+  input.title = 'Nota rendida por el alumno';
+}
           });
         }
       });
@@ -24946,16 +25005,35 @@ exams = exams.filter(examEnCicloActual);
           });
         }
 
-        document.querySelectorAll(`[data-notas-cl="${i}"]`).forEach(inp => {
-          const code = inp.dataset.notasSt;
-          if (!state.grades[code]) state.grades[code] = {};
-          if (inp.value === '') {
-            delete state.grades[code][asgId];
-          } else {
-            const n = parseFloat(inp.value);
-            if (!isNaN(n) && n >= 0 && n <= 20) state.grades[code][asgId] = n;
-          }
-        });
+       document.querySelectorAll(`[data-notas-cl="${i}"]`).forEach(inp => {
+  const code = inp.dataset.notasSt;
+
+  if (!state.grades[code]) {
+    state.grades[code] = {};
+  }
+
+  // Proteger las notas existentes durante un desbloqueo.
+  const protegerNota =
+    estadoColumna.desbloqueo &&
+    alumnoTieneNotaEnColumna(
+      gid,
+      col,
+      i+1,
+      code
+    );
+
+  if (protegerNota) return;
+
+  if (inp.value.trim() === '') {
+    delete state.grades[code][asgId];
+  } else {
+    const num = parseFloat(inp.value);
+
+    if (!isNaN(num) && num >= 0 && num <= 20) {
+      state.grades[code][asgId] = num;
+    }
+  }
+});
       }
 
       const txt = clone.textContent;
@@ -28247,6 +28325,27 @@ function obtenerLimitePresente(gid, fecha) {
   // Presente solo durante los primeros 5 minutos.
   return inicio + (5 * 60 * 1000);
 }
+function alumnoTieneNotaEnColumna(gid, col, indice, codigo) {
+  const asgId = notasAsgId(gid, col, indice);
+  const valor = state.grades?.[codigo]?.[asgId];
+
+  return (
+    valor !== undefined &&
+    valor !== null &&
+    valor !== ''
+  );
+}
+
+function alumnoTieneAsistenciaRegistrada(gid, fecha, codigo) {
+  const key = gid + '_' + fecha;
+  const valor = state.asistenciaDiaria?.[key]?.registros?.[codigo];
+
+  return (
+    valor !== undefined &&
+    valor !== null &&
+    String(valor).trim() !== ''
+  );
+}
 
 function aplicarBloqueosAsistencia() {
   const gid = document.getElementById('dAsisGrupo')?.value;
@@ -28260,14 +28359,30 @@ function aplicarBloqueosAsistencia() {
 
     document.querySelectorAll(
       `[data-asis-cl="${i + 1}"]`
-    ).forEach(sel => {
-      sel.disabled = !(asisEditMode && estado.permitido);
-      sel.title = estado.motivo;
+   ).forEach(sel => {
+  const codigo = sel.dataset.asisSt;
 
-      const opcionPresente = sel.querySelector(
-        'option[value="present"]'
-      );
+  const tieneRegistro =
+    alumnoTieneAsistenciaRegistrada(
+      gid,
+      col.fecha,
+      codigo
+    );
 
+  const protegerRegistro =
+    Boolean(estado.desbloqueo && tieneRegistro);
+
+  sel.disabled =
+    !(asisEditMode && estado.permitido) ||
+    protegerRegistro;
+
+  sel.title = protegerRegistro
+    ? 'Este alumno ya tiene asistencia registrada. No se puede modificar durante un desbloqueo parcial.'
+    : estado.motivo;
+
+  const opcionPresente = sel.querySelector(
+    'option[value="present"]'
+  );
       if (!opcionPresente) return;
 
       const yaSeleccionado =
@@ -28348,21 +28463,33 @@ function aplicarBloqueosEvaluaciones() {
     document.querySelectorAll(
       `[data-notas-cl="${i + 1}"]`
     ).forEach(inp => {
+      const codigo = inp.dataset.notasSt;
+
+      const tieneRegistro = controlada
+        ? alumnoTieneNotaEnColumna(
+            gid,
+            col,
+            i + 1,
+            codigo
+          )
+        : false;
+
+      const protegerRegistro =
+        Boolean(estado.desbloqueo && tieneRegistro);
 
       if (controlada) {
-        // Solo se habilita si:
-        // 1. El docente pulsó Editar Notas.
-        // 2. Está dentro del horario o tiene autorización.
-        inp.disabled = !(notasEditMode && estado.permitido);
+        inp.disabled =
+          !(notasEditMode && estado.permitido) ||
+          protegerRegistro;
       } else {
-        // Las demás evaluaciones se habilitan normalmente
-        // al pulsar Editar Notas.
         inp.disabled = !notasEditMode;
       }
 
-      inp.title = controlada
-        ? estado.motivo
-        : 'Edición permitida mediante el botón Editar Notas.';
+      inp.title = protegerRegistro
+        ? 'Este alumno ya tiene una nota registrada. No se puede modificar durante un desbloqueo parcial.'
+        : controlada
+          ? estado.motivo
+          : 'Edición permitida mediante el botón Editar Notas.';
     });
   });
 
@@ -28478,11 +28605,29 @@ function aplicarBloqueosEvaluaciones() {
         });
       }
 
+      const estadoColumna = comprobarEvaluacion(gid, col);
+
       document.querySelectorAll(
         `[data-notas-cl="${indice}"]`
       ).forEach(inp => {
         const code = inp.dataset.notasSt;
-        if (!state.grades[code]) state.grades[code] = {};
+
+        if (!state.grades[code]) {
+          state.grades[code] = {};
+        }
+
+        // Durante un desbloqueo parcial, conservar las notas
+        // que el alumno ya tenía registradas.
+        const protegerNota =
+          estadoColumna.desbloqueo &&
+          alumnoTieneNotaEnColumna(
+            gid,
+            col,
+            indice,
+            code
+          );
+
+        if (protegerNota) return;
 
         if (inp.value.trim() === '') {
           delete state.grades[code][asgId];
@@ -28568,17 +28713,39 @@ function aplicarBloqueosEvaluaciones() {
 
     if (!state.asistenciaDiaria) state.asistenciaDiaria = {};
 
-    permitidas.forEach(({ fecha, indice }) => {
-      const key = gid + '_' + fecha;
-      const rows = {};
+ permitidas.forEach(({ fecha, indice, estado }) => {
+  const key = gid + '_' + fecha;
 
-      document.querySelectorAll(
-        `[data-asis-cl="${indice}"]`
-      ).forEach(sel => {
-        if (sel.value) {
-          rows[sel.dataset.asisSt] = sel.value;
-        }
-      });
+  const registrosAnteriores =
+    state.asistenciaDiaria[key]?.registros || {};
+
+  // Si existe desbloqueo administrativo, conservar
+  // todos los registros que ya estaban guardados.
+  const rows = estado.desbloqueo
+    ? { ...registrosAnteriores }
+    : {};
+
+document.querySelectorAll(
+  `[data-asis-cl="${indice}"]`
+).forEach(sel => {
+  const codigo = sel.dataset.asisSt;
+  const valorAnterior = registrosAnteriores[codigo];
+
+  const yaTieneRegistro =
+    valorAnterior !== undefined &&
+    valorAnterior !== null &&
+    String(valorAnterior).trim() !== '';
+
+  // Durante un desbloqueo, no sobrescribir
+  // la asistencia que el alumno ya tenía registrada.
+  if (estado.desbloqueo && yaTieneRegistro) {
+    return;
+  }
+
+  if (sel.value) {
+    rows[codigo] = sel.value;
+  }
+});
 
       state.asistenciaDiaria[key] = {
         fecha,
@@ -28866,17 +29033,31 @@ function llenarEventosDesbloqueo() {
       ids.add(`asg_${gid}_${ev.eventId}`);
     }
 
-    const grades = state.grades || {};
+   const grades = state.grades || {};
 
-    return Object.values(grades).some(notasAlumno =>
-      notasAlumno &&
-      [...ids].some(id =>
-        notasAlumno[id] !== undefined &&
-        notasAlumno[id] !== null &&
-        notasAlumno[id] !== ''
-      )
-    );
-  }
+    const codigosAlumnos =
+      obtenerGrupo(gid)?.studentCodes || [];
+
+    // Sin alumnos identificados, no ofrecer desbloqueo.
+    if (!codigosAlumnos.length) return false;
+
+    // El evento es desbloqueable si al menos un alumno
+    // todavía no tiene calificación en esta evaluación.
+    const hayAlumnosPendientes = codigosAlumnos.some(codigo => {
+      const notasAlumno = grades[codigo];
+
+      const tieneNota = notasAlumno &&
+        [...ids].some(id =>
+          notasAlumno[id] !== undefined &&
+          notasAlumno[id] !== null &&
+          notasAlumno[id] !== ''
+        );
+
+      return !tieneNota;
+    });
+
+    return hayAlumnosPendientes;
+ }
 
   // 4. Mostrar únicamente eventos pasados sin registros.
   const hoy = fechaLocalISO();
@@ -28894,25 +29075,36 @@ function llenarEventosDesbloqueo() {
       ev.eventId
     )) return false;
 
-    // Comprobar asistencia.
+       // Comprobar asistencia pendiente por alumno.
     if (ev.tipo === 'attendance') {
       const key = gid + '_' + ev.fecha;
 
       const registros =
         state.asistenciaDiaria?.[key]?.registros || {};
 
-      const tieneAsistencia = Object.values(registros).some(
-        valor =>
-          valor !== '' &&
-          valor !== null &&
-          valor !== undefined
-      );
+      const codigosAlumnos =
+        obtenerGrupo(gid)?.studentCodes || [];
 
-      return !tieneAsistencia;
+      // Si no hay alumnos registrados en el grupo, no ofrecer desbloqueo.
+      if (!codigosAlumnos.length) return false;
+
+      // El evento es desbloqueable si al menos un alumno
+      // todavía no tiene un estado de asistencia registrado.
+      const hayAlumnosPendientes = codigosAlumnos.some(codigo => {
+        const valor = registros[codigo];
+
+        return (
+          valor === undefined ||
+          valor === null ||
+          String(valor).trim() === ''
+        );
+      });
+
+      return hayAlumnosPendientes;
     }
 
     // Comprobar únicamente las notas de esta evaluación.
-    return !tieneNotaRegistrada(ev);
+    return tieneNotaRegistrada(ev);
   });
 
   eventosPendientes.sort((a, b) =>
