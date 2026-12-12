@@ -28388,18 +28388,25 @@ function aplicarBloqueosAsistencia() {
       const yaSeleccionado =
         sel.value.toLowerCase() === 'present';
 
-      if (plazoVencido) {
-        if (yaSeleccionado) {
-          // Conserva el registro existente, pero impide seleccionarlo nuevamente.
-          opcionPresente.hidden = false;
-          opcionPresente.disabled = true;
-          opcionPresente.textContent = 'Presente (registrado)';
-        } else {
-          // Oculta Presente para nuevos registros después de los 5 minutos.
-          opcionPresente.hidden = true;
-          opcionPresente.disabled = true;
-          opcionPresente.textContent = 'Presente';
-        }
+
+      if (plazoVencido && yaSeleccionado) {
+        // Conserva el registro existente y evita modificarlo.
+        opcionPresente.hidden = false;
+        opcionPresente.disabled = true;
+        opcionPresente.textContent = 'Presente (registrado)';
+
+      } else if (plazoVencido && !estado.desbloqueo) {
+        // Sin desbloqueo administrativo, se mantiene la regla de 5 minutos.
+        opcionPresente.hidden = true;
+        opcionPresente.disabled = true;
+        opcionPresente.textContent = 'Presente';
+
+      } else {
+        // Dentro del plazo o con desbloqueo administrativo activo.
+        opcionPresente.hidden = false;
+        opcionPresente.disabled = false;
+        opcionPresente.textContent = 'Presente';
+      }
       } else {
         // Antes de cumplirse los 5 minutos, Presente está disponible.
         opcionPresente.hidden = false;
