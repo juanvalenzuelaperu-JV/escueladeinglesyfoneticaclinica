@@ -27803,17 +27803,16 @@ function reiniciarRango() {
   if (window.__controlEventosExtemporaneosActivo) return;
   window.__controlEventosExtemporaneosActivo = true;
 
-
 const TIPOS_EVALUACION = [
   'class_participation',
   'online_workbook',
   'online_homework',
   'readers',
-  'writing',
   'speaking',
   'final_exam',
   'intl_exam'
 ];
+
 
   const ETIQUETAS = {
     class_participation: 'Class participation',
@@ -28058,12 +28057,12 @@ function esEvaluacionControlada(col) {
     'online_workbook',
     'online_homework',
     'readers',
-    'writing',
     'speaking',
     'final_exam',
     'intl_exam'
   ].includes(col.tipo);
 }
+
 
 window.esEvaluacionControlada = esEvaluacionControlada;
 
