@@ -29726,19 +29726,102 @@ function crearPanelDesbloqueos() {
       </select>
     </div>
 
-    <div class="unlock-console" style="margin-top:24px;">
+  `;
+
+  admin.appendChild(panel);
+
+  // ============================================================
+  // REGISTRO DE AUTORIZACIONES — PANEL INDEPENDIENTE
+  // ============================================================
+
+  const registroTab = document.createElement('button');
+  registroTab.type = 'button';
+  registroTab.className = 'dash-tab';
+  registroTab.dataset.admtab = 'registro_autorizaciones';
+  registroTab.innerHTML = '📋 Registro de autorizaciones';
+  nav.appendChild(registroTab);
+
+  const registroPanel = document.createElement('div');
+  registroPanel.className = 'panel';
+  registroPanel.id = 'adm-panel-registro_autorizaciones';
+
+  registroPanel.innerHTML = `
+    <div class="unlock-console">
       <div class="unlock-heading">
         <div class="unlock-heading-icon">▤</div>
         <div>
           <h3>Registro de autorizaciones</h3>
-          <p>Historial y trazabilidad de los desbloqueos</p>
+          <p>Historial administrativo y trazabilidad</p>
         </div>
       </div>
-      <div id="unlockHistorial"></div>
+
+      <div id="raNavegacion" style="
+        display:grid;
+        grid-template-columns:repeat(4,minmax(0,1fr));
+        gap:10px;
+        margin:20px 0;
+      ">
+        <button type="button" data-ra-view="resumen">▦ Resumen</button>
+        <button type="button" data-ra-view="consulta">⌕ Consulta</button>
+        <button type="button" data-ra-view="operaciones">☷ Operaciones</button>
+        <button type="button" data-ra-view="trazabilidad">◷ Trazabilidad</button>
+      </div>
+
+      <div id="raContenido">
+        <div id="raResumen" data-ra-panel="resumen" hidden></div>
+        <div data-ra-panel="consulta" hidden></div>
+        <div data-ra-panel="operaciones" hidden></div>
+        <div data-ra-panel="trazabilidad" hidden>
+          <div id="unlockHistorial"></div>
+        </div>
+      </div>
     </div>
   `;
 
-  admin.appendChild(panel);
+  admin.appendChild(registroPanel);
+
+  // Activar el panel independiente.
+  registroTab.addEventListener('click', () => {
+    admin.querySelectorAll('[data-admtab]').forEach(t =>
+      t.classList.remove('activo')
+    );
+
+    admin.querySelectorAll('.panel').forEach(p =>
+      p.classList.remove('activo')
+    );
+
+    registroTab.classList.add('activo');
+    registroPanel.classList.add('activo');
+  });
+
+  // Los cuatro submenús comienzan cerrados.
+  registroPanel.querySelectorAll('[data-ra-view]').forEach(boton => {
+    boton.addEventListener('click', () => {
+      registroPanel.querySelectorAll('[data-ra-view]').forEach(b =>
+        b.classList.remove('activo')
+      );
+
+      registroPanel.querySelectorAll('[data-ra-panel]').forEach(p => {
+        p.hidden = true;
+      });
+
+      boton.classList.add('activo');
+
+      const destino = registroPanel.querySelector(
+        '[data-ra-panel="' + boton.dataset.raView + '"]'
+      );
+
+      if (destino) destino.hidden = false;
+
+      if (boton.dataset.raView === 'resumen') {
+        renderResumenAutorizaciones();
+      }
+
+      if (boton.dataset.raView === 'trazabilidad') {
+        renderHistorialDesbloqueos();
+      }
+    });
+  });
 
   tab.addEventListener('click', () => {
     admin.querySelectorAll('[data-admtab]').forEach(t =>
@@ -29753,7 +29836,7 @@ function crearPanelDesbloqueos() {
     panel.classList.add('activo');
 
     llenarGruposDesbloqueo();
-    renderHistorialDesbloqueos();
+
   });
 
   document.getElementById('unlockGrupo')
@@ -30431,6 +30514,244 @@ function actualizarSeleccionDesbloqueo() {
       completado: false
     };
   }
+ 
+  // ------------------------------------------------------------
+  // RESUMEN GENERAL DE AUTORIZACIONES - CICLOS ACTIVOS
+  // ------------------------------------------------------------
+
+  function renderResumenAutorizaciones() {
+    const cont = document.getElementById('raResumen');
+    if (!cont) return;
+
+    const lista = (state.eventUnlockAudit || [])
+      .filter(registro => obtenerCicloAutorizacion(registro));
+
+    const estados = {
+      plazo_vigente: {
+        nombre: 'Plazo vigente',
+        color: '#38bdf8',
+        icono: '◷'
+      },
+      completado: {
+        nombre: 'Completado',
+        color: '#4ade80',
+        icono: '✓'
+      },
+      pendiente_vencido: {
+        nombre: 'Pendiente vencido',
+        color: '#fb7185',
+        icono: '!'
+      },
+      vencido_completado: {
+        nombre: 'Vencido completado',
+        color: '#fbbf24',
+        icono: '⌛'
+      }
+    };
+
+    const totales = {
+      plazo_vigente: 0,
+      completado: 0,
+      pendiente_vencido: 0,
+      vencido_completado: 0
+    };
+
+    const porGrupo = new Map();
+    const porDocente = new Map();
+
+    lista.forEach(registro => {
+      const estado = obtenerEstadoAutorizacion(registro);
+      totales[estado.clave]++;
+
+      const grupo = registro.grupoNombre || 'Grupo sin nombre';
+      porGrupo.set(grupo, (porGrupo.get(grupo) || 0) + 1);
+
+      const datos = obtenerDatosDocenteAutorizacion(registro);
+      const codigo = datos.codigoDocente || 'sin_codigo';
+
+      const nombre =
+        datos.docente?.nombreCompleto ||
+        datos.docente?.nombre ||
+        datos.grupo?.teacherName ||
+        'Docente sin identificar';
+
+      porDocente.set(
+        nombre,
+        (porDocente.get(nombre) || 0) + 1
+      );
+    });
+
+    const escapar = valor => String(valor).replace(
+      /[&<>"']/g,
+      caracter => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[caracter]
+    );
+
+    const total = lista.length;
+
+    const tarjeta = (clave, valor, color, icono, nombre) => `
+      <div style="
+        background:linear-gradient(145deg,#0b1b30,#102b46);
+        border:1px solid ${color}55;
+        border-radius:14px;
+        padding:17px;
+        min-width:0;
+        box-shadow:0 0 16px ${color}12;
+      ">
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          color:${color};
+          font-size:23px;
+        ">
+          <span>${icono}</span>
+          <strong style="font-size:27px;">${valor}</strong>
+        </div>
+        <div style="
+          color:#cbd5e1;
+          font-size:12px;
+          margin-top:9px;
+          font-weight:700;
+        ">${nombre}</div>
+      </div>
+    `;
+
+    const crearLista = (mapa, titulo, icono) => {
+      const elementos = [...mapa.entries()]
+        .sort((a, b) => b[1] - a[1]);
+
+      return `
+        <div style="
+          background:#0b1b30;
+          border:1px solid #164e73;
+          border-radius:14px;
+          padding:17px;
+          min-width:0;
+        ">
+          <div style="
+            color:#67e8f9;
+            font-weight:800;
+            margin-bottom:13px;
+          ">${icono} ${titulo}</div>
+
+          ${
+            elementos.length
+              ? elementos.slice(0, 8).map(([nombre, cantidad]) => `
+                <div style="
+                  display:flex;
+                  justify-content:space-between;
+                  gap:12px;
+                  padding:9px 0;
+                  border-bottom:1px solid #1e3a5f;
+                  color:#cbd5e1;
+                  font-size:12px;
+                ">
+                  <span>${escapar(nombre)}</span>
+                  <strong style="color:#67e8f9;">
+                    ${cantidad}
+                  </strong>
+                </div>
+              `).join('')
+              : '<div style="color:#64748b;font-size:12px;">Sin registros.</div>'
+          }
+        </div>
+      `;
+    };
+
+    cont.innerHTML = `
+      <div style="
+        background:linear-gradient(145deg,#071426,#102744);
+        border:1px solid #164e73;
+        border-radius:17px;
+        padding:20px;
+        color:#e2e8f0;
+        box-shadow:0 0 24px rgba(6,182,212,.08);
+      ">
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          flex-wrap:wrap;
+          gap:12px;
+          margin-bottom:20px;
+        ">
+          <div>
+            <div style="
+              color:#67e8f9;
+              font-size:17px;
+              font-weight:800;
+            ">▦ CENTRO DE INDICADORES</div>
+            <div style="
+              color:#94a3b8;
+              font-size:11px;
+              margin-top:5px;
+            ">Autorizaciones de los ciclos académicos activos</div>
+          </div>
+
+          <div style="
+            border:1px solid #155e75;
+            border-radius:20px;
+            padding:7px 13px;
+            color:#67e8f9;
+            font-size:11px;
+          ">● DATOS ACTUALIZADOS</div>
+        </div>
+
+        <div style="
+          display:grid;
+          grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+          gap:12px;
+        ">
+          ${tarjeta('total', total, '#67e8f9', '▦', 'TOTAL AUTORIZACIONES')}
+          ${tarjeta('plazo_vigente', totales.plazo_vigente, estados.plazo_vigente.color, estados.plazo_vigente.icono, 'PLAZO VIGENTE')}
+          ${tarjeta('completado', totales.completado, estados.completado.color, estados.completado.icono, 'COMPLETADAS')}
+          ${tarjeta('pendiente_vencido', totales.pendiente_vencido, estados.pendiente_vencido.color, estados.pendiente_vencido.icono, 'PENDIENTES VENCIDAS')}
+          ${tarjeta('vencido_completado', totales.vencido_completado, estados.vencido_completado.color, estados.vencido_completado.icono, 'VENCIDAS COMPLETADAS')}
+        </div>
+
+        <div style="
+          display:grid;
+          grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+          gap:14px;
+          margin-top:18px;
+        ">
+          ${crearLista(porDocente, 'AUTORIZACIONES POR DOCENTE', '♙')}
+          ${crearLista(porGrupo, 'AUTORIZACIONES POR GRUPO', '▤')}
+        </div>
+
+        ${
+          total > 0
+            ? `<div style="
+                color:#64748b;
+                font-size:10px;
+                text-align:right;
+                margin-top:14px;
+              ">Se muestran hasta 8 docentes y 8 grupos con más autorizaciones.</div>`
+            : `<div style="
+                color:#94a3b8;
+                text-align:center;
+                padding:28px 12px;
+                margin-top:16px;
+                background:#0b1729;
+                border:1px solid #1e3a5f;
+                border-radius:12px;
+              ">
+                <div style="font-size:28px;margin-bottom:8px;">▤</div>
+                No hay autorizaciones para los ciclos activos.
+              </div>`
+        }
+
+      </div>
+    `;
+  }
+
    // ------------------------------------------------------------
   // NUMERACIÓN CORRELATIVA DE MEMORANDOS ACADÉMICOS
   // ------------------------------------------------------------
