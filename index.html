@@ -30659,47 +30659,6 @@ const lista = [...(state.eventUnlockAudit || [])]
           `).join('')}
         </div>
 
-        <div style="
-          display:grid;
-          grid-template-columns:minmax(180px,1fr) minmax(160px,220px);
-          gap:10px;
-          margin-bottom:16px;
-        ">
-          <input
-            id="raBuscar"
-            type="search"
-            placeholder="⌕ Buscar docente, grupo o evento..."
-            style="
-              width:100%;
-              box-sizing:border-box;
-              background:#071426;
-              color:#e2e8f0;
-              border:1px solid #285477;
-              border-radius:9px;
-              padding:11px 13px;
-              outline:none;
-            "
-          >
-
-          <select
-            id="raFiltroEstado"
-            style="
-              width:100%;
-              background:#071426;
-              color:#e2e8f0;
-              border:1px solid #285477;
-              border-radius:9px;
-              padding:11px;
-            "
-          >
-            <option value="todos">Todos los estados</option>
-            <option value="plazo_vigente">Plazo vigente</option>
-            <option value="completado">Completado</option>
-            <option value="pendiente_vencido">Pendiente vencido</option>
-            <option value="vencido_completado">Vencido completado</option>
-          </select>
-        </div>
-
         <div id="raListaDocentes" style="
           display:flex;
           flex-direction:column;
@@ -30776,15 +30735,59 @@ const lista = [...(state.eventUnlockAudit || [])]
                         </span>
                       `).join('')}
                   </div>
+
                 </summary>
 
                 <div style="
+                  padding:12px;
+                  display:grid;
+                  grid-template-columns:minmax(180px,1fr) minmax(160px,220px);
+                  gap:10px;
                   border-top:1px solid #244766;
+                  border-bottom:1px solid #244766;
+                ">
+                  <input
+                    type="search"
+                    class="ra-buscar-docente"
+                    placeholder="⌕ Buscar en ${escaparHTML(docente.nombre)}..."
+                    style="
+                      width:100%;
+                      box-sizing:border-box;
+                      background:#071426;
+                      color:#e2e8f0;
+                      border:1px solid #285477;
+                      border-radius:9px;
+                      padding:11px 13px;
+                      outline:none;
+                    "
+                  >
+
+                  <select
+                    class="ra-filtro-estado-docente"
+                    style="
+                      width:100%;
+                      background:#071426;
+                      color:#e2e8f0;
+                      border:1px solid #285477;
+                      border-radius:9px;
+                      padding:11px;
+                    "
+                  >
+                    <option value="todos">Todos los estados</option>
+                    <option value="plazo_vigente">Plazo vigente</option>
+                    <option value="completado">Completado</option>
+                    <option value="pendiente_vencido">Pendiente vencido</option>
+                    <option value="vencido_completado">Vencido completado</option>
+                  </select>
+                </div>
+
+                <div class="ra-registros-docente" style="
                   padding:12px;
                   display:flex;
                   flex-direction:column;
                   gap:9px;
                 ">
+             
                   ${docente.registros.map(registro => {
                     const estado = obtenerEstadoAutorizacion(registro);
                     const info = estados[estado.clave];
@@ -30944,6 +30947,36 @@ const lista = [...(state.eventUnlockAudit || [])]
             registro.textContent.toLowerCase().includes(texto);
 
           const coincideEstado =
+
+    cont.querySelectorAll('.ra-docente').forEach(panel => {
+      const buscar = panel.querySelector('.ra-buscar-docente');
+      const filtro = panel.querySelector('.ra-filtro-estado-docente');
+      const contenedorRegistros = panel.querySelector('.ra-registros-docente');
+
+      const mensaje = document.createElement('div');
+      mensaje.className = 'ra-sin-resultados-docente';
+      mensaje.textContent = 'No hay coincidencias en este docente.';
+      mensaje.style.cssText = `
+        display:none;
+        padding:18px;
+        text-align:center;
+        color:#94a3b8;
+        font-size:12px;
+      `;
+
+      contenedorRegistros.appendChild(mensaje);
+
+      function aplicarFiltrosDocente() {
+        const texto = (buscar.value || '').toLowerCase().trim();
+        const estadoSeleccionado = filtro.value;
+
+        let visibles = 0;
+
+        contenedorRegistros.querySelectorAll('.ra-registro').forEach(registro => {
+          const coincideTexto =
+            registro.textContent.toLowerCase().includes(texto);
+
+          const coincideEstado =
             estadoSeleccionado === 'todos' ||
             registro.dataset.raStatus === estadoSeleccionado;
 
@@ -30951,20 +30984,15 @@ const lista = [...(state.eventUnlockAudit || [])]
 
           registro.style.display = mostrar ? '' : 'none';
 
-          if (mostrar) registrosVisibles++;
+          if (mostrar) visibles++;
         });
 
-        panel.style.display = registrosVisibles ? '' : 'none';
+        mensaje.style.display = visibles ? 'none' : 'block';
+      }
 
-        if (registrosVisibles) visibles++;
-      });
-
-      cont.querySelector('#raSinResultados').style.display =
-        visibles ? 'none' : 'block';
-    }
-
-    buscar.addEventListener('input', aplicarFiltros);
-    filtro.addEventListener('change', aplicarFiltros);
+      buscar.addEventListener('input', aplicarFiltrosDocente);
+      filtro.addEventListener('change', aplicarFiltrosDocente);
+    });
 
     // Abrir la vista previa del memorando académico.
     cont.querySelectorAll('.ra-btn-memorando').forEach(boton => {
