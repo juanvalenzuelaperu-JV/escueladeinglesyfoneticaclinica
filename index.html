@@ -31135,17 +31135,17 @@ function renderConsultaAutorizaciones() {
   ${opciones(docentes, valor => valor)}
 </select>
         <select id="raConsultaGrupo">
-          <option value="">Todos los grupos</option>
+          <option value="" selected disabled>Sin seleccionar</option>
           ${opciones(grupos, valor => valor)}
         </select>
 
         <select id="raConsultaTipo">
-          <option value="">Todos los eventos</option>
+          <option value="" selected disabled>Sin seleccionar</option>
           ${opciones(tipos, valor => ETIQUETAS[valor] || valor)}
         </select>
 
         <select id="raConsultaEstado">
-          <option value="">Todos los estados</option>
+          <option value="" selected disabled>Sin seleccionar</option>
           ${opciones(
             Object.keys(estados),
             valor => estados[valor]
