@@ -30063,6 +30063,169 @@ function actualizarSeleccionDesbloqueo() {
     }
   }
 
+   // ------------------------------------------------------------
+  // HELPERS DEL NUEVO REGISTRO DE AUTORIZACIONES
+  // ------------------------------------------------------------
+
+  function obtenerCicloAutorizacion(registro) {
+    const ciclo = state.ciclosPorGrupo?.[registro.grupoId];
+
+    if (!ciclo || !ciclo.inicio || !ciclo.fin) {
+      return null;
+    }
+
+    if (
+      registro.fecha < ciclo.inicio ||
+      registro.fecha > ciclo.fin
+    ) {
+      return null;
+    }
+
+    return ciclo;
+  }
+
+  function obtenerEventoAutorizacion(registro) {
+    const eventos = state.calendarEvents?.[registro.fecha] || [];
+
+    if (registro.tipo === 'attendance') {
+      const existeClase =
+        obtenerFechasClase(registro.grupoId)
+          .includes(registro.fecha);
+
+      return existeClase ? { tipo: 'attendance' } : null;
+    }
+
+    return eventos.find(ev =>
+      ev.grupoId === registro.grupoId &&
+      (
+        registro.eventId
+          ? ev.id === registro.eventId
+          : ev.tipo === registro.tipo
+      )
+    ) || null;
+  }
+
+  function obtenerAsignacionesAutorizacion(registro) {
+    const gid = registro.grupoId;
+    const evento = obtenerEventoAutorizacion(registro);
+
+    if (!evento || registro.tipo === 'attendance') {
+      return [];
+    }
+
+    const criterio = registro.tipo === 'online_workbook'
+      ? 'online_homework'
+      : registro.tipo;
+
+    const asignaciones = (state.assignments || []).filter(a => {
+      if (a.grupoId !== gid) return false;
+
+      if (
+        registro.eventId &&
+        (
+          a.calendarEventId === registro.eventId ||
+          a.id === `asg_${gid}_${registro.eventId}`
+        )
+      ) {
+        return true;
+      }
+
+      return (
+        a.fechaInicio === registro.fecha &&
+        a.criterio === criterio &&
+        (!a.nombre || a.nombre === evento.nombre)
+      );
+    });
+
+    if (registro.eventId) {
+      const idDirecto = `asg_${gid}_${registro.eventId}`;
+
+      if (!asignaciones.some(a => a.id === idDirecto)) {
+        asignaciones.push({ id: idDirecto });
+      }
+    }
+
+    return asignaciones;
+  }
+
+  function autorizacionTieneCambiosGuardados(registro) {
+    const gid = registro.grupoId;
+    const grupo = (state.groups || []).find(g => g.id === gid);
+
+    if (!grupo) return false;
+
+    if (registro.tipo === 'attendance') {
+      const registros =
+        state.asistenciaDiaria?.[gid + '_' + registro.fecha]?.registros || {};
+
+   function autorizacionTieneCambiosGuardados(registro) {
+    const gid = registro.grupoId;
+    const grupo = (state.groups || []).find(g => g.id === gid);
+    const alumnos = grupo?.studentCodes || [];
+
+    // Sin alumnos identificados no se puede certificar cumplimiento.
+    if (!alumnos.length) return false;
+
+    // ASISTENCIA: todos los alumnos deben tener un registro.
+    if (registro.tipo === 'attendance') {
+      const registros =
+        state.asistenciaDiaria?.[gid + '_' + registro.fecha]?.registros || {};
+
+      return alumnos.every(codigo => {
+        const valor = registros[codigo];
+
+        return (
+          valor !== undefined &&
+          valor !== null &&
+          String(valor).trim() !== ''
+        );
+      });
+    }
+
+    // NOTAS: todos los alumnos deben tener nota en este evento exacto.
+    const asignaciones = obtenerAsignacionesAutorizacion(registro);
+    const ids = new Set(asignaciones.map(a => a.id));
+
+    if (!ids.size) return false;
+
+    const grades = state.grades || {};
+
+    return alumnos.every(codigo => {
+      const notas = grades[codigo] || {};
+
+      return [...ids].some(id => {
+        const valor = notas[id];
+
+        return (
+          valor !== undefined &&
+          valor !== null &&
+          valor !== ''
+        );
+      });
+    });
+  }
+
+  function obtenerEstadoAutorizacion(registro) {
+    const vencimiento = new Date(registro.expiresAt).getTime();
+    const completado = autorizacionTieneCambiosGuardados(registro);
+
+    if (completado) {
+      return {
+        clave: Number.isFinite(vencimiento) && vencimiento < Date.now()
+          ? 'vencido_completado'
+          : 'completado',
+        completado: true
+      };
+    }
+
+    return {
+      clave: Number.isFinite(vencimiento) && vencimiento > Date.now()
+        ? 'plazo_vigente'
+        : 'pendiente_vencido',
+      completado: false
+    };
+  }
+
   // ------------------------------------------------------------
   // 9. HISTORIAL DE DESBLOQUEOS
   // ------------------------------------------------------------
@@ -30072,99 +30235,441 @@ function actualizarSeleccionDesbloqueo() {
     const cont = document.getElementById('unlockHistorial');
     if (!cont) return;
 
-    const lista = [...(state.eventUnlockAudit || [])].sort(
-      (a, b) => (b.creadoEn || '').localeCompare(a.creadoEn || '')
-    );
+    const lista = [...(state.eventUnlockAudit || [])]
+      .filter(registro =>
+        obtenerCicloAutorizacion(registro) &&
+        obtenerEventoAutorizacion(registro)
+      )
+      .sort((a, b) =>
+        (b.creadoEn || '').localeCompare(a.creadoEn || '')
+      );
 
     if (!lista.length) {
       cont.innerHTML = `
-        <div class="empty-state">
-          📭 Todavía no se han realizado desbloqueos.
+        <div style="
+          padding:30px;
+          text-align:center;
+          color:#94a3b8;
+          background:#0b1729;
+          border:1px solid #1e3a5f;
+          border-radius:14px;
+        ">
+          <div style="font-size:28px;margin-bottom:10px;">▤</div>
+          No hay autorizaciones registradas para los ciclos activos.
         </div>
       `;
       return;
     }
 
-    cont.innerHTML = `
-      <div class="tabla-wrap"
-        style="box-shadow:none;border:1px solid var(--borde);">
-        <table class="admin-table" style="min-width:1050px;">
-          <thead>
-            <tr>
-              <th>Grupo</th>
-              <th>Evento</th>
-              <th>Fecha del evento</th>
-              <th>Nuevo vencimiento</th>
-              <th>Motivo</th>
-              <th>Autorizado por</th>
-              <th>Estado</th>
-              <th>WhatsApp</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${lista.map(u => {
-              const activo =
-                new Date(u.expiresAt).getTime() > Date.now();
+    const docentes = new Map();
 
-              return `
-                <tr>
-                  <td>${escaparHTML(u.grupoNombre)}</td>
-                  <td>${escaparHTML(ETIQUETAS[u.tipo] || u.tipo)}</td>
-                  <td>${escaparHTML(u.fecha)}</td>
-                  <td>${escaparHTML(
-                    new Date(u.expiresAt).toLocaleString('es-PE')
-                  )}</td>
-                  <td>${escaparHTML(u.motivo)}</td>
-                  <td>${escaparHTML(u.administrador)}</td>
-                  <td>
-                    <span class="estado ${
-                      activo ? 'estado-present' : 'estado-absent'
-                    }">
-                      ${activo ? 'Activo' : 'Vencido'}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      data-unlock-whatsapp="${escaparHTML(u.id)}"
-                      ${!activo ? 'disabled' : ''}
-                      style="
-                        background:linear-gradient(135deg,#16a34a,#15803d);
-                        color:#fff;
-                        border:1px solid #4ade80;
-                        border-radius:8px;
-                        padding:8px 11px;
-                        font-weight:700;
-                        cursor:pointer;
-                        white-space:nowrap;
-                        box-shadow:0 0 10px rgba(34,197,94,.22);
-                        opacity:${activo ? '1' : '.45'};
-                      "
-                    >
-                      <i class="fab fa-whatsapp"></i>
-                      Preparar WhatsApp
-                    </button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
+    lista.forEach(registro => {
+      const datos = obtenerDatosDocenteAutorizacion(registro);
+      const codigo = datos.codigoDocente || 'sin_codigo';
+
+      if (!docentes.has(codigo)) {
+        docentes.set(codigo, {
+          codigo,
+          nombre:
+            datos.docente?.nombreCompleto ||
+            datos.docente?.nombre ||
+            datos.grupo?.teacherName ||
+            codigo,
+          registros: []
+        });
+      }
+
+      docentes.get(codigo).registros.push(registro);
+    });
+
+    const estados = {
+      plazo_vigente: {
+        nombre: 'Plazo vigente',
+        color: '#38bdf8'
+      },
+      completado: {
+        nombre: 'Completado',
+        color: '#4ade80'
+      },
+      pendiente_vencido: {
+        nombre: 'Pendiente vencido',
+        color: '#fb7185'
+      },
+      vencido_completado: {
+        nombre: 'Vencido completado',
+        color: '#fbbf24'
+      }
+    };
+
+    const totalEstados = {
+      plazo_vigente: 0,
+      completado: 0,
+      pendiente_vencido: 0,
+      vencido_completado: 0
+    };
+
+    docentes.forEach(docente => {
+      docente.registros.forEach(registro => {
+        const estado = obtenerEstadoAutorizacion(registro);
+        totalEstados[estado.clave]++;
+      });
+    });
+
+    cont.innerHTML = `
+      <div style="
+        background:linear-gradient(145deg,#071426,#102744);
+        border:1px solid #164e73;
+        border-radius:16px;
+        padding:18px;
+        color:#e2e8f0;
+        box-shadow:0 0 22px rgba(6,182,212,.08);
+      ">
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          flex-wrap:wrap;
+          gap:12px;
+          margin-bottom:18px;
+        ">
+          <div>
+            <div style="
+              color:#67e8f9;
+              font-size:11px;
+              font-weight:800;
+              letter-spacing:2px;
+            ">ACADEMIC CONTROL</div>
+
+            <div style="
+              font-size:20px;
+              font-weight:800;
+              margin-top:5px;
+            ">Registro de autorizaciones</div>
+
+            <div style="
+              color:#94a3b8;
+              font-size:12px;
+              margin-top:4px;
+            ">
+              Seguimiento por docente · Ciclos activos
+            </div>
+          </div>
+
+          <div style="
+            font-size:12px;
+            color:#bae6fd;
+            border:1px solid #155e75;
+            border-radius:9px;
+            padding:8px 12px;
+          ">
+            ${lista.length} autorizaciones
+          </div>
+        </div>
+
+        <div style="
+          display:grid;
+          grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+          gap:9px;
+          margin-bottom:18px;
+        ">
+          ${Object.entries(estados).map(([clave, info]) => `
+            <div style="
+              background:#0b1c31;
+              border:1px solid ${info.color}55;
+              border-radius:10px;
+              padding:12px;
+            ">
+              <div style="
+                color:${info.color};
+                font-size:22px;
+                font-weight:800;
+              ">${totalEstados[clave]}</div>
+
+              <div style="
+                color:#cbd5e1;
+                font-size:11px;
+                margin-top:3px;
+              ">${info.nombre}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div style="
+          display:grid;
+          grid-template-columns:minmax(180px,1fr) minmax(160px,220px);
+          gap:10px;
+          margin-bottom:16px;
+        ">
+          <input
+            id="raBuscar"
+            type="search"
+            placeholder="⌕ Buscar docente, grupo o evento..."
+            style="
+              width:100%;
+              box-sizing:border-box;
+              background:#071426;
+              color:#e2e8f0;
+              border:1px solid #285477;
+              border-radius:9px;
+              padding:11px 13px;
+              outline:none;
+            "
+          >
+
+          <select
+            id="raFiltroEstado"
+            style="
+              width:100%;
+              background:#071426;
+              color:#e2e8f0;
+              border:1px solid #285477;
+              border-radius:9px;
+              padding:11px;
+            "
+          >
+            <option value="todos">Todos los estados</option>
+            <option value="plazo_vigente">Plazo vigente</option>
+            <option value="completado">Completado</option>
+            <option value="pendiente_vencido">Pendiente vencido</option>
+            <option value="vencido_completado">Vencido completado</option>
+          </select>
+        </div>
+
+        <div id="raListaDocentes" style="
+          display:flex;
+          flex-direction:column;
+          gap:12px;
+        ">
+          ${[...docentes.values()].map((docente, indice) => {
+            const conteo = {
+              plazo_vigente: 0,
+              completado: 0,
+              pendiente_vencido: 0,
+              vencido_completado: 0
+            };
+
+            docente.registros.forEach(registro => {
+              conteo[obtenerEstadoAutorizacion(registro).clave]++;
+            });
+
+            return `
+              <details
+                class="ra-docente"
+                ${indice === 0 ? 'open' : ''}
+                style="
+                  background:#0b1c31;
+                  border:1px solid #244766;
+                  border-radius:12px;
+                  overflow:hidden;
+                "
+              >
+                <summary style="
+                  cursor:pointer;
+                  list-style:none;
+                  padding:15px;
+                  display:flex;
+                  justify-content:space-between;
+                  align-items:center;
+                  gap:12px;
+                  flex-wrap:wrap;
+                ">
+                  <div>
+                    <div style="
+                      color:#f1f5f9;
+                      font-weight:800;
+                      font-size:14px;
+                    ">
+                      ◉ ${escaparHTML(docente.nombre)}
+                    </div>
+
+                    <div style="
+                      color:#94a3b8;
+                      font-size:11px;
+                      margin-top:5px;
+                    ">
+                      ${docente.registros.length} autorizaciones
+                    </div>
+                  </div>
+
+                  <div style="
+                    display:flex;
+                    gap:6px;
+                    flex-wrap:wrap;
+                  ">
+                    ${Object.entries(conteo)
+                      .filter(([clave, cantidad]) => cantidad > 0)
+                      .map(([clave, cantidad]) => `
+                        <span style="
+                          color:${estados[clave].color};
+                          border:1px solid ${estados[clave].color}66;
+                          border-radius:7px;
+                          padding:5px 8px;
+                          font-size:10px;
+                          font-weight:800;
+                        ">
+                          ${cantidad} · ${estados[clave].nombre}
+                        </span>
+                      `).join('')}
+                  </div>
+                </summary>
+
+                <div style="
+                  border-top:1px solid #244766;
+                  padding:12px;
+                  display:flex;
+                  flex-direction:column;
+                  gap:9px;
+                ">
+                  ${docente.registros.map(registro => {
+                    const estado = obtenerEstadoAutorizacion(registro);
+                    const info = estados[estado.clave];
+
+                    return `
+                      <div
+                        class="ra-registro"
+                        data-ra-status="${estado.clave}"
+                        style="
+                          background:#071426;
+                          border:1px solid #1e3a5f;
+                          border-left:3px solid ${info.color};
+                          border-radius:9px;
+                          padding:12px;
+                        "
+                      >
+                        <div style="
+                          display:flex;
+                          justify-content:space-between;
+                          align-items:flex-start;
+                          gap:10px;
+                          flex-wrap:wrap;
+                        ">
+                          <div style="min-width:160px;flex:1;">
+                            <div style="
+                              color:#f8fafc;
+                              font-weight:800;
+                              font-size:13px;
+                            ">
+                              ${escaparHTML(registro.grupoNombre || 'Grupo')}
+                            </div>
+
+                            <div style="
+                              color:#67e8f9;
+                              font-size:12px;
+                              margin-top:5px;
+                            ">
+                              ${escaparHTML(
+                                ETIQUETAS[registro.tipo] || registro.tipo
+                              )}
+                            </div>
+                          </div>
+
+                          <span style="
+                            color:${info.color};
+                            border:1px solid ${info.color}77;
+                            border-radius:7px;
+                            padding:5px 9px;
+                            font-size:10px;
+                            font-weight:800;
+                          ">
+                            ${info.nombre}
+                          </span>
+                        </div>
+
+                        <div style="
+                          display:grid;
+                          grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+                          gap:10px;
+                          margin-top:12px;
+                          color:#cbd5e1;
+                          font-size:11px;
+                        ">
+                          <div>
+                            <span style="color:#64748b;">Fecha del evento</span>
+                            <div style="margin-top:4px;">
+                              ${formatearFechaEventoAutorizacion(registro.fecha)}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span style="color:#64748b;">Vencimiento</span>
+                            <div style="margin-top:4px;">
+                              ${formatearVencimientoAutorizacion(registro.expiresAt)}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span style="color:#64748b;">Motivo</span>
+                            <div style="margin-top:4px;">
+                              ${escaparHTML(registro.motivo || '—')}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span style="color:#64748b;">Autorizado por</span>
+                            <div style="margin-top:4px;">
+                              ${escaparHTML(registro.administrador || '—')}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </details>
+            `;
+          }).join('')}
+        </div>
+
+        <div id="raSinResultados" style="
+          display:none;
+          padding:20px;
+          text-align:center;
+          color:#94a3b8;
+        ">
+          No se encontraron autorizaciones con esos filtros.
+        </div>
       </div>
     `;
 
-    // Vincular cada botón con su registro correspondiente.
-    cont.querySelectorAll('[data-unlock-whatsapp]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const registro = lista.find(
-          u => String(u.id) === btn.dataset.unlockWhatsapp
-        );
+    const buscar = cont.querySelector('#raBuscar');
+    const filtro = cont.querySelector('#raFiltroEstado');
 
-        if (registro) {
-          prepararWhatsAppAutorizacion(registro);
-        }
+    function aplicarFiltros() {
+      const texto = (buscar.value || '').toLowerCase().trim();
+      const estadoSeleccionado = filtro.value;
+
+      let visibles = 0;
+
+      cont.querySelectorAll('.ra-docente').forEach(panel => {
+        let registrosVisibles = 0;
+
+        panel.querySelectorAll('.ra-registro').forEach(registro => {
+          const coincideTexto =
+            registro.textContent.toLowerCase().includes(texto);
+
+          const coincideEstado =
+            estadoSeleccionado === 'todos' ||
+            registro.dataset.raStatus === estadoSeleccionado;
+
+          const mostrar = coincideTexto && coincideEstado;
+
+          registro.style.display = mostrar ? '' : 'none';
+
+          if (mostrar) registrosVisibles++;
+        });
+
+        panel.style.display = registrosVisibles ? '' : 'none';
+
+        if (registrosVisibles) visibles++;
       });
-    });
+
+      cont.querySelector('#raSinResultados').style.display =
+        visibles ? 'none' : 'block';
+    }
+
+    buscar.addEventListener('input', aplicarFiltros);
+    filtro.addEventListener('change', aplicarFiltros);
   }
 
 
