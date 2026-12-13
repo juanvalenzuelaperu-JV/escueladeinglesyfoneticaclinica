@@ -29769,7 +29769,9 @@ function crearPanelDesbloqueos() {
 
       <div id="raContenido">
         <div id="raResumen" data-ra-panel="resumen" hidden></div>
-        <div data-ra-panel="consulta" hidden></div>
+        <div data-ra-panel="consulta" hidden>
+  <div id="raConsulta"></div>
+</div>
         <div data-ra-panel="operaciones" hidden></div>
         <div data-ra-panel="trazabilidad" hidden>
           <div id="unlockHistorial"></div>
@@ -29815,6 +29817,10 @@ function crearPanelDesbloqueos() {
 
       if (boton.dataset.raView === 'resumen') {
         renderResumenAutorizaciones();
+      }
+
+      if (boton.dataset.raView === 'consulta') {
+        renderConsultaAutorizaciones();
       }
 
       if (boton.dataset.raView === 'trazabilidad') {
@@ -31019,6 +31025,367 @@ function abrirVistaPreviaMemoAutorizacion(registro) {
   // ------------------------------------------------------------
 
 
+function renderConsultaAutorizaciones() {
+  const cont = document.getElementById('raConsulta');
+  if (!cont) return;
+
+  const estados = {
+    plazo_vigente: 'Plazo vigente',
+    completado: 'Completado',
+    pendiente_vencido: 'Pendiente vencido',
+    vencido_completado: 'Vencido completado'
+  };
+
+  const registros = [...(state.eventUnlockAudit || [])]
+    .map(registro => {
+      const datos = obtenerDatosDocenteAutorizacion(registro);
+      const estado = obtenerEstadoAutorizacion(registro);
+
+      return {
+        registro,
+        estado: estado.clave,
+        docente:
+          datos.docente?.nombreCompleto ||
+          datos.docente?.nombre ||
+          datos.grupo?.teacherName ||
+          'Sin docente',
+        grupo: registro.grupoNombre || 'Grupo'
+      };
+    })
+    .sort((a, b) =>
+      (b.registro.creadoEn || '').localeCompare(
+        a.registro.creadoEn || ''
+      )
+    );
+
+  const grupos = [...new Set(
+    registros.map(item => item.grupo)
+  )].sort();
+
+  const docentes = [...new Set(
+    registros.map(item => item.docente)
+  )].sort();
+
+  const tipos = [...new Set(
+    registros.map(item => item.registro.tipo)
+  )].sort();
+
+  const opciones = (valores, etiqueta) =>
+    valores.map(valor =>
+      `<option value="${escaparHTML(valor)}">${escaparHTML(etiqueta(valor))}</option>`
+    ).join('');
+
+  cont.innerHTML = `
+    <div style="
+      background:linear-gradient(145deg,#071426,#102744);
+      border:1px solid #164e73;
+      border-radius:16px;
+      padding:18px;
+      color:#e2e8f0;
+      box-shadow:0 0 22px rgba(6,182,212,.08);
+    ">
+
+      <div style="margin-bottom:18px;">
+        <div style="
+          color:#67e8f9;
+          font-size:11px;
+          font-weight:800;
+          letter-spacing:2px;
+        ">ACADEMIC CONTROL</div>
+
+        <div style="
+          font-size:20px;
+          font-weight:800;
+          margin-top:5px;
+        ">Consulta de autorizaciones</div>
+
+        <div style="
+          color:#94a3b8;
+          font-size:12px;
+          margin-top:4px;
+        ">
+          Buscador histórico · Consulta y supervisión
+        </div>
+      </div>
+
+      <div style="
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+        gap:12px;
+      ">
+
+        <input
+          type="search"
+          id="raConsultaTexto"
+          placeholder="⌕ Buscar por texto..."
+          style="
+            grid-column:1/-1;
+            width:100%;
+            box-sizing:border-box;
+            background:#071426;
+            color:#e2e8f0;
+            border:1px solid #285477;
+            border-radius:9px;
+            padding:12px;
+          "
+        >
+
+        <select id="raConsultaDocente">
+          <option value="">Todos los docentes</option>
+          ${opciones(docentes, valor => valor)}
+        </select>
+
+        <select id="raConsultaGrupo">
+          <option value="">Todos los grupos</option>
+          ${opciones(grupos, valor => valor)}
+        </select>
+
+        <select id="raConsultaTipo">
+          <option value="">Todos los eventos</option>
+          ${opciones(tipos, valor => ETIQUETAS[valor] || valor)}
+        </select>
+
+        <select id="raConsultaEstado">
+          <option value="">Todos los estados</option>
+          ${opciones(
+            Object.keys(estados),
+            valor => estados[valor]
+          )}
+        </select>
+
+        <div>
+          <label style="display:block;color:#94a3b8;font-size:11px;margin-bottom:6px;">
+            Fecha desde
+          </label>
+          <input type="date" id="raConsultaDesde">
+        </div>
+
+        <div>
+          <label style="display:block;color:#94a3b8;font-size:11px;margin-bottom:6px;">
+            Fecha hasta
+          </label>
+          <input type="date" id="raConsultaHasta">
+        </div>
+
+      </div>
+
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:10px;
+        margin-top:18px;
+        padding-top:14px;
+        border-top:1px solid #244766;
+      ">
+        <div id="raConsultaContador" style="
+          color:#67e8f9;
+          font-size:12px;
+          font-weight:800;
+        "></div>
+
+        <button
+          type="button"
+          id="raConsultaLimpiar"
+          style="
+            background:#102a43;
+            color:#bae6fd;
+            border:1px solid #285477;
+            border-radius:8px;
+            padding:9px 13px;
+            font-size:11px;
+            font-weight:800;
+            cursor:pointer;
+          "
+        >↺ LIMPIAR FILTROS</button>
+      </div>
+
+      <div id="raConsultaResultados" style="
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        margin-top:14px;
+      "></div>
+
+    </div>
+  `;
+
+  const campos = {
+    texto: cont.querySelector('#raConsultaTexto'),
+    docente: cont.querySelector('#raConsultaDocente'),
+    grupo: cont.querySelector('#raConsultaGrupo'),
+    tipo: cont.querySelector('#raConsultaTipo'),
+    estado: cont.querySelector('#raConsultaEstado'),
+    desde: cont.querySelector('#raConsultaDesde'),
+    hasta: cont.querySelector('#raConsultaHasta')
+  };
+
+  const resultados = cont.querySelector('#raConsultaResultados');
+  const contador = cont.querySelector('#raConsultaContador');
+
+  function aplicarConsulta() {
+    const texto = campos.texto.value.toLowerCase().trim();
+
+    const filtrados = registros.filter(item => {
+      const r = item.registro;
+
+      const coincideTexto = [
+        item.docente,
+        item.grupo,
+        ETIQUETAS[r.tipo] || r.tipo,
+        r.fecha,
+        r.motivo,
+        r.administrador
+      ].join(' ').toLowerCase().includes(texto);
+
+      return (
+        coincideTexto &&
+        (!campos.docente.value ||
+          item.docente === campos.docente.value) &&
+        (!campos.grupo.value ||
+          item.grupo === campos.grupo.value) &&
+        (!campos.tipo.value ||
+          r.tipo === campos.tipo.value) &&
+        (!campos.estado.value ||
+          item.estado === campos.estado.value) &&
+        (!campos.desde.value ||
+          r.fecha >= campos.desde.value) &&
+        (!campos.hasta.value ||
+          r.fecha <= campos.hasta.value)
+      );
+    });
+
+    contador.textContent =
+      `${filtrados.length} DE ${registros.length} AUTORIZACIONES`;
+
+    if (!filtrados.length) {
+      resultados.innerHTML = `
+        <div style="
+          padding:25px;
+          text-align:center;
+          color:#94a3b8;
+          background:#0b1c31;
+          border:1px solid #244766;
+          border-radius:10px;
+        ">
+          No se encontraron autorizaciones con esos criterios.
+        </div>
+      `;
+      return;
+    }
+
+    resultados.innerHTML = filtrados.map(item => {
+      const r = item.registro;
+
+      const colores = {
+        plazo_vigente: '#38bdf8',
+        completado: '#4ade80',
+        pendiente_vencido: '#fb7185',
+        vencido_completado: '#fbbf24'
+      };
+
+      const color = colores[item.estado] || '#94a3b8';
+
+      return `
+        <div style="
+          background:#071426;
+          border:1px solid #1e3a5f;
+          border-left:3px solid ${color};
+          border-radius:10px;
+          padding:14px;
+        ">
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:flex-start;
+            flex-wrap:wrap;
+            gap:10px;
+          ">
+            <div>
+              <div style="color:#f8fafc;font-weight:800;">
+                ${escaparHTML(item.grupo)}
+              </div>
+              <div style="color:#67e8f9;font-size:12px;margin-top:5px;">
+                ${escaparHTML(ETIQUETAS[r.tipo] || r.tipo)}
+              </div>
+            </div>
+
+            <span style="
+              color:${color};
+              border:1px solid ${color}77;
+              border-radius:7px;
+              padding:5px 9px;
+              font-size:10px;
+              font-weight:800;
+            ">${estados[item.estado]}</span>
+          </div>
+
+          <div style="
+            display:grid;
+            grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+            gap:12px;
+            margin-top:14px;
+            color:#cbd5e1;
+            font-size:11px;
+          ">
+            <div>
+              <span style="color:#64748b;">Docente</span>
+              <div style="margin-top:4px;">
+                ${escaparHTML(item.docente)}
+              </div>
+            </div>
+
+            <div>
+              <span style="color:#64748b;">Fecha del evento</span>
+              <div style="margin-top:4px;">
+                ${formatearFechaEventoAutorizacion(r.fecha)}
+              </div>
+            </div>
+
+            <div>
+              <span style="color:#64748b;">Vencimiento</span>
+              <div style="margin-top:4px;">
+                ${formatearVencimientoAutorizacion(r.expiresAt)}
+              </div>
+            </div>
+
+            <div>
+              <span style="color:#64748b;">Autorizado por</span>
+              <div style="margin-top:4px;">
+                ${escaparHTML(r.administrador || '—')}
+              </div>
+            </div>
+
+            <div style="grid-column:1/-1;">
+              <span style="color:#64748b;">Motivo</span>
+              <div style="margin-top:4px;">
+                ${escaparHTML(r.motivo || '—')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  Object.values(campos).forEach(campo => {
+    campo.addEventListener('input', aplicarConsulta);
+    campo.addEventListener('change', aplicarConsulta);
+  });
+
+  cont.querySelector('#raConsultaLimpiar')
+    .addEventListener('click', () => {
+      Object.values(campos).forEach(campo => {
+        campo.value = '';
+      });
+
+      aplicarConsulta();
+    });
+
+  aplicarConsulta();
+}
+
   function renderHistorialDesbloqueos() {
     const cont = document.getElementById('unlockHistorial');
     if (!cont) return;
@@ -31201,7 +31568,6 @@ const lista = [...(state.eventUnlockAudit || [])]
             return `
               <details
                 class="ra-docente"
-                ${indice === 0 ? 'open' : ''}
                 style="
                   background:#0b1c31;
                   border:1px solid #244766;
