@@ -29746,6 +29746,35 @@ function crearPanelDesbloqueos() {
   registroPanel.id = 'adm-panel-registro_autorizaciones';
 
   registroPanel.innerHTML = `
+  
+  <style>
+    #adm-panel-registro_autorizaciones #raOperacionesMenu [data-ra-operacion] {
+      background:linear-gradient(145deg,#0b1c31,#102b46);
+      color:#bae6fd;
+      border:1px solid #285477;
+      border-radius:9px;
+      padding:9px 14px;
+      font-size:11px;
+      font-weight:800;
+      letter-spacing:.3px;
+      cursor:pointer;
+      transition:all .2s ease;
+    }
+
+    #adm-panel-registro_autorizaciones #raOperacionesMenu [data-ra-operacion]:hover {
+      border-color:#38bdf8;
+      color:#ffffff;
+      box-shadow:0 0 12px rgba(56,189,248,.18);
+    }
+
+    #adm-panel-registro_autorizaciones #raOperacionesMenu [data-ra-operacion].activo {
+      background:linear-gradient(135deg,#075985,#0e7490);
+      color:#ffffff;
+      border-color:#22d3ee;
+      box-shadow:0 0 14px rgba(34,211,238,.22);
+    }
+  </style>
+
     <div class="unlock-console">
       <div class="unlock-heading">
         <div class="unlock-heading-icon">▤</div>
