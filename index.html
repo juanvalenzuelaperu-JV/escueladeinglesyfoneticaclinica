@@ -30153,10 +30153,8 @@ function actualizarSeleccionDesbloqueo() {
     const grupo = (state.groups || []).find(g => g.id === gid);
     const alumnos = grupo?.studentCodes || [];
 
-    // Sin alumnos identificados no se puede certificar cumplimiento.
     if (!alumnos.length) return false;
 
-    // ASISTENCIA: todos los alumnos deben tener un registro.
     if (registro.tipo === 'attendance') {
       const registros =
         state.asistenciaDiaria?.[gid + '_' + registro.fecha]?.registros || {};
@@ -30172,31 +30170,6 @@ function actualizarSeleccionDesbloqueo() {
       });
     }
 
-    // NOTAS: todos los alumnos deben tener nota en este evento exacto.
-    const asignaciones = obtenerAsignacionesAutorizacion(registro);
-    const ids = new Set(asignaciones.map(a => a.id));
-
-    if (!ids.size) return false;
-
-    const grades = state.grades || {};
-
-    return alumnos.every(codigo => {
-      const notas = grades[codigo] || {};
-
-      return [...ids].some(id => {
-        const valor = notas[id];
-
-        return (
-          valor !== undefined &&
-          valor !== null &&
-          valor !== ''
-        );
-      });
-    });
-  }
-
-
-    // NOTAS: todos los alumnos deben tener nota en este evento exacto.
     const asignaciones = obtenerAsignacionesAutorizacion(registro);
     const ids = new Set(asignaciones.map(a => a.id));
 
