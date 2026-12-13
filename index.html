@@ -28225,7 +28225,10 @@ const TIPOS_EVALUACION = [
 
   if (!state.eventUnlocks) state.eventUnlocks = [];
   if (!state.eventUnlockAudit) state.eventUnlockAudit = [];
-
+// Registro independiente de memorandos académicos.
+if (!Array.isArray(state.academicMemos)) {
+  state.academicMemos = [];
+}
  
   function fechaLocalISO() {
     const d = new Date();
@@ -28335,25 +28338,40 @@ const TIPOS_EVALUACION = [
       return;
     }
 
-    const ahora = Date.now();
 
-    // Reunir las autorizaciones vigentes de este mismo docente.
+    // Reunir únicamente autorizaciones pendientes,
+    // pertenecientes al ciclo activo del grupo.
     const autorizacionesDocente = (
       state.eventUnlockAudit || []
     ).filter(registro => {
-      const vencimiento = new Date(registro.expiresAt).getTime();
-
-      if (!Number.isFinite(vencimiento) || vencimiento <= ahora) {
-        return false;
-      }
-
       const datosRegistro =
         obtenerDatosDocenteAutorizacion(registro);
 
+      if (
+        datosRegistro.codigoDocente !== datos.codigoDocente
+      ) {
+        return false;
+      }
+
+      // Excluir registros de ciclos anteriores.
+      if (!obtenerCicloAutorizacion(registro)) {
+        return false;
+      }
+
+      // Excluir eventos que ya no corresponden
+      // a la calendarización vigente.
+      if (!obtenerEventoAutorizacion(registro)) {
+        return false;
+      }
+
+      // Solo notificar eventos aún pendientes
+      // cuyo plazo administrativo continúa vigente.
       return (
-        datosRegistro.codigoDocente === datos.codigoDocente
+        obtenerEstadoAutorizacion(registro).clave ===
+        'plazo_vigente'
       );
     });
+
 
     if (!autorizacionesDocente.length) {
       alert('No hay autorizaciones vigentes para notificar.');
@@ -30212,6 +30230,267 @@ function actualizarSeleccionDesbloqueo() {
       completado: false
     };
   }
+   // ------------------------------------------------------------
+  // NUMERACIÓN CORRELATIVA DE MEMORANDOS ACADÉMICOS
+  // ------------------------------------------------------------
+
+  function generarNumeroMemoAcademico(anio = new Date().getFullYear()) {
+    const prefijo = `MEMO-ACA-`;
+    const sufijo = `-${anio}`;
+
+    const numerosExistentes = (state.academicMemos || [])
+      .filter(memo =>
+        memo.anio === anio &&
+        typeof memo.numero === 'string' &&
+        memo.numero.startsWith(prefijo) &&
+        memo.numero.endsWith(sufijo)
+      )
+      .map(memo => {
+        const coincidencia = memo.numero.match(
+          /^MEMO-ACA-(\d+)-\d{4}$/
+        );
+
+        return coincidencia ? Number(coincidencia[1]) : 0;
+      });
+
+    const siguiente = Math.max(0, ...numerosExistentes) + 1;
+
+    return `MEMO-ACA-${String(siguiente).padStart(3, '0')}-${anio}`;
+  }
+   // ------------------------------------------------------------
+  // CONSTRUCCIÓN DEL MEMORANDO ACADÉMICO
+  // ------------------------------------------------------------
+
+  function construirTextoMemoAutorizacion(registro) {
+    const datos = obtenerDatosDocenteAutorizacion(registro);
+
+    const nombreDocente =
+      datos.docente?.nombreCompleto ||
+      datos.docente?.nombre ||
+      datos.grupo?.teacherName ||
+      'Docente responsable';
+
+    const esAsistencia = registro.tipo === 'attendance';
+
+    const tipoEvento = esAsistencia
+      ? 'registro de asistencia diaria'
+      : `registro de ${ETIQUETAS[registro.tipo] || registro.tipo}`;
+
+    const fechaEvento =
+      formatearFechaEventoAutorizacion(registro.fecha);
+
+    const fechaEmision =
+      new Date().toLocaleDateString('es-PE', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric'
+      });
+
+    return [
+      'ESCUELA DE INGLÉS Y FONÉTICA CLÍNICA JOTAVALENZUELA',
+      'COORDINACIÓN ACADÉMICA',
+      '',
+      'MEMORANDO ACADÉMICO',
+      '',
+      `Fecha: ${fechaEmision}`,
+      `Para: ${nombreDocente}`,
+      'Asunto: Regularización de registro académico pendiente',
+      '',
+      `De nuestra consideración, ${nombreDocente}:`,
+      '',
+      `Se deja constancia de que se encuentra pendiente la regularización del ${tipoEvento} correspondiente al grupo ${registro.grupoNombre || 'indicado'}, cuya fecha de realización fue ${fechaEvento}.`,
+      '',
+      esAsistencia
+        ? 'Se solicita completar el registro de asistencia correspondiente y remitirlo directamente a Secretaría para su incorporación y verificación.'
+        : 'Se solicita completar las notas correspondientes y remitirlas directamente a Secretaría para su incorporación y verificación.',
+      '',
+      'Agradecemos atender esta comunicación y regularizar la información pendiente a la brevedad.',
+      '',
+      'Atentamente,',
+      'COORDINACIÓN ACADÉMICA',
+      'Escuela de Inglés y Fonética Clínica Jotavalenzuela'
+    ].join('\n');
+  }
+
+ // ------------------------------------------------------------
+// VISTA PREVIA DEL MEMORANDO ACADÉMICO
+// ------------------------------------------------------------
+
+function abrirVistaPreviaMemoAutorizacion(registro) {
+  const textoMemo = construirTextoMemoAutorizacion(registro);
+
+  // Evitar que se acumulen ventanas de vista previa.
+  document.getElementById('raMemoVistaPrevia')?.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'raMemoVistaPrevia';
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    background:rgba(2,8,23,.88);
+    backdrop-filter:blur(7px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+    box-sizing:border-box;
+  `;
+
+  overlay.innerHTML = `
+    <div style="
+      width:min(760px,100%);
+      max-height:92vh;
+      overflow:auto;
+      background:#0b1c31;
+      border:1px solid #22d3ee;
+      border-radius:16px;
+      box-shadow:0 0 35px #0891b244;
+      padding:22px;
+      box-sizing:border-box;
+    ">
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:12px;
+        margin-bottom:18px;
+      ">
+        <div>
+          <div style="
+            color:#67e8f9;
+            font-size:11px;
+            font-weight:800;
+            letter-spacing:1.5px;
+          ">
+            COORDINACIÓN ACADÉMICA
+          </div>
+
+          <div style="
+            color:#f8fafc;
+            font-size:19px;
+            font-weight:800;
+            margin-top:5px;
+          ">
+            Vista previa del memorando
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="raMemoCerrar"
+          style="
+            background:#172b42;
+            color:#cbd5e1;
+            border:1px solid #36536f;
+            border-radius:8px;
+            padding:8px 12px;
+            cursor:pointer;
+            font-size:18px;
+          "
+        >×</button>
+      </div>
+
+      <div style="
+        background:#f8fafc;
+        color:#172033;
+        border-radius:10px;
+        padding:30px;
+        min-height:350px;
+        box-sizing:border-box;
+      ">
+        <div style="
+          text-align:center;
+          font-size:12px;
+          font-weight:800;
+          letter-spacing:.5px;
+          line-height:1.7;
+          padding-bottom:16px;
+          border-bottom:2px solid #0e7490;
+        ">
+          ESCUELA DE INGLÉS Y FONÉTICA CLÍNICA JOTAVALENZUELA
+          <br>
+          COORDINACIÓN ACADÉMICA
+        </div>
+
+        <div style="
+          text-align:center;
+          font-size:17px;
+          font-weight:900;
+          margin:22px 0;
+          letter-spacing:1px;
+        ">
+          MEMORANDO ACADÉMICO
+        </div>
+
+        <div style="
+          white-space:pre-wrap;
+          font-family:Arial,sans-serif;
+          font-size:13px;
+          line-height:1.75;
+          overflow-wrap:anywhere;
+        ">${escaparHTML(textoMemo)}</div>
+      </div>
+
+      <div style="
+        margin-top:14px;
+        padding:12px;
+        background:#10243b;
+        border:1px solid #285477;
+        border-radius:9px;
+        color:#bae6fd;
+        font-size:11px;
+        line-height:1.6;
+      ">
+        <strong>Vista previa:</strong>
+        este documento todavía no ha sido emitido.
+        El número correlativo se asignará únicamente al registrar
+        formalmente su emisión.
+      </div>
+
+      <div style="
+        display:flex;
+        justify-content:flex-end;
+        margin-top:16px;
+      ">
+        <button
+          type="button"
+          id="raMemoCerrarInferior"
+          style="
+            background:#164e63;
+            color:#ecfeff;
+            border:1px solid #22d3ee;
+            border-radius:8px;
+            padding:10px 18px;
+            font-weight:800;
+            cursor:pointer;
+          "
+        >
+          CERRAR VISTA PREVIA
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  function cerrarVistaPrevia() {
+    overlay.remove();
+  }
+
+  overlay.querySelector('#raMemoCerrar')
+    .addEventListener('click', cerrarVistaPrevia);
+
+  overlay.querySelector('#raMemoCerrarInferior')
+    .addEventListener('click', cerrarVistaPrevia);
+
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) {
+      cerrarVistaPrevia();
+    }
+  });
+}
 
   // ------------------------------------------------------------
   // 9. HISTORIAL DE DESBLOQUEOS
@@ -30592,13 +30871,44 @@ function actualizarSeleccionDesbloqueo() {
                             </div>
                           </div>
 
-                          <div>
+                                                 <div>
                             <span style="color:#64748b;">Autorizado por</span>
                             <div style="margin-top:4px;">
                               ${escaparHTML(registro.administrador || '—')}
                             </div>
                           </div>
                         </div>
+
+                        ${estado.clave === 'pendiente_vencido' ? `
+                          <div style="
+                            display:flex;
+                            justify-content:flex-end;
+                            margin-top:14px;
+                            padding-top:10px;
+                            border-top:1px solid #1e3a5f;
+                          ">
+                            <button
+                              type="button"
+                              class="ra-btn-memorando"
+                              data-ra-memo-grupo="${escaparHTML(registro.grupoId || '')}"
+                              data-ra-memo-tipo="${escaparHTML(registro.tipo || '')}"
+                              data-ra-memo-fecha="${escaparHTML(registro.fecha || '')}"
+                              data-ra-memo-evento="${escaparHTML(registro.eventId || '')}"
+                              style="
+                                background:linear-gradient(135deg,#164e63,#0e7490);
+                                color:#ecfeff;
+                                border:1px solid #22d3ee;
+                                border-radius:8px;
+                                padding:9px 14px;
+                                font-size:11px;
+                                font-weight:800;
+                                cursor:pointer;
+                              "
+                            >
+                              ▤ PREPARAR MEMORANDO
+                            </button>
+                          </div>
+                        ` : ''}
                       </div>
                     `;
                   }).join('')}
@@ -30657,6 +30967,37 @@ function actualizarSeleccionDesbloqueo() {
 
     buscar.addEventListener('input', aplicarFiltros);
     filtro.addEventListener('change', aplicarFiltros);
+
+    // Abrir la vista previa del memorando académico.
+    cont.querySelectorAll('.ra-btn-memorando').forEach(boton => {
+      boton.addEventListener('click', () => {
+        const registro = (state.eventUnlockAudit || []).find(item =>
+          item.grupoId === boton.dataset.raMemoGrupo &&
+          item.tipo === boton.dataset.raMemoTipo &&
+          item.fecha === boton.dataset.raMemoFecha &&
+          String(item.eventId || '') ===
+            String(boton.dataset.raMemoEvento || '')
+        );
+
+        if (!registro) {
+          alert('No se encontró la autorización correspondiente.');
+          return;
+        }
+
+        const estadoActual = obtenerEstadoAutorizacion(registro);
+
+        if (estadoActual.clave !== 'pendiente_vencido') {
+          alert(
+            'Este evento ya no tiene el estado Pendiente vencido. ' +
+            'Actualiza el historial antes de continuar.'
+          );
+          renderHistorialDesbloqueos();
+          return;
+        }
+
+        abrirVistaPreviaMemoAutorizacion(registro);
+      });
+    });
   }
 
 
