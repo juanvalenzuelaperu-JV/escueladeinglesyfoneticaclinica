@@ -1108,40 +1108,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     0 0 15px rgba(14, 165, 233, .08);
 }
 
-#adm-panel-desbloqueo_eventos .unlock-filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-
-#adm-panel-desbloqueo_eventos .unlock-filter-field label {
-  color: #67e8f9;
-  font-size: .69rem;
-  font-weight: 900;
-  letter-spacing: .09em;
-}
-
-#adm-panel-desbloqueo_eventos .unlock-filter-field select,
-#adm-panel-desbloqueo_eventos .unlock-filter-field input {
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-  padding: 9px 11px;
-  border: 1px solid rgba(56, 189, 248, .42);
-  border-radius: 8px;
-  background: #071a2e;
-  color: #e0f2fe;
-  outline: none;
-  box-shadow: inset 0 0 10px rgba(14, 165, 233, .06);
-}
-
-#adm-panel-desbloqueo_eventos .unlock-filter-field select:focus,
-#adm-panel-desbloqueo_eventos .unlock-filter-field input:focus {
-  border-color: #67e8f9;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, .13);
-}
-
 @media (max-width: 850px) {
   #adm-panel-desbloqueo_eventos .unlock-filters {
     grid-template-columns: 1fr 1fr;
@@ -1197,12 +1163,27 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 }
 
 #adm-panel-desbloqueo_eventos .unlock-table tbody tr:hover {
-  background: rgba(14, 116, 194, .15);
+  background: linear-gradient(
+    90deg,
+    rgba(14, 116, 194, .22),
+    rgba(8, 47, 73, .32)
+  );
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, .06);
 }
 
 #adm-panel-desbloqueo_eventos .unlock-table tbody tr:has(input:checked) {
-  background: rgba(8, 145, 178, .16);
-  box-shadow: inset 3px 0 var(--unlock-cyan);
+  background: linear-gradient(
+    90deg,
+    rgba(8, 145, 178, .24),
+    rgba(8, 47, 73, .38)
+  );
+  box-shadow:
+    inset 3px 0 #38bdf8,
+    inset 0 0 18px rgba(56, 189, 248, .08);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table td {
+  vertical-align: middle;
 }
 
 #adm-panel-desbloqueo_eventos .unlock-table input[type="checkbox"] {
@@ -1225,12 +1206,24 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   font-weight: 800;
 }
 
-#adm-panel-desbloqueo_eventos .unlock-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 18px;
+
+/* FILTROS HOLOGRÁFICOS */
+#adm-panel-desbloqueo_eventos .unlock-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.4fr;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(56, 189, 248, .3);
+  border-radius: 13px;
+  background: linear-gradient(
+    135deg,
+    rgba(7, 26, 46, .96),
+    rgba(8, 47, 73, .72)
+  );
+  box-shadow:
+    inset 0 0 18px rgba(14, 165, 233, .07),
+    0 0 15px rgba(14, 165, 233, .08);
 }
 
 #adm-panel-desbloqueo_eventos .unlock-primary {
@@ -1285,7 +1278,101 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   box-shadow: 0 0 0 3px rgba(56, 189, 248, .12);
   outline: none;
 }
+/* CAMPOS HOLOGRÁFICOS DEL CENTRO DE AUTORIZACIÓN */
+#adm-panel-desbloqueo_eventos .unlock-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
 
+#adm-panel-desbloqueo_eventos .unlock-filter-field label {
+  color: #7dd3fc;
+  font-size: .72rem;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-shadow: 0 0 8px rgba(56, 189, 248, .35);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field select,
+#adm-panel-desbloqueo_eventos .unlock-filter-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 189, 248, .38);
+  border-radius: 8px;
+  background: linear-gradient(135deg, #071a2e, #0b2942);
+  color: #e0f2fe;
+  font-size: .86rem;
+  outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field select:focus,
+#adm-panel-desbloqueo_eventos .unlock-filter-field input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, .13),
+              0 0 14px rgba(56, 189, 248, .12);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field input::placeholder {
+  color: #789bb5;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field input[type="date"] {
+  color-scheme: dark;
+}
+
+@media (max-width: 640px) {
+  #adm-panel-desbloqueo_eventos .unlock-filters {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 13px;
+  }
+}
+/* HISTORIAL HOLOGRÁFICO DE AUTORIZACIONES */
+#adm-panel-desbloqueo_eventos #unlockHistorial {
+  margin-top: 18px;
+}
+
+#adm-panel-desbloqueo_eventos #unlockHistorial .tabla-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(56, 189, 248, .28) !important;
+  border-radius: 12px;
+  background: rgba(3, 15, 29, .78);
+  box-shadow:
+    inset 0 0 20px rgba(14, 165, 233, .05),
+    0 0 16px rgba(14, 165, 233, .06) !important;
+}
+
+#adm-panel-desbloqueo_eventos #unlockHistorial table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#adm-panel-desbloqueo_eventos #unlockHistorial thead th {
+  padding: 13px 14px;
+  color: #8bdcff;
+  background: rgba(14, 58, 91, .78);
+  border-bottom: 1px solid rgba(56, 189, 248, .28);
+  font-size: .72rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+#adm-panel-desbloqueo_eventos #unlockHistorial tbody td {
+  padding: 13px 14px;
+  color: #dceeff;
+  border-bottom: 1px solid rgba(148, 190, 220, .12);
+  font-size: .82rem;
+  vertical-align: middle;
+}
+
+#adm-panel-desbloqueo_eventos #unlockHistorial tbody tr:hover {
+  background: rgba(14, 116, 194, .16);
+}
 @media (max-width: 640px) {
   #adm-panel-desbloqueo_eventos {
     padding: 8px;
@@ -1298,6 +1385,23 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   #adm-panel-desbloqueo_eventos .unlock-heading h3 {
     font-size: .92rem;
   }
+ /* DISTRIBUCIÓN DE LA BARRA DE SELECCIÓN EN MÓVILES */
+#adm-panel-desbloqueo_eventos .unlock-toolbar {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 9px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-counter {
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-status {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.5;
+}
 
   #adm-panel-desbloqueo_eventos .unlock-actions {
     justify-content: stretch;
