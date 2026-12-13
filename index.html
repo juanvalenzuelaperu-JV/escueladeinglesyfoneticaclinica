@@ -1089,6 +1089,70 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   flex-wrap: wrap;
   margin-bottom: 15px;
 }
+/* FILTROS HOLOGRÁFICOS */
+#adm-panel-desbloqueo_eventos .unlock-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.4fr;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(56, 189, 248, .3);
+  border-radius: 13px;
+  background: linear-gradient(
+    135deg,
+    rgba(7, 26, 46, .96),
+    rgba(8, 47, 73, .72)
+  );
+  box-shadow:
+    inset 0 0 18px rgba(14, 165, 233, .07),
+    0 0 15px rgba(14, 165, 233, .08);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field label {
+  color: #67e8f9;
+  font-size: .69rem;
+  font-weight: 900;
+  letter-spacing: .09em;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field select,
+#adm-panel-desbloqueo_eventos .unlock-filter-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid rgba(56, 189, 248, .42);
+  border-radius: 8px;
+  background: #071a2e;
+  color: #e0f2fe;
+  outline: none;
+  box-shadow: inset 0 0 10px rgba(14, 165, 233, .06);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-filter-field select:focus,
+#adm-panel-desbloqueo_eventos .unlock-filter-field input:focus {
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, .13);
+}
+
+@media (max-width: 850px) {
+  #adm-panel-desbloqueo_eventos .unlock-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  #adm-panel-desbloqueo_eventos .unlock-filters {
+    grid-template-columns: 1fr;
+  }
+}
 
 #adm-panel-desbloqueo_eventos .unlock-counter {
   color: var(--unlock-cyan);
@@ -1170,20 +1234,38 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 }
 
 #adm-panel-desbloqueo_eventos .unlock-primary {
-  background: linear-gradient(110deg, #0369a1, #0891b2);
-  color: white;
-  border: 1px solid rgba(103, 232, 249, .65);
-  box-shadow: 0 0 18px rgba(14, 165, 233, .18);
+  min-height: 68px;
+  min-width: 235px;
+  padding: 15px 25px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #047857, #059669, #10b981);
+  color: #ffffff;
+  border: 1px solid #6ee7b7;
+  font-weight: 900;
+  font-size: .96rem;
+  letter-spacing: .03em;
+  text-shadow: 0 0 8px rgba(255,255,255,.4);
+  box-shadow:
+    0 0 12px rgba(16,185,129,.65),
+    0 0 28px rgba(16,185,129,.35),
+    inset 0 0 16px rgba(167,243,208,.18);
+  transition: all .25s ease;
 }
 
 #adm-panel-desbloqueo_eventos .unlock-primary:hover:not(:disabled) {
-  background: linear-gradient(110deg, #0284c7, #06b6d4);
-  box-shadow: 0 0 24px rgba(56, 189, 248, .3);
+  background: linear-gradient(135deg, #059669, #10b981, #34d399);
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 18px rgba(16,185,129,.85),
+    0 0 38px rgba(16,185,129,.5),
+    inset 0 0 20px rgba(255,255,255,.2);
 }
 
 #adm-panel-desbloqueo_eventos .unlock-primary:disabled {
   opacity: .4;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 #adm-panel-desbloqueo_eventos .unlock-console label {
@@ -29042,6 +29124,7 @@ function crearPanelDesbloqueos() {
         </div>
       </div>
 
+
       <div class="unlock-toolbar">
         <div class="unlock-counter" id="unlockSeleccionadosCount">
           0 EVENTOS SELECCIONADOS
@@ -29051,7 +29134,40 @@ function crearPanelDesbloqueos() {
         </span>
       </div>
 
+      <!-- FILTROS DEL CENTRO DE AUTORIZACIÓN -->
+      <div class="unlock-filters">
+
+        <div class="unlock-filter-field">
+          <label for="unlockFiltroGrupo">GRUPO</label>
+          <select id="unlockFiltroGrupo">
+            <option value="">Todos los grupos</option>
+          </select>
+        </div>
+
+        <div class="unlock-filter-field">
+          <label for="unlockFiltroTipo">TIPO DE EVENTO</label>
+          <select id="unlockFiltroTipo">
+            <option value="">Todos los eventos</option>
+          </select>
+        </div>
+
+        <div class="unlock-filter-field">
+          <label for="unlockFiltroFecha">FECHA</label>
+          <input type="date" id="unlockFiltroFecha">
+        </div>
+
+        <div class="unlock-filter-field unlock-filter-search">
+          <label for="unlockBuscarEvento">BUSCAR</label>
+          <input
+            type="search"
+            id="unlockBuscarEvento"
+            placeholder="Buscar evento o grupo...">
+        </div>
+
+      </div>
+
       <div class="unlock-table-wrap">
+
         <table class="unlock-table">
           <thead>
             <tr>
@@ -29168,31 +29284,43 @@ function crearPanelDesbloqueos() {
  
   let destinosDesbloqueo = [];
 
-  function actualizarSeleccionDesbloqueo() {
-    const tabla = document.getElementById('unlockEventosTabla');
-    const maestro = document.getElementById('unlockSeleccionarTodos');
-    const contador = document.getElementById('unlockSeleccionadosCount');
-    const boton = document.getElementById('btnCrearDesbloqueo');
+function actualizarSeleccionDesbloqueo() {
+  const tabla = document.getElementById('unlockEventosTabla');
+  const maestro = document.getElementById('unlockSeleccionarTodos');
+  const contador = document.getElementById('unlockSeleccionadosCount');
+  const boton = document.getElementById('btnCrearDesbloqueo');
 
-    if (!tabla || !maestro || !contador || !boton) return;
+  if (!tabla || !maestro || !contador || !boton) return;
 
-    const checks = [
-      ...tabla.querySelectorAll('.unlock-event-check')
-    ];
+  const checks = [
+    ...tabla.querySelectorAll('.unlock-event-check')
+  ];
 
-    const seleccionados = checks.filter(c => c.checked).length;
+  const visibles = checks.filter(check =>
+    !check.closest('tr').hidden
+  );
 
-    contador.textContent =
-      `${seleccionados} EVENTOS SELECCIONADOS`;
+  const seleccionados = checks.filter(check =>
+    check.checked
+  ).length;
 
-    boton.disabled = seleccionados === 0;
+  const seleccionadosVisibles = visibles.filter(check =>
+    check.checked
+  ).length;
 
-    maestro.checked =
-      checks.length > 0 && seleccionados === checks.length;
+  contador.textContent =
+    `${seleccionados} EVENTOS SELECCIONADOS`;
 
-    maestro.indeterminate =
-      seleccionados > 0 && seleccionados < checks.length;
-  }
+  boton.disabled = seleccionados === 0;
+
+  maestro.checked =
+    visibles.length > 0 &&
+    seleccionadosVisibles === visibles.length;
+
+  maestro.indeterminate =
+    seleccionadosVisibles > 0 &&
+    seleccionadosVisibles < visibles.length;
+}
 
   function llenarGruposDesbloqueo() {
     const tabla = document.getElementById('unlockEventosTabla');
@@ -29367,7 +29495,13 @@ function crearPanelDesbloqueos() {
         ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
 
       return `
-        <tr>
+        <tr
+          data-unlock-grupo="${escaparHTML(ev.grupoId)}"
+          data-unlock-tipo="${escaparHTML(ev.tipo)}"
+          data-unlock-fecha="${escaparHTML(ev.fecha)}"
+          data-unlock-busqueda="${escaparHTML(
+            `${ev.grupoNombre} ${etiqueta} ${ev.nombre || ''} ${ev.fecha}`
+          ).toLowerCase()}">
           <td style="text-align:center;">
             <input
               type="checkbox"
@@ -29397,11 +29531,114 @@ function crearPanelDesbloqueos() {
       `;
     }).join('');
 
-    // Seleccionar o deseleccionar todos.
+    // ------------------------------------------------------------
+    // FILTROS DEL CENTRO DE AUTORIZACIÓN
+    // ------------------------------------------------------------
+
+    const filtroGrupo = document.getElementById('unlockFiltroGrupo');
+    const filtroTipo = document.getElementById('unlockFiltroTipo');
+    const filtroFecha = document.getElementById('unlockFiltroFecha');
+    const buscarEvento = document.getElementById('unlockBuscarEvento');
+
+    // Conservar los filtros elegidos si siguen disponibles.
+    const grupoAnterior = filtroGrupo?.value || '';
+    const tipoAnterior = filtroTipo?.value || '';
+
+    if (filtroGrupo) {
+      const gruposFiltro = [
+        ...new Map(
+          destinosDesbloqueo.map(ev => [
+            ev.grupoId,
+            ev.grupoNombre
+          ])
+        ).entries()
+      ];
+
+      filtroGrupo.innerHTML =
+        '<option value="">Todos los grupos</option>' +
+        gruposFiltro.map(([id, nombre]) => `
+          <option value="${escaparHTML(id)}">
+            ${escaparHTML(nombre)}
+          </option>
+        `).join('');
+
+      if (gruposFiltro.some(([id]) => id === grupoAnterior)) {
+        filtroGrupo.value = grupoAnterior;
+      }
+    }
+
+    if (filtroTipo) {
+      const tiposFiltro = [
+        ...new Map(
+          destinosDesbloqueo.map(ev => [
+            ev.tipo,
+            ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo
+          ])
+        ).entries()
+      ];
+
+      filtroTipo.innerHTML =
+        '<option value="">Todos los eventos</option>' +
+        tiposFiltro.map(([tipo, nombre]) => `
+          <option value="${escaparHTML(tipo)}">
+            ${escaparHTML(nombre)}
+          </option>
+        `).join('');
+
+      if (tiposFiltro.some(([tipo]) => tipo === tipoAnterior)) {
+        filtroTipo.value = tipoAnterior;
+      }
+    }
+
+    // Aplicar los cuatro filtros sin reconstruir las filas.
+    function aplicarFiltrosDesbloqueo() {
+      const grupo = filtroGrupo?.value || '';
+      const tipo = filtroTipo?.value || '';
+      const fecha = filtroFecha?.value || '';
+      const busqueda = (buscarEvento?.value || '')
+        .trim()
+        .toLowerCase();
+
+      tabla.querySelectorAll('tr[data-unlock-grupo]')
+        .forEach(fila => {
+          const coincide =
+            (!grupo || fila.dataset.unlockGrupo === grupo) &&
+            (!tipo || fila.dataset.unlockTipo === tipo) &&
+            (!fecha || fila.dataset.unlockFecha === fecha) &&
+            (!busqueda ||
+              (fila.dataset.unlockBusqueda || '').includes(busqueda));
+
+          fila.hidden = !coincide;
+        });
+    }
+
+    if (filtroGrupo) {
+      filtroGrupo.onchange = aplicarFiltrosDesbloqueo;
+    }
+
+    if (filtroTipo) {
+      filtroTipo.onchange = aplicarFiltrosDesbloqueo;
+    }
+
+    if (filtroFecha) {
+      filtroFecha.onchange = aplicarFiltrosDesbloqueo;
+    }
+
+    if (buscarEvento) {
+      buscarEvento.oninput = aplicarFiltrosDesbloqueo;
+    }
+
+    aplicarFiltrosDesbloqueo();
+
+    // Seleccionar únicamente los eventos visibles.
     maestro.onchange = () => {
       tabla.querySelectorAll('.unlock-event-check')
         .forEach(check => {
-          check.checked = maestro.checked;
+          const fila = check.closest('tr');
+
+          if (!fila.hidden) {
+            check.checked = maestro.checked;
+          }
         });
 
       actualizarSeleccionDesbloqueo();
