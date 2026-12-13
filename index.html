@@ -1014,6 +1014,218 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 }
 .mapa-proyeccion h4 { color: var(--azul); font-size: 1.1rem; margin-bottom: 8px; font-weight: 800;}
 .mapa-proyeccion p { color: var(--slate-medio); font-size: .95rem; line-height: 1.6; }
+ 
+/* =====================================================
+   HOLOGRAPHIC COMMAND · DESBLOQUEO MULTIPLE DE EVENTOS
+   Estilos exclusivos del panel administrativo
+   ===================================================== */
+
+#adm-panel-desbloqueo_eventos {
+  --unlock-bg: #061426;
+  --unlock-panel: rgba(10, 31, 55, .94);
+  --unlock-blue: #38bdf8;
+  --unlock-cyan: #67e8f9;
+  --unlock-white: #eaf6ff;
+  --unlock-muted: #91abc4;
+  color: var(--unlock-white);
+  padding: 12px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(14, 116, 194, .22), transparent 55%),
+    linear-gradient(145deg, #07182c, #030b17 75%);
+  border: 1px solid rgba(56, 189, 248, .28);
+  box-shadow: inset 0 0 45px rgba(14, 116, 194, .08),
+              0 14px 38px rgba(2, 8, 23, .2);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-console {
+  background: var(--unlock-panel);
+  border: 1px solid rgba(56, 189, 248, .25);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: inset 0 0 24px rgba(56, 189, 248, .035);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-heading-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(103, 232, 249, .55);
+  border-radius: 13px;
+  color: var(--unlock-cyan);
+  font-size: 1.5rem;
+  background: rgba(8, 145, 178, .13);
+  box-shadow: 0 0 18px rgba(56, 189, 248, .14);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-heading h3 {
+  color: var(--unlock-white);
+  font-size: 1.08rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-heading p {
+  color: var(--unlock-muted);
+  font-size: .82rem;
+  margin-top: 3px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-counter {
+  color: var(--unlock-cyan);
+  font-weight: 800;
+  font-size: .88rem;
+  letter-spacing: .04em;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(56, 189, 248, .22);
+  border-radius: 12px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  background: rgba(3, 15, 29, .72);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table th {
+  padding: 13px 14px;
+  text-align: left;
+  color: #8bdcff;
+  background: rgba(14, 58, 91, .75);
+  font-size: .73rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(56, 189, 248, .25);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table td {
+  padding: 13px 14px;
+  color: #dceeff;
+  font-size: .85rem;
+  border-bottom: 1px solid rgba(148, 190, 220, .10);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table tbody tr {
+  transition: background .2s, box-shadow .2s;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table tbody tr:hover {
+  background: rgba(14, 116, 194, .15);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table tbody tr:has(input:checked) {
+  background: rgba(8, 145, 178, .16);
+  box-shadow: inset 3px 0 var(--unlock-cyan);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-table input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 30px;
+  color: #fbbf24;
+  background: rgba(217, 119, 6, .13);
+  border: 1px solid rgba(251, 191, 36, .3);
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-primary {
+  background: linear-gradient(110deg, #0369a1, #0891b2);
+  color: white;
+  border: 1px solid rgba(103, 232, 249, .65);
+  box-shadow: 0 0 18px rgba(14, 165, 233, .18);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-primary:hover:not(:disabled) {
+  background: linear-gradient(110deg, #0284c7, #06b6d4);
+  box-shadow: 0 0 24px rgba(56, 189, 248, .3);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-primary:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-console label {
+  color: #b9d8ee;
+}
+
+#adm-panel-desbloqueo_eventos .unlock-console input:not([type="checkbox"]),
+#adm-panel-desbloqueo_eventos .unlock-console textarea {
+  background: #071a2e;
+  color: white;
+  border-color: rgba(56, 189, 248, .3);
+}
+
+#adm-panel-desbloqueo_eventos .unlock-console input:focus,
+#adm-panel-desbloqueo_eventos .unlock-console textarea:focus {
+  border-color: var(--unlock-cyan);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, .12);
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  #adm-panel-desbloqueo_eventos {
+    padding: 8px;
+  }
+
+  #adm-panel-desbloqueo_eventos .unlock-console {
+    padding: 14px;
+  }
+
+  #adm-panel-desbloqueo_eventos .unlock-heading h3 {
+    font-size: .92rem;
+  }
+
+  #adm-panel-desbloqueo_eventos .unlock-actions {
+    justify-content: stretch;
+  }
+
+  #adm-panel-desbloqueo_eventos .unlock-actions button {
+    width: 100%;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -28797,369 +29009,459 @@ document.querySelectorAll(
   // 6. INTERFAZ ADMINISTRATIVA
   // ------------------------------------------------------------
 
-  function crearPanelDesbloqueos() {
-    const admin = document.getElementById('tal-panel-admin');
-    if (!admin) return;
 
-    const nav = admin.querySelector('.dash-tabs.sub-tabs');
-    if (!nav) return;
+function crearPanelDesbloqueos() {
+  const admin = document.getElementById('tal-panel-admin');
+  if (!admin) return;
 
-    if (document.getElementById('adm-panel-desbloqueo_eventos')) return;
+  const nav = admin.querySelector('.dash-tabs.sub-tabs');
+  if (!nav) return;
 
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.className = 'dash-tab';
-    tab.dataset.admtab = 'desbloqueo_eventos';
-    tab.textContent = '🔓 Desbloqueo de eventos extemporáneos';
+  if (document.getElementById('adm-panel-desbloqueo_eventos')) return;
 
-    nav.appendChild(tab);
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.className = 'dash-tab';
+  tab.dataset.admtab = 'desbloqueo_eventos';
+  tab.textContent = '🔓 Desbloqueo de eventos';
 
-    const panel = document.createElement('div');
-    panel.className = 'panel';
-    panel.id = 'adm-panel-desbloqueo_eventos';
+  nav.appendChild(tab);
 
-    panel.innerHTML = `
-      <div style="max-width:1100px;margin:auto;">
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.id = 'adm-panel-desbloqueo_eventos';
 
-        <div style="
-          background:#eff6ff;
-          border:1px solid #bfdbfe;
-          border-radius:12px;
-          padding:18px;
-          margin-bottom:20px;
-        ">
-          <h3 style="margin:0 0 8px;color:#1e40af;">
-            🔓 Desbloqueo de eventos extemporáneos
-          </h3>
-          <p style="margin:0;color:#334155;font-size:.9rem;">
-            Autoriza temporalmente el registro o la edición de
-            evaluaciones y asistencia que ya quedaron fuera del
-            horario regular del grupo.
-          </p>
+  panel.innerHTML = `
+    <div class="unlock-console">
+
+      <div class="unlock-heading">
+        <div class="unlock-heading-icon">⌘</div>
+        <div>
+          <h3>Centro de autorización</h3>
+          <p>Control de eventos académicos extemporáneos</p>
+        </div>
+      </div>
+
+      <div class="unlock-toolbar">
+        <div class="unlock-counter" id="unlockSeleccionadosCount">
+          0 EVENTOS SELECCIONADOS
+        </div>
+        <span class="unlock-status">
+          ● PENDIENTES DE AUTORIZACIÓN
+        </span>
+      </div>
+
+      <div class="unlock-table-wrap">
+        <table class="unlock-table">
+          <thead>
+            <tr>
+              <th style="width:48px;text-align:center;">
+                <input
+                  type="checkbox"
+                  id="unlockSeleccionarTodos"
+                  aria-label="Seleccionar todos los eventos">
+              </th>
+              <th>Fecha</th>
+              <th>Evento</th>
+              <th>Grupo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="unlockEventosTabla">
+            <tr>
+              <td colspan="5" style="text-align:center;">
+                Preparando lista de eventos...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tform-grid" style="margin-top:20px;">
+
+        <div class="campo">
+          <label for="unlockVencimiento">
+            Nuevo límite de acceso
+          </label>
+          <input type="datetime-local" id="unlockVencimiento">
         </div>
 
-        <div class="tform admin-form">
-          <h4>➕ Crear autorización de desbloqueo</h4>
-
-          <div class="tform-grid">
-
-            <div class="campo">
-              <label>Grupo</label>
-              <select id="unlockGrupo">
-                <option value="">Selecciona un grupo...</option>
-              </select>
-            </div>
-
-            <div class="campo">
-              <label>Evento que se desbloqueará</label>
-              <select id="unlockEvento" disabled>
-                <option value="">Primero selecciona un grupo...</option>
-              </select>
-            </div>
-
-            <div class="campo">
-              <label>Nuevo límite de acceso</label>
-              <input type="datetime-local" id="unlockVencimiento">
-            </div>
-
-            <div class="campo completo">
-              <label>Motivo de la autorización</label>
-              <textarea id="unlockMotivo" rows="3"
-                placeholder="Ej.: El docente tuvo inconvenientes para registrar las notas..."></textarea>
-            </div>
-
-            <div class="campo completo">
-              <div class="tform-acciones">
-                <button type="button" class="btn btn-verde btn-mini"
-                  id="btnCrearDesbloqueo">
-                  🔓 Autorizar desbloqueo
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        <div style="margin-top:24px;">
-          <h4 style="color:var(--slate);margin-bottom:12px;">
-            📋 Autorizaciones e historial
-          </h4>
-          <div id="unlockHistorial"></div>
+        <div class="campo completo">
+          <label for="unlockMotivo">
+            Motivo de la autorización
+          </label>
+          <textarea
+            id="unlockMotivo"
+            rows="3"
+            placeholder="Describe el motivo de esta autorización...">
+          </textarea>
         </div>
 
       </div>
-    `;
 
-    admin.appendChild(panel);
+      <div class="unlock-actions">
+        <button
+          type="button"
+          class="btn btn-verde btn-mini unlock-primary"
+          id="btnCrearDesbloqueo"
+          disabled>
+          🔓 Desbloquear seleccionados
+        </button>
+      </div>
 
-    // Activar la navegación del nuevo subtab.
-    tab.addEventListener('click', () => {
-      admin.querySelectorAll('[data-admtab]').forEach(t =>
-        t.classList.remove('activo')
-      );
+    </div>
 
-      admin.querySelectorAll('.panel').forEach(p =>
-        p.classList.remove('activo')
-      );
+    <!-- Compatibilidad temporal con la lógica anterior -->
+    <div hidden aria-hidden="true">
+      <select id="unlockGrupo">
+        <option value="">Selecciona un grupo...</option>
+      </select>
+      <select id="unlockEvento">
+        <option value="">Selecciona un evento...</option>
+      </select>
+    </div>
 
-      tab.classList.add('activo');
-      panel.classList.add('activo');
+    <div class="unlock-console" style="margin-top:24px;">
+      <div class="unlock-heading">
+        <div class="unlock-heading-icon">▤</div>
+        <div>
+          <h3>Registro de autorizaciones</h3>
+          <p>Historial y trazabilidad de los desbloqueos</p>
+        </div>
+      </div>
+      <div id="unlockHistorial"></div>
+    </div>
+  `;
 
-      llenarGruposDesbloqueo();
-      renderHistorialDesbloqueos();
-    });
+  admin.appendChild(panel);
 
-    document.getElementById('unlockGrupo')
-      .addEventListener('change', llenarEventosDesbloqueo);
+  tab.addEventListener('click', () => {
+    admin.querySelectorAll('[data-admtab]').forEach(t =>
+      t.classList.remove('activo')
+    );
 
-    document.getElementById('btnCrearDesbloqueo')
-      .addEventListener('click', guardarDesbloqueo);
+    admin.querySelectorAll('.panel').forEach(p =>
+      p.classList.remove('activo')
+    );
+
+    tab.classList.add('activo');
+    panel.classList.add('activo');
 
     llenarGruposDesbloqueo();
-  }
+    renderHistorialDesbloqueos();
+  });
+
+  document.getElementById('unlockGrupo')
+    .addEventListener('change', llenarEventosDesbloqueo);
+
+  document.getElementById('btnCrearDesbloqueo')
+    .addEventListener('click', guardarDesbloqueo);
+
+  llenarGruposDesbloqueo();
+}
+
 
   // ------------------------------------------------------------
   // 7. SELECTORES ADMINISTRATIVOS
   // ------------------------------------------------------------
 
+ 
   let destinosDesbloqueo = [];
 
+  function actualizarSeleccionDesbloqueo() {
+    const tabla = document.getElementById('unlockEventosTabla');
+    const maestro = document.getElementById('unlockSeleccionarTodos');
+    const contador = document.getElementById('unlockSeleccionadosCount');
+    const boton = document.getElementById('btnCrearDesbloqueo');
+
+    if (!tabla || !maestro || !contador || !boton) return;
+
+    const checks = [
+      ...tabla.querySelectorAll('.unlock-event-check')
+    ];
+
+    const seleccionados = checks.filter(c => c.checked).length;
+
+    contador.textContent =
+      `${seleccionados} EVENTOS SELECCIONADOS`;
+
+    boton.disabled = seleccionados === 0;
+
+    maestro.checked =
+      checks.length > 0 && seleccionados === checks.length;
+
+    maestro.indeterminate =
+      seleccionados > 0 && seleccionados < checks.length;
+  }
+
   function llenarGruposDesbloqueo() {
-    const sel = document.getElementById('unlockGrupo');
-    if (!sel) return;
+    const tabla = document.getElementById('unlockEventosTabla');
+    const maestro = document.getElementById('unlockSeleccionarTodos');
 
-    const actual = sel.value;
+    if (!tabla || !maestro) return;
 
-    sel.innerHTML = '<option value="">Selecciona un grupo...</option>';
+    destinosDesbloqueo = [];
+    maestro.checked = false;
+    maestro.indeterminate = false;
 
-    (state.groups || []).filter(g => !g.cerrado).forEach(g => {
-      const op = document.createElement('option');
-      op.value = g.id;
-      op.textContent =
-        `${g.nombre || g.programa || g.id}` +
-        `${g.horario ? ' · ' + g.horario : ''}`;
+    const hoy = fechaLocalISO();
+    const grupos = (state.groups || []).filter(g =>
+      g && !g.cerrado && g.id
+    );
 
-      sel.appendChild(op);
-    });
+    grupos.forEach(grupo => {
+      const gid = grupo.id;
+      const grupoNombre =
+        grupo.nombre || grupo.programa || gid;
 
-    if (actual && obtenerGrupo(actual)) sel.value = actual;
+      const codigosAlumnos = grupo.studentCodes || [];
 
-    llenarEventosDesbloqueo();
-  }
+      // Sin alumnos identificados no se ofrecen eventos.
+      if (!codigosAlumnos.length) return;
 
+      const eventos = [];
 
-function llenarEventosDesbloqueo() {
-  const gid = document.getElementById('unlockGrupo')?.value;
-  const sel = document.getElementById('unlockEvento');
-  if (!sel) return;
+      // 1. Evaluaciones calendarizadas y criterios personalizados.
+      Object.keys(state.calendarEvents || {}).forEach(fecha => {
+        (state.calendarEvents[fecha] || []).forEach(ev => {
 
-  sel.innerHTML = '';
-  destinosDesbloqueo = [];
+          const esPersonalizado = (state.customCriterios || [])
+            .some(c => c.id === ev.tipo);
 
-  if (!gid) {
-    sel.disabled = true;
-    sel.innerHTML =
-      '<option value="">Primero selecciona un grupo...</option>';
-    return;
-  }
+          if (
+            ev.grupoId === gid &&
+            (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
+          ) {
+            eventos.push({
+              grupoId: gid,
+              grupoNombre,
+              tipo: ev.tipo,
+              fecha,
+              eventId: ev.id || '',
+              nombre: ev.nombre || ETIQUETAS[ev.tipo] || ev.tipo
+            });
+          }
+        });
+      });
 
-  const eventos = [];
-
-  // 1. Evaluaciones calendarizadas, incluidos criterios personalizados.
-  Object.keys(state.calendarEvents || {}).forEach(fecha => {
-    (state.calendarEvents[fecha] || []).forEach(ev => {
-
-      const esPersonalizado = (state.customCriterios || [])
-        .some(c => c.id === ev.tipo);
-
-      if (
-        ev.grupoId === gid &&
-        (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
-      ) {
+      // 2. Días de asistencia calendarizados.
+      obtenerFechasClase(gid).forEach(fecha => {
         eventos.push({
-          tipo: ev.tipo,
+          grupoId: gid,
+          grupoNombre,
+          tipo: 'attendance',
           fecha,
-          eventId: ev.id || '',
-          nombre: ev.nombre || ETIQUETAS[ev.tipo] || ev.tipo
+          eventId: '',
+          nombre: 'Asistencia diaria'
+        });
+      });
+
+      // 3. Determinar si una evaluación tiene alumnos pendientes.
+      function tieneNotaRegistrada(ev) {
+        const criterio = ev.tipo === 'online_workbook'
+          ? 'online_homework'
+          : ev.tipo;
+
+        const asignaciones = (state.assignments || []).filter(a => {
+          if (a.grupoId !== gid) return false;
+
+          if (
+            ev.eventId &&
+            (
+              a.calendarEventId === ev.eventId ||
+              a.id === `asg_${gid}_${ev.eventId}`
+            )
+          ) {
+            return true;
+          }
+
+          return (
+            a.fechaInicio === ev.fecha &&
+            a.criterio === criterio &&
+            (!a.nombre || a.nombre === ev.nombre)
+          );
+        });
+
+        const ids = new Set(asignaciones.map(a => a.id));
+
+        if (ev.eventId) {
+          ids.add(`asg_${gid}_${ev.eventId}`);
+        }
+
+        const grades = state.grades || {};
+
+        return codigosAlumnos.some(codigo => {
+          const notasAlumno = grades[codigo];
+
+          const tieneNota = notasAlumno &&
+            [...ids].some(id =>
+              notasAlumno[id] !== undefined &&
+              notasAlumno[id] !== null &&
+              notasAlumno[id] !== ''
+            );
+
+          return !tieneNota;
         });
       }
-    });
-  });
 
-  // 2. Días de asistencia calendarizados.
-  obtenerFechasClase(gid).forEach(fecha => {
-    eventos.push({
-      tipo: 'attendance',
-      fecha,
-      eventId: '',
-      nombre: 'Asistencia diaria'
-    });
-  });
+      // 4. Conservar únicamente eventos pasados y pendientes.
+      const eventosPendientes = eventos.filter(ev => {
 
-  // 3. Comprobar si una evaluación específica tiene alguna nota.
-  function tieneNotaRegistrada(ev) {
-    const criterio = ev.tipo === 'online_workbook'
-      ? 'online_homework'
-      : ev.tipo;
+        if (ev.fecha >= hoy) return false;
 
-    const asignaciones = (state.assignments || []).filter(a => {
-      if (a.grupoId !== gid) return false;
+        if (buscarDesbloqueo(
+          gid,
+          ev.fecha,
+          ev.tipo,
+          ev.eventId
+        )) return false;
 
-      // Vinculación exacta con el evento del calendario.
-      if (
-        ev.eventId &&
-        (
-          a.calendarEventId === ev.eventId ||
-          a.id === `asg_${gid}_${ev.eventId}`
-        )
-      ) {
-        return true;
-      }
+        // Asistencia: al menos un alumno sin estado registrado.
+        if (ev.tipo === 'attendance') {
+          const key = gid + '_' + ev.fecha;
 
-      // Compatibilidad con asignaciones anteriores.
-      return (
-        a.fechaInicio === ev.fecha &&
-        a.criterio === criterio &&
-        (!a.nombre || a.nombre === ev.nombre)
-      );
+          const registros =
+            state.asistenciaDiaria?.[key]?.registros || {};
+
+          return codigosAlumnos.some(codigo => {
+            const valor = registros[codigo];
+
+            return (
+              valor === undefined ||
+              valor === null ||
+              String(valor).trim() === ''
+            );
+          });
+        }
+
+        return tieneNotaRegistrada(ev);
+      });
+
+      destinosDesbloqueo.push(...eventosPendientes);
     });
 
-    const ids = new Set(
-      asignaciones.map(a => a.id)
+    // Orden cronológico y luego por grupo y tipo.
+    destinosDesbloqueo.sort((a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      a.grupoNombre.localeCompare(b.grupoNombre) ||
+      a.tipo.localeCompare(b.tipo)
     );
 
-    // Incluir el identificador canónico del evento.
-    if (ev.eventId) {
-      ids.add(`asg_${gid}_${ev.eventId}`);
+    if (!destinosDesbloqueo.length) {
+      tabla.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:center;padding:25px;">
+            <span style="color:#91abc4;">
+              ✓ No hay eventos pendientes de desbloqueo.
+            </span>
+          </td>
+        </tr>
+      `;
+
+      actualizarSeleccionDesbloqueo();
+      return;
     }
 
-   const grades = state.grades || {};
+    tabla.innerHTML = destinosDesbloqueo.map((ev, i) => {
+      const etiqueta =
+        ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
 
-    const codigosAlumnos =
-      obtenerGrupo(gid)?.studentCodes || [];
+      return `
+        <tr>
+          <td style="text-align:center;">
+            <input
+              type="checkbox"
+              class="unlock-event-check"
+              data-unlock-index="${i}"
+              aria-label="Seleccionar ${escaparHTML(etiqueta)}">
+          </td>
 
-    // Sin alumnos identificados, no ofrecer desbloqueo.
-    if (!codigosAlumnos.length) return false;
+          <td style="white-space:nowrap;">
+            ${escaparHTML(ev.fecha)}
+          </td>
 
-    // El evento es desbloqueable si al menos un alumno
-    // todavía no tiene calificación en esta evaluación.
-    const hayAlumnosPendientes = codigosAlumnos.some(codigo => {
-      const notasAlumno = grades[codigo];
+          <td>
+            <strong>${escaparHTML(etiqueta)}</strong>
+          </td>
 
-      const tieneNota = notasAlumno &&
-        [...ids].some(id =>
-          notasAlumno[id] !== undefined &&
-          notasAlumno[id] !== null &&
-          notasAlumno[id] !== ''
-        );
+          <td>
+            ${escaparHTML(ev.grupoNombre)}
+          </td>
 
-      return !tieneNota;
-    });
+          <td>
+            <span class="unlock-status">
+              ● Pendiente
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
 
-    return hayAlumnosPendientes;
- }
+    // Seleccionar o deseleccionar todos.
+    maestro.onchange = () => {
+      tabla.querySelectorAll('.unlock-event-check')
+        .forEach(check => {
+          check.checked = maestro.checked;
+        });
 
-  // 4. Mostrar únicamente eventos pasados sin registros.
-  const hoy = fechaLocalISO();
+      actualizarSeleccionDesbloqueo();
+    };
 
-  const eventosPendientes = eventos.filter(ev => {
+    // Actualizar el contador al cambiar una casilla individual.
+    tabla.onchange = event => {
+      if (event.target.classList.contains('unlock-event-check')) {
+        actualizarSeleccionDesbloqueo();
+      }
+    };
 
-    // Excluir hoy y fechas futuras.
-    if (ev.fecha >= hoy) return false;
-
-    // Excluir autorizaciones todavía vigentes.
-    if (buscarDesbloqueo(
-      gid,
-      ev.fecha,
-      ev.tipo,
-      ev.eventId
-    )) return false;
-
-// Comprobar alumnos pendientes de asistencia.
-if (ev.tipo === 'attendance') {
-  const key = gid + '_' + ev.fecha;
-
-  const registros =
-    state.asistenciaDiaria?.[key]?.registros || {};
-
-  const codigosAlumnos =
-    obtenerGrupo(gid)?.studentCodes || [];
-
-  // Sin alumnos identificados, no ofrecer desbloqueo.
-  if (!codigosAlumnos.length) return false;
-
-  // El evento aparece si al menos un alumno
-  // todavía no tiene un estado de asistencia.
-  const hayAlumnosPendientes = codigosAlumnos.some(codigo => {
-    const valor = registros[codigo];
-
-    return (
-      valor === undefined ||
-      valor === null ||
-      String(valor).trim() === ''
-    );
-  });
-
-  return hayAlumnosPendientes;
-}
-
-    // Comprobar únicamente las notas de esta evaluación.
-    return tieneNotaRegistrada(ev);
-  });
-
-  eventosPendientes.sort((a, b) =>
-    a.fecha.localeCompare(b.fecha) ||
-    a.tipo.localeCompare(b.tipo)
-  );
-
-  if (!eventosPendientes.length) {
-    sel.disabled = true;
-    sel.innerHTML =
-      '<option value="">No hay eventos pendientes de desbloqueo</option>';
-    return;
+    actualizarSeleccionDesbloqueo();
   }
 
-  destinosDesbloqueo = eventosPendientes;
-  sel.disabled = false;
+  // Compatibilidad con llamadas anteriores.
+  function llenarEventosDesbloqueo() {
+    llenarGruposDesbloqueo();
+  }
 
-  eventosPendientes.forEach((ev, i) => {
-    const op = document.createElement('option');
-    op.value = String(i);
-
-    const etiqueta =
-      ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
-
-    op.textContent =
-      `${etiqueta} · ${ev.fecha} · ${ev.nombre}`;
-
-    sel.appendChild(op);
-  });
-}
 
   // ------------------------------------------------------------
   // 8. CREAR DESBLOQUEO Y REGISTRAR AUDITORÍA
   // ------------------------------------------------------------
 
+  
   async function guardarDesbloqueo() {
-    const gid = document.getElementById('unlockGrupo')?.value;
-    const indice = document.getElementById('unlockEvento')?.value;
-    const vencimiento = document.getElementById('unlockVencimiento')?.value;
-    const motivo = document.getElementById('unlockMotivo')?.value.trim();
+    const vencimiento =
+      document.getElementById('unlockVencimiento')?.value;
 
-    if (!gid || indice === '' || !destinosDesbloqueo.length) {
-      alert('Selecciona un grupo y un evento.');
+    const motivo =
+      document.getElementById('unlockMotivo')?.value.trim();
+
+    const checks = [
+      ...document.querySelectorAll(
+        '#unlockEventosTabla .unlock-event-check:checked'
+      )
+    ];
+
+    if (!checks.length) {
+      alert('Selecciona al menos un evento para desbloquear.');
       return;
     }
 
-    const destino = destinosDesbloqueo[Number(indice)];
+    const destinosSeleccionados = checks.map(check => {
+      const indice = Number(check.dataset.unlockIndex);
+      return destinosDesbloqueo[indice];
+    });
 
-    if (!destino) {
-      alert('El evento seleccionado no es válido.');
+    if (destinosSeleccionados.some(ev => !ev)) {
+      alert(
+        'Uno o varios eventos seleccionados ya no son válidos. ' +
+        'Actualiza la lista e inténtalo nuevamente.'
+      );
+      llenarGruposDesbloqueo();
       return;
     }
 
     if (!vencimiento) {
-      alert('Indica la fecha y hora hasta la que estará habilitado.');
+      alert('Indica la fecha y hora hasta la que estarán habilitados.');
       return;
     }
 
@@ -29175,40 +29477,49 @@ if (ev.tipo === 'attendance') {
       return;
     }
 
-    const grupo = obtenerGrupo(gid);
     const administrador =
       window.currentAdminCode ||
       window.currentUserCode ||
       'Coordinación Académica';
 
-    const registro = {
+    const ahora = new Date().toISOString();
+
+    // Crear una autorización independiente por cada evento.
+    const registros = destinosSeleccionados.map(destino => ({
       id: 'unlock_' + Date.now() + '_' +
-        Math.random().toString(36).slice(2, 7),
-      grupoId: gid,
-      grupoNombre: grupo?.nombre || grupo?.programa || gid,
+        Math.random().toString(36).slice(2, 10),
+
+      grupoId: destino.grupoId,
+      grupoNombre: destino.grupoNombre,
       tipo: destino.tipo,
       fecha: destino.fecha,
       eventId: destino.eventId || '',
       expiresAt: vence.toISOString(),
       motivo,
       administrador,
-      creadoEn: new Date().toISOString()
-    };
+      creadoEn: ahora
+    }));
+
+    const idsCreados = new Set(registros.map(r => r.id));
 
     if (!state.eventUnlocks) state.eventUnlocks = [];
     if (!state.eventUnlockAudit) state.eventUnlockAudit = [];
 
-    // Se conserva el historial anterior.
-    state.eventUnlocks.push(registro);
-    state.eventUnlockAudit.push({ ...registro });
+    // Registrar todos los permisos y sus entradas de auditoría.
+    state.eventUnlocks.push(...registros);
+
+    state.eventUnlockAudit.push(
+      ...registros.map(registro => ({ ...registro }))
+    );
 
     const btn = document.getElementById('btnCrearDesbloqueo');
     const texto = btn.textContent;
 
     btn.disabled = true;
-    btn.textContent = 'Guardando autorización...';
+    btn.textContent = 'Guardando autorizaciones...';
 
     try {
+      // Una sola operación de guardado para todos los eventos.
       await window.saveStateRaw(state);
 
       document.getElementById('unlockMotivo').value = '';
@@ -29219,26 +29530,33 @@ if (ev.tipo === 'attendance') {
       aplicarBloqueosEvaluaciones();
       aplicarBloqueosAsistencia();
 
+      // Actualizar la tabla para retirar los eventos autorizados.
+      llenarGruposDesbloqueo();
+
       alert(
-        '✅ Desbloqueo autorizado y guardado. ' +
+        `✅ Se autorizaron ${registros.length} ` +
+        `${registros.length === 1 ? 'evento' : 'eventos'}. ` +
         'El acceso se cerrará automáticamente al vencer el plazo.'
       );
 
     } catch (error) {
-      // Revertir el permiso local si no se pudo guardar.
+      // Revertir todos los registros creados si falla el guardado.
       state.eventUnlocks = state.eventUnlocks.filter(
-        x => x.id !== registro.id
+        x => !idsCreados.has(x.id)
       );
 
       state.eventUnlockAudit = state.eventUnlockAudit.filter(
-        x => x.id !== registro.id
+        x => !idsCreados.has(x.id)
       );
 
-      alert('❌ No se pudo guardar la autorización: ' + error.message);
+      alert(
+        '❌ No se pudieron guardar las autorizaciones: ' +
+        error.message
+      );
 
     } finally {
-      btn.disabled = false;
       btn.textContent = texto;
+      actualizarSeleccionDesbloqueo();
     }
   }
 
