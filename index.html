@@ -28252,6 +28252,168 @@ const TIPOS_EVALUACION = [
   function obtenerGrupo(gid) {
     return (state.groups || []).find(g => g.id === gid);
   }
+ 
+  // ------------------------------------------------------------
+  // UTILIDADES PARA NOTIFICACIONES DE AUTORIZACIONES
+  // ------------------------------------------------------------
+
+  function obtenerDatosDocenteAutorizacion(autorizacion) {
+    const grupo =
+      obtenerGrupo(autorizacion.grupoId) ||
+      (state.groups || []).find(
+        g => g.nombre === autorizacion.grupoNombre
+      );
+
+    const codigoDocente = grupo?.teacherCode || '';
+    const docente = codigoDocente
+      ? state.teachers?.[codigoDocente]
+      : null;
+
+    let telefono = String(
+      docente?.telefono || docente?.celular || ''
+    ).replace(/\D/g, '');
+
+    // Los teléfonos peruanos de 9 dígitos reciben el prefijo 51.
+    if (telefono.length === 9) {
+      telefono = '51' + telefono;
+    }
+
+    return {
+      grupo,
+      codigoDocente,
+      docente,
+      telefono
+    };
+  }
+
+  function formatearFechaEventoAutorizacion(fecha) {
+    if (!fecha) return '—';
+
+    const valor = String(fecha);
+    const fechaLocal = new Date(
+      /^\d{4}-\d{2}-\d{2}$/.test(valor)
+        ? valor + 'T00:00:00'
+        : valor
+    );
+
+    return Number.isNaN(fechaLocal.getTime())
+      ? valor
+      : fechaLocal.toLocaleDateString('es-PE');
+  }
+
+  function formatearVencimientoAutorizacion(fecha) {
+    const vencimiento = new Date(fecha);
+
+    if (Number.isNaN(vencimiento.getTime())) return '—';
+
+    return vencimiento.toLocaleString('es-PE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+  }
+
+ 
+  function prepararWhatsAppAutorizacion(autorizacion) {
+    const datos = obtenerDatosDocenteAutorizacion(autorizacion);
+
+    if (!datos.docente || !datos.codigoDocente) {
+      alert(
+        'No se pudo identificar al docente responsable de este grupo.'
+      );
+      return;
+    }
+
+    if (!datos.telefono || datos.telefono.length < 10) {
+      alert(
+        'El docente no tiene un teléfono WhatsApp válido registrado. ' +
+        'Revisa su ficha en Docentes registrados.'
+      );
+      return;
+    }
+
+    const ahora = Date.now();
+
+    // Reunir las autorizaciones vigentes de este mismo docente.
+    const autorizacionesDocente = (
+      state.eventUnlockAudit || []
+    ).filter(registro => {
+      const vencimiento = new Date(registro.expiresAt).getTime();
+
+      if (!Number.isFinite(vencimiento) || vencimiento <= ahora) {
+        return false;
+      }
+
+      const datosRegistro =
+        obtenerDatosDocenteAutorizacion(registro);
+
+      return (
+        datosRegistro.codigoDocente === datos.codigoDocente
+      );
+    });
+
+    if (!autorizacionesDocente.length) {
+      alert('No hay autorizaciones vigentes para notificar.');
+      return;
+    }
+
+    // Agrupar eventos por grupo.
+    const grupos = new Map();
+
+    autorizacionesDocente.forEach(registro => {
+      const clave = registro.grupoId || registro.grupoNombre;
+
+      if (!grupos.has(clave)) {
+        grupos.set(clave, {
+          nombre: registro.grupoNombre || 'Grupo',
+          eventos: []
+        });
+      }
+
+      grupos.get(clave).eventos.push(registro);
+    });
+
+    const nombreDocente =
+      datos.docente.nombre || 'docente';
+
+    const secciones = [...grupos.values()].map(grupo => {
+      const eventos = grupo.eventos.map(registro => {
+        const nombreEvento =
+          ETIQUETAS[registro.tipo] || registro.tipo;
+
+        return (
+          `• ${nombreEvento} — ` +
+          `${formatearFechaEventoAutorizacion(registro.fecha)} ` +
+          `(hasta ${formatearVencimientoAutorizacion(registro.expiresAt)} h).`
+        );
+      });
+
+      return `Grupo: ${grupo.nombre}\n${eventos.join('\n')}`;
+    });
+
+    const mensaje = [
+      `Estimado/a ${nombreDocente}:`,
+      '',
+      'Se han autorizado los siguientes desbloqueos en su Registro Docente:',
+      '',
+      ...secciones.flatMap(seccion => [seccion, '']),
+      'Por favor, realice las actualizaciones dentro de los plazos establecidos.',
+      'Al finalizar, envíe una captura de pantalla que evidencie los cambios realizados al Grupo de WhatsApp Staff.',
+      '',
+      'Atentamente,',
+      'Coordinación Académica'
+    ].join('\n');
+
+    const url =
+      'https://wa.me/' + datos.telefono +
+      '?text=' + encodeURIComponent(mensaje);
+
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
 
  function obtenerHorario(grupo) {
   if (!grupo || !grupo.horario) return null;
@@ -29905,6 +30067,7 @@ function actualizarSeleccionDesbloqueo() {
   // 9. HISTORIAL DE DESBLOQUEOS
   // ------------------------------------------------------------
 
+
   function renderHistorialDesbloqueos() {
     const cont = document.getElementById('unlockHistorial');
     if (!cont) return;
@@ -29925,7 +30088,7 @@ function actualizarSeleccionDesbloqueo() {
     cont.innerHTML = `
       <div class="tabla-wrap"
         style="box-shadow:none;border:1px solid var(--borde);">
-        <table class="admin-table" style="min-width:900px;">
+        <table class="admin-table" style="min-width:1050px;">
           <thead>
             <tr>
               <th>Grupo</th>
@@ -29935,6 +30098,7 @@ function actualizarSeleccionDesbloqueo() {
               <th>Motivo</th>
               <th>Autorizado por</th>
               <th>Estado</th>
+              <th>WhatsApp</th>
             </tr>
           </thead>
           <tbody>
@@ -29959,6 +30123,28 @@ function actualizarSeleccionDesbloqueo() {
                       ${activo ? 'Activo' : 'Vencido'}
                     </span>
                   </td>
+                  <td>
+                    <button
+                      type="button"
+                      data-unlock-whatsapp="${escaparHTML(u.id)}"
+                      ${!activo ? 'disabled' : ''}
+                      style="
+                        background:linear-gradient(135deg,#16a34a,#15803d);
+                        color:#fff;
+                        border:1px solid #4ade80;
+                        border-radius:8px;
+                        padding:8px 11px;
+                        font-weight:700;
+                        cursor:pointer;
+                        white-space:nowrap;
+                        box-shadow:0 0 10px rgba(34,197,94,.22);
+                        opacity:${activo ? '1' : '.45'};
+                      "
+                    >
+                      <i class="fab fa-whatsapp"></i>
+                      Preparar WhatsApp
+                    </button>
+                  </td>
                 </tr>
               `;
             }).join('')}
@@ -29966,7 +30152,21 @@ function actualizarSeleccionDesbloqueo() {
         </table>
       </div>
     `;
+
+    // Vincular cada botón con su registro correspondiente.
+    cont.querySelectorAll('[data-unlock-whatsapp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const registro = lista.find(
+          u => String(u.id) === btn.dataset.unlockWhatsapp
+        );
+
+        if (registro) {
+          prepararWhatsAppAutorizacion(registro);
+        }
+      });
+    });
   }
+
 
   // ------------------------------------------------------------
   // 10. REFRESCO AUTOMÁTICO DEL ESTADO
