@@ -31226,6 +31226,28 @@ function renderConsultaAutorizaciones() {
   function aplicarConsulta() {
     const texto = campos.texto.value.toLowerCase().trim();
 
+    const hayCriterios = Object.values(campos).some(
+      campo => campo.value.trim() !== ''
+    );
+
+    if (!hayCriterios) {
+      contador.textContent = `0 DE ${registros.length} AUTORIZACIONES`;
+
+      resultados.innerHTML = `
+        <div style="
+          padding:25px;
+          text-align:center;
+          color:#94a3b8;
+          background:#0b1c31;
+          border:1px solid #244766;
+          border-radius:10px;
+        ">
+          Selecciona al menos un criterio para consultar las autorizaciones.
+        </div>
+      `;
+      return;
+    }
+
     const filtrados = registros.filter(item => {
       const r = item.registro;
 
