@@ -29772,7 +29772,34 @@ function crearPanelDesbloqueos() {
         <div data-ra-panel="consulta" hidden>
   <div id="raConsulta"></div>
 </div>
-        <div data-ra-panel="operaciones" hidden></div>
+        <div data-ra-panel="operaciones" hidden>
+
+  <div id="raOperacionesMenu" style="
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:14px;
+  ">
+    <button type="button" data-ra-operacion="plazo_vigente">
+      ◷ Vigentes
+    </button>
+
+    <button type="button" data-ra-operacion="completado">
+      ✓ Completadas
+    </button>
+
+    <button type="button" data-ra-operacion="pendiente_vencido">
+      ! Pendientes vencidas
+    </button>
+
+    <button type="button" data-ra-operacion="vencido_completado">
+      ⌛ Vencidas completadas
+    </button>
+  </div>
+
+  <div id="raOperacionesContenido"></div>
+
+</div>
         <div data-ra-panel="trazabilidad" hidden>
           <div id="unlockHistorial"></div>
         </div>
@@ -29826,6 +29853,22 @@ function crearPanelDesbloqueos() {
       if (boton.dataset.raView === 'trazabilidad') {
         renderHistorialDesbloqueos();
       }
+    });
+  });
+
+  // Activar los submenús de Operaciones.
+  registroPanel.querySelectorAll('[data-ra-operacion]').forEach(boton => {
+    boton.addEventListener('click', () => {
+
+      registroPanel.querySelectorAll('[data-ra-operacion]').forEach(b => {
+        b.classList.remove('activo');
+      });
+
+      boton.classList.add('activo');
+
+      renderOperacionesAutorizaciones(
+        boton.dataset.raOperacion
+      );
     });
   });
 
@@ -31406,6 +31449,199 @@ function renderConsultaAutorizaciones() {
 
   aplicarConsulta();
 }
+ 
+  function renderOperacionesAutorizaciones(estadoSeleccionado) {
+    const cont = document.getElementById('raOperacionesContenido');
+    if (!cont) return;
+
+    const nombresEstados = {
+      plazo_vigente: {
+        nombre: 'Plazos vigentes',
+        color: '#38bdf8',
+        icono: '◷'
+      },
+      completado: {
+        nombre: 'Autorizaciones completadas',
+        color: '#4ade80',
+        icono: '✓'
+      },
+      pendiente_vencido: {
+        nombre: 'Pendientes vencidas',
+        color: '#fb7185',
+        icono: '!'
+      },
+      vencido_completado: {
+        nombre: 'Vencidas completadas',
+        color: '#fbbf24',
+        icono: '⌛'
+      }
+    };
+
+    const info = nombresEstados[estadoSeleccionado];
+    if (!info) return;
+
+    const registros = [...(state.eventUnlockAudit || [])]
+      .filter(registro =>
+        obtenerEstadoAutorizacion(registro).clave === estadoSeleccionado
+      )
+      .sort((a, b) =>
+        (b.creadoEn || '').localeCompare(a.creadoEn || '')
+      );
+
+    if (!registros.length) {
+      cont.innerHTML = `
+        <div style="
+          padding:22px;
+          text-align:center;
+          color:#94a3b8;
+          background:#0b1c31;
+          border:1px solid #244766;
+          border-radius:10px;
+        ">
+          <div style="font-size:24px;margin-bottom:8px;">
+            ${info.icono}
+          </div>
+          No hay autorizaciones en esta categoría.
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:8px;
+        margin-bottom:10px;
+      ">
+        <div style="
+          color:${info.color};
+          font-size:12px;
+          font-weight:800;
+        ">
+          ${info.icono} ${info.nombre}
+        </div>
+
+        <div style="
+          color:#cbd5e1;
+          font-size:11px;
+          font-weight:700;
+        ">
+          ${registros.length} REGISTROS
+        </div>
+      </div>
+
+      <div style="
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+      ">
+        ${registros.map(registro => {
+          const datos = obtenerDatosDocenteAutorizacion(registro);
+
+          const docente =
+            datos.docente?.nombreCompleto ||
+            datos.docente?.nombre ||
+            datos.grupo?.teacherName ||
+            'Docente no identificado';
+
+          const tipo =
+            ETIQUETAS[registro.tipo] || registro.tipo || 'Evento';
+
+          return `
+            <article style="
+              background:#0b1c31;
+              border:1px solid #244766;
+              border-left:3px solid ${info.color};
+              border-radius:9px;
+              padding:12px;
+            ">
+              <div style="
+                display:flex;
+                justify-content:space-between;
+                align-items:flex-start;
+                flex-wrap:wrap;
+                gap:8px;
+              ">
+                <div style="min-width:160px;flex:1;">
+                  <div style="
+                    color:#f1f5f9;
+                    font-size:13px;
+                    font-weight:800;
+                  ">
+                    ${escaparHTML(registro.grupoNombre || 'Grupo')}
+                  </div>
+
+                  <div style="
+                    color:#67e8f9;
+                    font-size:12px;
+                    margin-top:4px;
+                  ">
+                    ${escaparHTML(tipo)}
+                  </div>
+                </div>
+
+                <span style="
+                  color:${info.color};
+                  border:1px solid ${info.color}66;
+                  border-radius:6px;
+                  padding:4px 7px;
+                  font-size:10px;
+                  font-weight:800;
+                ">
+                  ${info.nombre}
+                </span>
+              </div>
+
+              <div style="
+                display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+                gap:7px;
+                margin-top:11px;
+                color:#a9bfd1;
+                font-size:11px;
+              ">
+                <div>
+                  <span style="color:#64748b;">DOCENTE</span><br>
+                  ${escaparHTML(docente)}
+                </div>
+
+                <div>
+                  <span style="color:#64748b;">FECHA DEL EVENTO</span><br>
+                  ${escaparHTML(
+                    formatearFechaEventoAutorizacion(registro.fecha)
+                  )}
+                </div>
+
+                <div>
+                  <span style="color:#64748b;">VENCIMIENTO</span><br>
+                  ${escaparHTML(
+                    formatearVencimientoAutorizacion(registro.expiresAt)
+                  )}
+                </div>
+              </div>
+
+              ${registro.motivo ? `
+                <div style="
+                  margin-top:9px;
+                  padding-top:8px;
+                  border-top:1px solid #1e3a5f;
+                  color:#94a3b8;
+                  font-size:11px;
+                ">
+                  <span style="color:#64748b;">MOTIVO:</span>
+                  ${escaparHTML(registro.motivo)}
+                </div>
+              ` : ''}
+            </article>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
 
   function renderHistorialDesbloqueos() {
     const cont = document.getElementById('unlockHistorial');
