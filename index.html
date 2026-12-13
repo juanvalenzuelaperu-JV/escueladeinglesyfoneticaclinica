@@ -30501,14 +30501,12 @@ function abrirVistaPreviaMemoAutorizacion(registro) {
     const cont = document.getElementById('unlockHistorial');
     if (!cont) return;
 
-    const lista = [...(state.eventUnlockAudit || [])]
-      .filter(registro =>
-        obtenerCicloAutorizacion(registro) &&
-        obtenerEventoAutorizacion(registro)
-      )
-      .sort((a, b) =>
-        (b.creadoEn || '').localeCompare(a.creadoEn || '')
-      );
+
+const lista = [...(state.eventUnlockAudit || [])]
+  .sort((a, b) =>
+    (b.creadoEn || '').localeCompare(a.creadoEn || '')
+  );
+
 
     if (!lista.length) {
       cont.innerHTML = `
