@@ -31130,11 +31130,10 @@ function renderConsultaAutorizaciones() {
           "
         >
 
-        <select id="raConsultaDocente">
-          <option value="">Todos los docentes</option>
-          ${opciones(docentes, valor => valor)}
-        </select>
-
+     <select id="raConsultaDocente">
+  <option value="" selected disabled>Sin seleccionar</option>
+  ${opciones(docentes, valor => valor)}
+</select>
         <select id="raConsultaGrupo">
           <option value="">Todos los grupos</option>
           ${opciones(grupos, valor => valor)}
