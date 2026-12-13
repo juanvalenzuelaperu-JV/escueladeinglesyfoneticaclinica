@@ -30930,24 +30930,6 @@ const lista = [...(state.eventUnlockAudit || [])]
       </div>
     `;
 
-    const buscar = cont.querySelector('#raBuscar');
-    const filtro = cont.querySelector('#raFiltroEstado');
-
-    function aplicarFiltros() {
-      const texto = (buscar.value || '').toLowerCase().trim();
-      const estadoSeleccionado = filtro.value;
-
-      let visibles = 0;
-
-      cont.querySelectorAll('.ra-docente').forEach(panel => {
-        let registrosVisibles = 0;
-
-        panel.querySelectorAll('.ra-registro').forEach(registro => {
-          const coincideTexto =
-            registro.textContent.toLowerCase().includes(texto);
-
-          const coincideEstado =
-
     cont.querySelectorAll('.ra-docente').forEach(panel => {
       const buscar = panel.querySelector('.ra-buscar-docente');
       const filtro = panel.querySelector('.ra-filtro-estado-docente');
