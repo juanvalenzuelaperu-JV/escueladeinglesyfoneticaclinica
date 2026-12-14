@@ -2060,9 +2060,9 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             </form>
             <div class="mensaje-exito" id="solMsg">✅ Solicitud enviada.</div>
           </div>
-          <h4 style="color:var(--morado);margin-bottom:14px;font-size:1rem;font-weight:800;">Mis solicitudes enviadas</h4>
+          <h4 style="color:var(--morado);margin-bottom:14px;font-size:1rem;font-weight:800;">Mis solicitudes enviadas/respondidas</h4>
           <div id="listaSolicitudesDocente"></div>
-        </div>
+         </div>
         <div class="panel" id="dpanel-disponibilidad">
           <h4 style="color:var(--morado);margin-bottom:10px;font-size:1rem;font-weight:800;" id="dispTitulo">🗓️ Disponibilidad docente</h4>
           <p style="color:var(--gris);font-size:.88rem;margin-bottom:18px;">Marca si puedes o no en cada turno publicado en Programación (Administrativo).</p>
@@ -10683,7 +10683,6 @@ document.getElementById('formSolicitudDocente')?.addEventListener('submit', asyn
 });
 
 
-
 function renderSolicitudesDocente() {
   const cont = document.getElementById('listaSolicitudesDocente');
   if (!cont) return;
@@ -10709,11 +10708,57 @@ function renderSolicitudesDocente() {
           <div style="margin-top:8px;">
             <strong>📅 Eventos solicitados:</strong>
             <ul style="margin:6px 0 0 18px;padding:0;">
-              ${(s.eventos || []).map(ev => `
-                <li style="margin:4px 0;">
-                  ${ev.nombre} · ${ev.fecha}
-                </li>
-              `).join('')}
+              ${(s.eventos || []).map(ev => {
+
+                const autorizaciones = (state.eventUnlockAudit || [])
+                  .filter(u =>
+                    u.grupoId === ev.grupoId &&
+                    u.fecha === ev.fecha &&
+                    u.tipo === ev.tipo &&
+                    (u.eventId || '') === (ev.eventId || '')
+                  )
+                  .sort((a, b) =>
+                    new Date(b.creadoEn || b.expiresAt).getTime() -
+                    new Date(a.creadoEn || a.expiresAt).getTime()
+                  );
+
+                const ultima = autorizaciones[0];
+                const vence = ultima
+                  ? new Date(ultima.expiresAt).getTime()
+                  : 0;
+
+                let estadoHTML = '';
+
+                if (!ultima) {
+                  estadoHTML = `
+                    <span style="display:inline-block;margin-top:5px;padding:4px 9px;border-radius:20px;background:#fff7ed;color:#9a3412;font-size:.78rem;font-weight:700;">
+                      ⏳ Pendiente de respuesta
+                    </span>
+                  `;
+                } else if (Number.isFinite(vence) && vence > Date.now()) {
+                  estadoHTML = `
+                    <span style="display:inline-block;margin-top:5px;padding:4px 9px;border-radius:20px;background:#dcfce7;color:#166534;font-size:.78rem;font-weight:700;">
+                      ✓ Edición habilitada
+                    </span>
+                    <div style="font-size:.76rem;color:#64748b;margin-top:3px;">
+                      Habilitada hasta: ${new Date(vence).toLocaleString()}
+                    </div>
+                  `;
+                } else {
+                  estadoHTML = `
+                    <span style="display:inline-block;margin-top:5px;padding:4px 9px;border-radius:20px;background:#fef3c7;color:#92400e;font-size:.78rem;font-weight:700;">
+                      ⚠ Plazo de edición vencido
+                    </span>
+                  `;
+                }
+
+                return `
+                  <li style="margin:8px 0;">
+                    <div>${ev.nombre} · ${ev.fecha}</div>
+                    ${estadoHTML}
+                  </li>
+                `;
+              }).join('')}
             </ul>
           </div>
         </div>
@@ -10742,6 +10787,7 @@ function renderSolicitudesDocente() {
     `;
   }).join('');
 }
+
 
 const LIBROS_TIPOS = [
   { id: 'class_book', nombre: 'Class Book', emoji: '📘' },
