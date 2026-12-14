@@ -1833,6 +1833,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <button class="dash-tab" data-dtab="disponibilidad">🗓️ Disponibilidad</button>
         <button class="dash-tab" data-dtab="carga_horaria">📋 Carga horaria</button>
        <button class="dash-tab" data-dtab="calendario">📅 Calendario</button>
+      <button class="dash-tab" data-dtab="legajo">📁 Legajo</button>
       </div>
       <div class="dash-contenido">
         <div class="aviso-tiempo-real"><span class="punto-live"></span> Solo ves los grupos y alumnos que el administrador te asignó.</div>
@@ -2103,6 +2104,17 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <div id="dCalEventosDia"></div>
   </div>
 </div>
+
+        <div class="panel" id="dpanel-legajo">
+          <h4 style="color:var(--morado);margin-bottom:8px;font-size:1rem;font-weight:800;">
+            📁 Mi Legajo
+          </h4>
+          <p style="color:var(--gris);font-size:.88rem;margin-bottom:18px;">
+            Consulta tus memorandos y documentos académicos.
+          </p>
+          <div id="teacherLegajoContenido"></div>
+        </div>
+
       </div>
     </div>
 
@@ -30570,6 +30582,54 @@ function crearPanelDesbloqueos() {
   `;
 
   admin.appendChild(alertasPanel);
+   // ------------------------------------------------------------
+  // LEGAJO DOCENTE — HISTORIAL DE DOCUMENTOS
+  // ------------------------------------------------------------
+
+  const legajoTab = document.createElement('button');
+  legajoTab.type = 'button';
+  legajoTab.className = 'dash-tab';
+  legajoTab.dataset.admtab = 'legajo';
+  legajoTab.innerHTML = '📁 Legajo';
+
+  nav.appendChild(legajoTab);
+
+  const legajoPanel = document.createElement('div');
+  legajoPanel.className = 'panel';
+  legajoPanel.id = 'adm-panel-legajo';
+
+  legajoPanel.innerHTML = `
+    <div class="unlock-console">
+      <div class="unlock-heading">
+        <div class="unlock-heading-icon">📁</div>
+        <div>
+          <h3>Legajo Docente</h3>
+          <p>Historial de documentos académicos</p>
+        </div>
+      </div>
+
+      <div id="legajoDocenteContenido"></div>
+    </div>
+  `;
+
+  admin.appendChild(legajoPanel);
+
+  legajoTab.addEventListener('click', () => {
+    admin.querySelectorAll('[data-admtab]').forEach(t =>
+      t.classList.remove('activo')
+    );
+
+    admin.querySelectorAll('.panel').forEach(p =>
+      p.classList.remove('activo')
+    );
+
+    legajoTab.classList.add('activo');
+    legajoPanel.classList.add('activo');
+
+    if (typeof renderLegajoDocente === 'function') {
+      renderLegajoDocente();
+    }
+  });
 
   // Activar el panel independiente.
   alertasTab.addEventListener('click', () => {
@@ -31600,7 +31660,106 @@ function actualizarSeleccionDesbloqueo() {
   // CENTRO DE ALERTAS - INCUMPLIMIENTOS DE AUTORIZACIONES
   // ------------------------------------------------------------
 
-  async function renderCentroAlertasIncumplimiento() {
+   // ------------------------------------------------------------
+  // LEGAJO DOCENTE — TABLA DE DOCUMENTOS
+  // ------------------------------------------------------------
+
+  function renderLegajoDocente() {
+    const cont = document.getElementById('legajoDocenteContenido');
+    if (!cont) return;
+
+    const documentos = Array.isArray(state.academicMemos)
+      ? [...state.academicMemos]
+      : [];
+
+    documentos.sort((a, b) =>
+      new Date(b.fechaEmision || 0) -
+      new Date(a.fechaEmision || 0)
+    );
+
+    const escapar = valor => String(valor ?? '').replace(
+      /[&<>"']/g,
+      caracter => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[caracter]
+    );
+
+    cont.innerHTML = `
+      <div style="
+        overflow-x:auto;
+        border:1px solid #164e73;
+        border-radius:10px;
+        background:#0b1b30;
+      ">
+        <table style="
+          width:100%;
+          border-collapse:collapse;
+          color:#e2e8f0;
+          font-size:12px;
+          min-width:650px;
+        ">
+          <thead>
+            <tr style="
+              background:#102b46;
+              color:#67e8f9;
+              text-align:left;
+            ">
+              <th style="padding:11px 9px;">Código</th>
+              <th style="padding:11px 9px;">Docente</th>
+              <th style="padding:11px 9px;">Documento</th>
+              <th style="padding:11px 9px;">Fecha</th>
+              <th style="padding:11px 9px;">WhatsApp</th>
+              <th style="padding:11px 9px;text-align:center;">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${
+              documentos.length
+                ? documentos.map(memo => `
+                    <tr style="border-top:1px solid #1e3a5f;">
+                      <td style="padding:10px 9px;">
+                        ${escapar(memo.numero || '—')}
+                      </td>
+                      <td style="padding:10px 9px;">
+                        ${escapar(memo.nombreDocente || '—')}
+                      </td>
+                      <td style="padding:10px 9px;">
+                        ${escapar(memo.tipoDocumento || 'Memorando académico')}
+                      </td>
+                      <td style="padding:10px 9px;">
+                        ${escapar(memo.fechaEmision || '—')}
+                      </td>
+                      <td style="padding:10px 9px;">
+                        ${escapar(memo.estadoWhatsApp || 'Pendiente')}
+                      </td>
+                      <td style="padding:10px 9px;text-align:center;">
+                        <span style="color:#94a3b8;">Acciones pendientes</span>
+                      </td>
+                    </tr>
+                  `).join('')
+                : `
+                    <tr>
+                      <td colspan="6" style="
+                        padding:24px 12px;
+                        text-align:center;
+                        color:#94a3b8;
+                      ">
+                        📁 Todavía no hay documentos registrados en el Legajo.
+                      </td>
+                    </tr>
+                  `
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+  } 
+ async function renderCentroAlertasIncumplimiento() {
     const cont = document.getElementById('caIncumplimientoContenido');
     if (!cont) return;
 
