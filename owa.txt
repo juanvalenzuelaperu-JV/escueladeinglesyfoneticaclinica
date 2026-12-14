@@ -1,0 +1,1347 @@
+npm WARN deprecated gulp-minify-css@0.4.6: Please use gulp-clean-css
+npm WARN deprecated gulp-r@1.1.3: This package is deprecated. Please see: https://github.com/smrtlabs/smrt-gulp-r/issues/7
+npm WARN deprecated jquery@2.2.4: This version is deprecated. Please upgrade to the latest version or find support at https://www.herodevs.com/support/jquery-nes or https://tuxcare.com/lp/click-jquery-support/.
+npm WARN deprecated gulp-util@3.0.8: gulp-util is deprecated - replace it, following the guidelines at https://medium.com/gulpjs/gulp-util-ca3b1f9f9ac5
+npm WARN deprecated lodash.template@3.6.2: This package is deprecated. Use https://socket.dev/npm/package/eta instead.
+npm WARN deprecated source-map-resolve@0.5.3: See https://github.com/lydell/source-map-resolve#deprecated
+npm WARN deprecated resolve-url@0.2.1: https://github.com/lydell/resolve-url#deprecated
+npm WARN deprecated urix@0.1.0: Please see https://github.com/lydell/urix#deprecated
+npm WARN deprecated source-map-url@0.4.1: See https://github.com/lydell/source-map-url#deprecated
+npm WARN deprecated minimatch@2.0.10: Please update to minimatch 3.0.2 or higher to avoid a RegExp DoS issue
+npm WARN deprecated glob@4.5.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm WARN deprecated minimatch@0.2.14: Please update to minimatch 3.0.2 or higher to avoid a RegExp DoS issue
+npm WARN deprecated glob@3.1.21: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated graceful-fs@1.2.3: please upgrade to graceful-fs 4 for compatibility with current and future versions of Node.js
+npm WARN deprecated natives@1.1.6: This module relies on Node.js's internals and will break at some point. Do not use it, and update to graceful-fs@4.x.
+npm WARN deprecated browserslist@0.4.0: Browserslist 2 could fail on reading Browserslist >3.0 config used in other tools.
+npm WARN deprecated gulp-util@2.2.20: gulp-util is deprecated - replace it, following the guidelines at https://medium.com/gulpjs/gulp-util-ca3b1f9f9ac5
+npm WARN deprecated buffer@2.1.13: This version of 'buffer' is out-of-date. You must update to v2.8.3 or newer
+npm WARN deprecated glob@3.2.11: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated minimatch@0.3.0: Please update to minimatch 3.0.2 or higher to avoid a RegExp DoS issue
+npm WARN deprecated querystring@0.2.0: The querystring API is considered Legacy. new code should use the URLSearchParams API instead.
+npm WARN deprecated lodash.template@2.4.1: This package is deprecated. Use https://socket.dev/npm/package/eta instead.
+npm WARN deprecated rimraf@2.7.1: Rimraf versions prior to v4 are no longer supported
+npm WARN deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated clone-buffer@1.0.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+npm WARN deprecated xmldom@0.1.31: Deprecated due to CVE-2021-21366 resolved in 0.5.0
+npm WARN deprecated osenv@0.1.5: This package is no longer supported.
+npm WARN deprecated fstream@1.0.12: This package is no longer supported.
+npm WARN deprecated request@2.88.2: request has been deprecated, see https://github.com/request/request/issues/3142
+npm WARN deprecated npmlog@4.1.2: This package is no longer supported.
+npm WARN deprecated tar@2.2.2: Old versions of tar are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated are-we-there-yet@1.1.7: This package is no longer supported.
+npm WARN deprecated gauge@2.7.4: This package is no longer supported.
+npm WARN deprecated uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm WARN deprecated har-validator@5.1.5: this library is no longer supported
+npm WARN deprecated consolidate@0.13.1: Please upgrade to consolidate v1.0.0+ as it has been modernized with several long-awaited fixes implemented. Maintenance is supported by Forward Email at https://forwardemail.net ; follow/watch https://github.com/ladjs/consolidate for updates and release changelog
+npm WARN deprecated uuid@2.0.3: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm WARN deprecated lodash.isequal@4.5.0: This package is deprecated. Use require('node:util').isDeepStrictEqual instead.
+npm WARN deprecated glob@5.0.15: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated path-dirname@1.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+npm WARN deprecated svgo@0.6.6: This SVGO version is no longer supported. Upgrade to v2.x.x.
+npm WARN deprecated q@1.5.1: You or someone you depend on is using Q, the JavaScript Promise library that gave JavaScript developers strong feelings about promises. They can almost certainly migrate to the native JavaScript promise now. Thank you literally everyone for joining me in this bet against the odds. Be excellent to each other.
+npm WARN deprecated
+npm WARN deprecated (For a CapTP with native promises, see @endo/eventual-send and @endo/captp)
+npm WARN deprecated jade@1.9.2: Jade has been renamed to pug, please install the latest version of pug instead of jade
+npm WARN deprecated transformers@2.1.0: Deprecated, use jstransformer
+npm WARN deprecated constantinople@3.0.2: Please update to at least constantinople 3.1.1
+npm WARN deprecated node-sass@3.13.1: Node Sass is no longer supported. Please use `sass` or `sass-embedded` instead.
+npm WARN deprecated glob@7.1.7: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm WARN deprecated raw-body@1.3.0: No longer maintained. Please upgrade to a stable version.
+npm WARN prefer global svgicons2svgfont@3.2.0 should be installed with -g
+npm WARN prefer global node-gyp@3.8.0 should be installed with -g
+npm WARN prefer global ttf2woff2@2.0.3 should be installed with -g
+
+> ttf2woff2@2.0.3 install C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\ttf2woff2
+> (node-gyp rebuild > builderror.log) || (exit 0)
+
+gyp ERR! configure error
+gyp ERR! stack Error: Can't find Python executable "python", you can set the PYTHON env variable.
+gyp ERR! stack     at failNoPython (C:\SpectrogramLab\tools\node-v6.17.1-win-x64\node_modules\npm\node_modules\node-gyp\lib\configure.js:449:14)
+gyp ERR! stack     at C:\SpectrogramLab\tools\node-v6.17.1-win-x64\node_modules\npm\node_modules\node-gyp\lib\configure.js:404:11
+gyp ERR! stack     at C:\SpectrogramLab\tools\node-v6.17.1-win-x64\node_modules\npm\node_modules\graceful-fs\polyfills.js:264:29
+gyp ERR! stack     at FSReqWrap.oncomplete (fs.js:123:15)
+gyp ERR! System Windows_NT 10.0.19045
+gyp ERR! command "C:\\SpectrogramLab\\tools\\node-v6.17.1-win-x64\\node.exe" "C:\\SpectrogramLab\\tools\\node-v6.17.1-win-x64\\node_modules\\npm\\node_modules\\node-gyp\\bin\\node-gyp.js" "rebuild"
+gyp ERR! cwd C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\ttf2woff2
+gyp ERR! node -v v6.17.1
+gyp ERR! node-gyp -v v3.4.0
+gyp ERR! not ok
+
+> node-sass@3.13.1 install C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\node-sass
+> node scripts/install.js
+
+Downloading binary from https://github.com/sass/node-sass/releases/download/v3.13.1/win32-x64-48_binding.node
+Download complete .] - :
+Binary saved to C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\node-sass\vendor\win32-x64-48\binding.node
+Caching binary to C:\Users\Juan Valenzuela\AppData\Roaming\npm-cache\node-sass\3.13.1\win32-x64-48_binding.node
+
+> node-sass@3.13.1 postinstall C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\node-sass
+> node scripts/build.js
+
+Binary found at C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\node-sass\vendor\win32-x64-48\binding.node
+Testing binary
+Binary is fine
+
+> gifsicle@3.0.4 postinstall C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\gifsicle
+> node lib/install.js
+
+  √ gifsicle pre-build test passed successfully
+
+> jpegtran-bin@3.2.0 postinstall C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\jpegtran-bin
+> node lib/install.js
+
+  √ jpegtran pre-build test passed successfully
+
+> optipng-bin@3.1.4 postinstall C:\SpectrogramLab\chrome-music-lab-master\spectrogram\node_modules\optipng-bin
+> node lib/install.js
+
+  √ optipng pre-build test passed successfully
+@0.0.0 C:\SpectrogramLab\chrome-music-lab-master\spectrogram
++-- gulp@3.9.1
+| +-- archy@1.0.0
+| +-- chalk@1.1.3
+| | +-- ansi-styles@2.2.1
+| | +-- escape-string-regexp@1.0.5
+| | +-- has-ansi@2.0.0
+| | | `-- ansi-regex@2.1.1
+| | +-- strip-ansi@3.0.1
+| | `-- supports-color@2.0.0
+| +-- deprecated@0.0.1
+| +-- gulp-util@3.0.8
+| | +-- array-differ@1.0.0
+| | +-- array-uniq@1.0.3
+| | +-- beeper@1.1.1
+| | +-- dateformat@2.2.0
+| | +-- gulplog@1.0.0
+| | | `-- glogg@1.0.2
+| | +-- has-gulplog@0.1.0
+| | | `-- sparkles@1.0.1
+| | +-- lodash._reescape@3.0.0
+| | +-- lodash._reevaluate@3.0.0
+| | +-- lodash._reinterpolate@3.0.0
+| | +-- lodash.template@3.6.2
+| | | +-- lodash._basecopy@3.0.1
+| | | +-- lodash._basetostring@3.0.1
+| | | +-- lodash._basevalues@3.0.0
+| | | +-- lodash._isiterateecall@3.0.9
+| | | +-- lodash.escape@3.2.0
+| | | | `-- lodash._root@3.0.1
+| | | +-- lodash.restparam@3.6.1
+| | | `-- lodash.templatesettings@3.1.1
+| | +-- multipipe@0.1.2
+| | | `-- duplexer2@0.0.2
+| | `-- replace-ext@0.0.1
+| +-- interpret@1.4.0
+| +-- liftoff@2.5.0
+| | +-- extend@3.0.2
+| | +-- findup-sync@2.0.0
+| | | +-- detect-file@1.0.0
+| | | +-- is-glob@3.1.0
+| | | | `-- is-extglob@2.1.1
+| | | +-- micromatch@3.1.10
+| | | | +-- arr-diff@4.0.0
+| | | | +-- array-unique@0.3.2
+| | | | +-- braces@2.3.2
+| | | | | +-- arr-flatten@1.1.0
+| | | | | +-- extend-shallow@2.0.1
+| | | | | | `-- is-extendable@0.1.1
+| | | | | +-- fill-range@4.0.0
+| | | | | | +-- extend-shallow@2.0.1
+| | | | | | +-- is-number@3.0.0
+| | | | | | | `-- kind-of@3.2.2
+| | | | | | +-- repeat-string@1.6.1
+| | | | | | `-- to-regex-range@2.1.1
+| | | | | +-- repeat-element@1.1.4
+| | | | | +-- snapdragon-node@2.1.1
+| | | | | | +-- define-property@1.0.0
+| | | | | | | `-- is-descriptor@1.0.4
+| | | | | | `-- snapdragon-util@3.0.1
+| | | | | |   `-- kind-of@3.2.2
+| | | | | `-- split-string@3.1.0
+| | | | +-- define-property@2.0.2
+| | | | | `-- is-descriptor@1.0.4
+| | | | |   +-- is-accessor-descriptor@1.0.2
+| | | | |   `-- is-data-descriptor@1.0.1
+| | | | +-- extend-shallow@3.0.2
+| | | | | +-- assign-symbols@1.0.0
+| | | | | `-- is-extendable@1.0.1
+| | | | +-- extglob@2.0.4
+| | | | | +-- define-property@1.0.0
+| | | | | | `-- is-descriptor@1.0.4
+| | | | | +-- expand-brackets@2.1.4
+| | | | | | +-- define-property@0.2.5
+| | | | | | +-- extend-shallow@2.0.1
+| | | | | | `-- posix-character-classes@0.1.1
+| | | | | `-- extend-shallow@2.0.1
+| | | | +-- fragment-cache@0.2.1
+| | | | +-- kind-of@6.0.3
+| | | | +-- nanomatch@1.2.13
+| | | | | `-- is-windows@1.0.2
+| | | | +-- regex-not@1.0.2
+| | | | | `-- safe-regex@1.1.0
+| | | | |   `-- ret@0.1.15
+| | | | +-- snapdragon@0.8.2
+| | | | | +-- base@0.11.2
+| | | | | | +-- cache-base@1.0.1
+| | | | | | | +-- collection-visit@1.0.0
+| | | | | | | | +-- map-visit@1.0.0
+| | | | | | | | `-- object-visit@1.0.1
+| | | | | | | +-- get-value@2.0.6
+| | | | | | | +-- has-value@1.0.0
+| | | | | | | | `-- has-values@1.0.0
+| | | | | | | |   `-- kind-of@4.0.0
+| | | | | | | +-- set-value@2.0.1
+| | | | | | | | `-- extend-shallow@2.0.1
+| | | | | | | +-- to-object-path@0.3.0
+| | | | | | | | `-- kind-of@3.2.2
+| | | | | | | +-- union-value@1.0.1
+| | | | | | | `-- unset-value@1.0.0
+| | | | | | |   `-- has-value@0.3.1
+| | | | | | |     +-- has-values@0.1.4
+| | | | | | |     `-- isobject@2.1.0
+| | | | | | |       `-- isarray@1.0.0
+| | | | | | +-- class-utils@0.3.6
+| | | | | | | +-- arr-union@3.1.0
+| | | | | | | +-- define-property@0.2.5
+| | | | | | | `-- static-extend@0.1.2
+| | | | | | |   +-- define-property@0.2.5
+| | | | | | |   `-- object-copy@0.1.0
+| | | | | | |     +-- copy-descriptor@0.1.1
+| | | | | | |     +-- define-property@0.2.5
+| | | | | | |     `-- kind-of@3.2.2
+| | | | | | +-- component-emitter@1.3.1
+| | | | | | +-- define-property@1.0.0
+| | | | | | | `-- is-descriptor@1.0.4
+| | | | | | +-- mixin-deep@1.3.2
+| | | | | | | `-- is-extendable@1.0.1
+| | | | | | `-- pascalcase@0.1.1
+| | | | | +-- define-property@0.2.5
+| | | | | | `-- is-descriptor@0.1.8
+| | | | | +-- extend-shallow@2.0.1
+| | | | | +-- source-map-resolve@0.5.3
+| | | | | | +-- atob@2.1.2
+| | | | | | +-- decode-uri-component@0.2.2
+| | | | | | +-- resolve-url@0.2.1
+| | | | | | +-- source-map-url@0.4.1
+| | | | | | `-- urix@0.1.0
+| | | | | `-- use@3.1.1
+| | | | `-- to-regex@3.0.2
+| | | `-- resolve-dir@1.0.1
+| | |   `-- global-modules@1.0.0
+| | |     `-- global-prefix@1.0.2
+| | |       `-- ini@1.3.8
+| | +-- fined@1.2.0
+| | | +-- expand-tilde@2.0.2
+| | | | `-- homedir-polyfill@1.0.3
+| | | |   `-- parse-passwd@1.0.0
+| | | +-- object.defaults@1.1.0
+| | | | +-- array-each@1.0.1
+| | | | `-- array-slice@1.1.0
+| | | `-- parse-filepath@1.0.2
+| | |   +-- is-absolute@1.0.0
+| | |   | `-- is-relative@1.0.0
+| | |   |   `-- is-unc-path@1.0.0
+| | |   |     `-- unc-path-regex@0.1.2
+| | |   +-- map-cache@0.2.2
+| | |   `-- path-root@0.1.1
+| | |     `-- path-root-regex@0.1.2
+| | +-- flagged-respawn@1.0.1
+| | +-- is-plain-object@2.0.4
+| | +-- object.map@1.0.1
+| | | +-- for-own@1.0.0
+| | | `-- make-iterator@1.0.1
+| | +-- rechoir@0.6.2
+| | `-- resolve@1.22.14
+| |   +-- es-errors@1.3.0
+| |   +-- is-core-module@2.18.0
+| |   +-- path-parse@1.0.7
+| |   `-- supports-preserve-symlinks-flag@1.0.0
+| +-- minimist@1.2.8
+| +-- orchestrator@0.3.8
+| | +-- end-of-stream@0.1.5
+| | | `-- once@1.3.3
+| | |   `-- wrappy@1.0.2
+| | +-- sequencify@0.0.7
+| | `-- stream-consume@0.1.1
+| +-- pretty-hrtime@1.0.3
+| +-- semver@4.3.6
+| +-- tildify@1.2.0
+| | `-- os-homedir@1.0.2
+| +-- v8flags@2.1.1
+| | `-- user-home@1.1.1
+| `-- vinyl-fs@0.3.14
+|   +-- defaults@1.0.4
+|   +-- glob-stream@3.1.18
+|   | +-- glob@4.5.3
+|   | +-- glob2base@0.0.12
+|   | | `-- find-index@0.1.1
+|   | +-- minimatch@2.0.10
+|   | | `-- brace-expansion@1.1.22
+|   | |   +-- balanced-match@1.0.2
+|   | |   `-- concat-map@0.0.1
+|   | +-- ordered-read-streams@0.1.0
+|   | +-- through2@0.6.5
+|   | | `-- readable-stream@1.0.34
+|   | `-- unique-stream@1.0.0
+|   +-- glob-watcher@0.0.6
+|   | `-- gaze@0.5.2
+|   |   `-- globule@0.1.0
+|   |     +-- glob@3.1.21
+|   |     | +-- graceful-fs@1.2.3
+|   |     | `-- inherits@1.0.2
+|   |     +-- lodash@1.0.2
+|   |     `-- minimatch@0.2.14
+|   +-- graceful-fs@3.0.12
+|   | `-- natives@1.1.6
+|   +-- mkdirp@0.5.6
+|   +-- strip-bom@1.0.0
+|   | +-- first-chunk-stream@1.0.0
+|   | `-- is-utf8@0.2.1
+|   +-- through2@0.6.5
+|   | `-- readable-stream@1.0.34
+|   `-- vinyl@0.4.6
+|     `-- clone@0.2.0
++-- gulp-autoprefixer@2.3.1
+| +-- autoprefixer-core@5.2.1
+| | +-- browserslist@0.4.0
+| | +-- caniuse-db@1.0.30001833
+| | `-- num2fraction@1.3.0
+| +-- object-assign@2.1.1
+| +-- postcss@4.1.16
+| | +-- es6-promise@2.3.0
+| | +-- js-base64@2.1.9
+| | `-- source-map@0.4.4
+| |   `-- amdefine@1.0.1
+| +-- through2@0.6.5
+| | `-- readable-stream@1.0.34
+| `-- vinyl-sourcemaps-apply@0.1.4
+|   `-- source-map@0.1.43
++-- gulp-browserify@0.5.1
+| +-- browserify@3.46.1
+| | +-- assert@1.1.2
+| | | `-- util@0.10.3
+| | |   `-- inherits@2.0.1
+| | +-- browser-pack@2.0.1
+| | | +-- combine-source-map@0.3.0
+| | | | +-- convert-source-map@0.3.5
+| | | | +-- inline-source-map@0.3.1
+| | | | | `-- source-map@0.3.0
+| | | | `-- source-map@0.1.43
+| | | `-- JSONStream@0.6.4
+| | |   `-- through@2.2.7
+| | +-- browser-resolve@1.2.4
+| | | `-- resolve@0.6.3
+| | +-- browserify-zlib@0.1.4
+| | | `-- pako@0.2.9
+| | +-- buffer@2.1.13
+| | | +-- base64-js@0.0.8
+| | | `-- ieee754@1.1.13
+| | +-- builtins@0.0.7
+| | +-- commondir@0.0.1
+| | +-- concat-stream@1.4.11
+| | | `-- typedarray@0.0.7
+| | +-- console-browserify@1.0.3
+| | +-- constants-browserify@0.0.1
+| | +-- crypto-browserify@1.0.9
+| | +-- deep-equal@0.1.2
+| | +-- defined@0.0.0
+| | +-- deps-sort@0.1.2
+| | | +-- JSONStream@0.6.4
+| | | | `-- through@2.2.7
+| | | `-- minimist@0.0.10
+| | +-- derequire@0.8.0
+| | | +-- esprima-fb@3001.1.0-dev-harmony-fb
+| | | +-- esrefactor@0.1.0
+| | | | +-- escope@0.0.16
+| | | | +-- esprima@1.0.4
+| | | | `-- estraverse@0.0.4
+| | | `-- estraverse@1.5.1
+| | +-- domain-browser@1.1.7
+| | +-- duplexer@0.1.2
+| | +-- events@1.0.2
+| | +-- glob@3.2.11
+| | | `-- minimatch@0.3.0
+| | |   +-- lru-cache@2.7.3
+| | |   `-- sigmund@1.0.1
+| | +-- http-browserify@1.3.2
+| | | `-- Base64@0.2.1
+| | +-- https-browserify@0.0.1
+| | +-- inherits@2.0.4
+| | +-- insert-module-globals@6.0.0
+| | | +-- lexical-scope@1.1.1
+| | | | `-- astw@2.2.0
+| | | |   `-- acorn@4.0.13
+| | | +-- process@0.6.0
+| | | `-- xtend@3.0.0
+| | +-- JSONStream@0.7.4
+| | | `-- jsonparse@0.0.5
+| | +-- module-deps@2.0.6
+| | | +-- detective@3.1.0
+| | | | `-- escodegen@1.1.0
+| | | |   +-- esprima@1.0.4
+| | | |   +-- esutils@1.0.0
+| | | |   `-- source-map@0.1.43
+| | | +-- minimist@0.0.10
+| | | +-- parents@0.0.2
+| | | +-- resolve@0.6.3
+| | | +-- stream-combiner@0.1.0
+| | | `-- through2@0.4.2
+| | |   +-- readable-stream@1.0.34
+| | |   `-- xtend@2.1.2
+| | +-- os-browserify@0.1.2
+| | +-- parents@0.0.3
+| | | `-- path-platform@0.0.1
+| | +-- path-browserify@0.0.1
+| | +-- process@0.7.0
+| | +-- punycode@1.2.4
+| | +-- querystring-es3@0.2.0
+| | +-- resolve@0.6.3
+| | +-- shallow-copy@0.0.1
+| | +-- shell-quote@0.0.1
+| | +-- stream-browserify@0.1.3
+| | | `-- process@0.5.2
+| | +-- stream-combiner@0.0.4
+| | +-- string_decoder@0.0.1
+| | +-- subarg@0.0.1
+| | | `-- minimist@0.0.10
+| | +-- syntax-error@1.1.6
+| | | `-- acorn@2.7.0
+| | +-- through2@0.4.2
+| | | +-- readable-stream@1.0.34
+| | | | `-- string_decoder@0.10.31
+| | | `-- xtend@2.1.2
+| | +-- timers-browserify@1.0.3
+| | | `-- process@0.5.2
+| | +-- tty-browserify@0.0.1
+| | +-- umd@2.0.0
+| | | +-- rfile@1.0.0
+| | | | +-- callsite@1.0.0
+| | | | `-- resolve@0.3.1
+| | | +-- ruglify@1.0.0
+| | | | `-- uglify-js@2.2.5
+| | | |   `-- source-map@0.1.43
+| | | `-- uglify-js@2.4.24
+| | |   +-- source-map@0.1.34
+| | |   `-- yargs@3.5.4
+| | |     `-- wordwrap@0.0.2
+| | +-- url@0.10.3
+| | | +-- punycode@1.3.2
+| | | `-- querystring@0.2.0
+| | +-- util@0.10.4
+| | | `-- inherits@2.0.3
+| | +-- vm-browserify@0.0.4
+| | | `-- indexof@0.0.1
+| | `-- xtend@3.0.0
+| +-- browserify-shim@2.0.10
+| | `-- through@2.3.8
+| +-- gulp-util@2.2.20
+| | +-- chalk@0.5.1
+| | | +-- ansi-styles@1.1.0
+| | | +-- has-ansi@0.1.0
+| | | | `-- ansi-regex@0.2.1
+| | | +-- strip-ansi@0.3.0
+| | | `-- supports-color@0.2.0
+| | +-- dateformat@1.0.12
+| | +-- lodash._reinterpolate@2.4.1
+| | +-- lodash.template@2.4.1
+| | | +-- lodash._escapestringchar@2.4.1
+| | | +-- lodash.defaults@2.4.1
+| | | | +-- lodash._objecttypes@2.4.1
+| | | | `-- lodash.keys@2.4.1
+| | | +-- lodash.escape@2.4.1
+| | | | +-- lodash._escapehtmlchar@2.4.1
+| | | | | `-- lodash._htmlescapes@2.4.1
+| | | | `-- lodash._reunescapedhtml@2.4.1
+| | | |   `-- lodash.keys@2.4.1
+| | | +-- lodash.keys@2.4.1
+| | | | +-- lodash._isnative@2.4.1
+| | | | +-- lodash._shimkeys@2.4.1
+| | | | `-- lodash.isobject@2.4.1
+| | | +-- lodash.templatesettings@2.4.1
+| | | `-- lodash.values@2.4.1
+| | |   `-- lodash.keys@2.4.1
+| | +-- minimist@0.2.4
+| | +-- through2@0.5.1
+| | | +-- readable-stream@1.0.34
+| | | `-- xtend@3.0.0
+| | `-- vinyl@0.2.3
+| +-- readable-stream@1.1.14
+| | +-- core-util-is@1.0.3
+| | `-- string_decoder@0.10.31
+| `-- through2@0.4.2
+|   +-- readable-stream@1.0.34
+|   `-- xtend@2.1.2
+|     `-- object-keys@0.4.0
++-- gulp-cache@0.2.10
+| +-- bluebird@2.11.0
+| +-- cache-swap@0.2.3
+| | +-- graceful-fs@4.2.12
+| | `-- object-assign@4.1.1
+| +-- object-assign@3.0.0
+| +-- object.omit@1.1.0
+| | +-- for-own@0.1.5
+| | | `-- for-in@1.0.2
+| | `-- isobject@1.0.2
+| +-- object.pick@1.3.0
+| | `-- isobject@3.0.1
+| +-- through2@0.6.5
+| | `-- readable-stream@1.0.34
+| +-- try-json-parse@0.1.1
+| `-- vinyl@0.5.3
+|   +-- clone@1.0.4
+|   `-- clone-stats@0.0.1
++-- gulp-clean@0.3.2
+| +-- gulp-util@2.2.20
+| | +-- chalk@0.5.1
+| | | +-- ansi-styles@1.1.0
+| | | +-- has-ansi@0.1.0
+| | | | `-- ansi-regex@0.2.1
+| | | +-- strip-ansi@0.3.0
+| | | `-- supports-color@0.2.0
+| | +-- dateformat@1.0.12
+| | +-- lodash._reinterpolate@2.4.1
+| | +-- lodash.template@2.4.1
+| | | +-- lodash.escape@2.4.1
+| | | +-- lodash.keys@2.4.1
+| | | `-- lodash.templatesettings@2.4.1
+| | +-- minimist@0.2.4
+| | +-- through2@0.5.1
+| | | `-- xtend@3.0.0
+| | `-- vinyl@0.2.3
+| +-- rimraf@2.7.1
+| | `-- glob@7.2.3
+| |   +-- fs.realpath@1.0.0
+| |   +-- inflight@1.0.6
+| |   +-- minimatch@3.1.5
+| |   `-- path-is-absolute@1.0.1
+| `-- through2@0.4.2
+|   +-- readable-stream@1.0.34
+|   `-- xtend@2.1.2
++-- gulp-compass@2.1.0
+| +-- through2@0.6.5
+| | `-- readable-stream@1.0.34
+| `-- which@1.3.1
+|   `-- isexe@2.0.0
++-- gulp-concat@2.6.1
+| +-- concat-with-sourcemaps@1.1.0
+| | `-- source-map@0.6.1
+| +-- through2@2.0.5
+| | `-- readable-stream@2.3.8
+| |   +-- isarray@1.0.0
+| |   +-- safe-buffer@5.1.2
+| |   +-- string_decoder@1.1.1
+| |   `-- util-deprecate@1.0.2
+| `-- vinyl@2.2.1
+|   +-- clone@2.1.2
+|   +-- clone-buffer@1.0.0
+|   +-- clone-stats@1.0.0
+|   +-- cloneable-readable@1.1.3
+|   | +-- process-nextick-args@2.0.1
+|   | `-- readable-stream@2.3.8
+|   |   +-- isarray@1.0.0
+|   |   `-- string_decoder@1.1.1
+|   +-- remove-trailing-separator@1.1.0
+|   `-- replace-ext@1.0.1
++-- gulp-copy@0.0.2
+| +-- gulp-util@2.2.20
+| | +-- chalk@0.5.1
+| | | +-- ansi-styles@1.1.0
+| | | +-- has-ansi@0.1.0
+| | | | `-- ansi-regex@0.2.1
+| | | +-- strip-ansi@0.3.0
+| | | `-- supports-color@0.2.0
+| | +-- dateformat@1.0.12
+| | +-- lodash._reinterpolate@2.4.1
+| | +-- lodash.template@2.4.1
+| | | +-- lodash.escape@2.4.1
+| | | +-- lodash.keys@2.4.1
+| | | `-- lodash.templatesettings@2.4.1
+| | +-- minimist@0.2.4
+| | +-- through2@0.5.1
+| | | +-- readable-stream@1.0.34
+| | | `-- xtend@3.0.0
+| | `-- vinyl@0.2.3
+| `-- through@2.3.4
++-- gulp-iconfont@5.0.1
+| +-- gulp-cond@1.0.0
+| | `-- readable-stream@2.3.8
+| |   +-- isarray@1.0.0
+| |   `-- string_decoder@1.1.1
+| +-- gulp-spawn@0.3.0
+| | +-- gulp-util@2.2.20
+| | | +-- chalk@0.5.1
+| | | | +-- ansi-styles@1.1.0
+| | | | +-- has-ansi@0.1.0
+| | | | | `-- ansi-regex@0.2.1
+| | | | +-- strip-ansi@0.3.0
+| | | | `-- supports-color@0.2.0
+| | | +-- dateformat@1.0.12
+| | | +-- lodash._reinterpolate@2.4.1
+| | | +-- lodash.template@2.4.1
+| | | | +-- lodash.escape@2.4.1
+| | | | +-- lodash.keys@2.4.1
+| | | | `-- lodash.templatesettings@2.4.1
+| | | +-- minimist@0.2.4
+| | | +-- through2@0.5.1
+| | | | +-- readable-stream@1.0.34
+| | | | `-- xtend@3.0.0
+| | | `-- vinyl@0.2.3
+| | `-- plexer@0.0.1
+| +-- gulp-svg2ttf@1.1.5
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | `-- svg2ttf@2.1.1
+| |   +-- argparse@1.0.10
+| |   | `-- sprintf-js@1.0.3
+| |   +-- cubic2quad@1.2.1
+| |   +-- lodash@3.10.1
+| |   +-- microbuffer@1.0.0
+| |   +-- svgpath@2.7.2
+| |   `-- xmldom@0.1.31
+| +-- gulp-svgicons2svgfont@2.4.0
+| | +-- plexer@1.0.1
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | `-- svgicons2svgfont@3.2.0
+| |   +-- commander@2.20.3
+| |   +-- readable-stream@2.3.8
+| |   | +-- isarray@1.0.0
+| |   | `-- string_decoder@1.1.1
+| |   +-- sax@1.6.1
+| |   +-- string.fromcodepoint@0.2.1
+| |   +-- string.prototype.codepointat@0.2.1
+| |   `-- svg-pathdata@1.0.4
+| |     `-- readable-stream@2.0.6
+| |       +-- isarray@1.0.0
+| |       `-- process-nextick-args@1.0.7
+| +-- gulp-ttf2eot@1.1.2
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | `-- ttf2eot@2.0.0
+| +-- gulp-ttf2woff@1.1.1
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | `-- ttf2woff@2.0.2
+| |   `-- pako@1.0.11
+| +-- gulp-ttf2woff2@2.0.2
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | `-- ttf2woff2@2.0.3
+| |   `-- bindings@1.5.0
+| |     `-- file-uri-to-path@1.0.0
+| +-- plexer@1.0.3
+| | +-- isstream@0.1.2
+| | `-- readable-stream@2.3.8
+| |   +-- isarray@1.0.0
+| |   `-- string_decoder@1.1.1
+| `-- streamfilter@1.0.7
+|   `-- readable-stream@2.3.8
+|     +-- isarray@1.0.0
+|     `-- string_decoder@1.1.1
++-- gulp-iconfont-css@2.3.0
+| +-- consolidate@0.13.1
+| `-- lodash@3.10.1
++-- gulp-imagemin@2.4.0
+| +-- imagemin@4.0.0
+| | +-- buffer-to-vinyl@1.1.0
+| | | +-- file-type@3.9.0
+| | | +-- readable-stream@2.3.8
+| | | | +-- isarray@1.0.0
+| | | | `-- string_decoder@1.1.1
+| | | +-- uuid@2.0.3
+| | | `-- vinyl@1.2.0
+| | +-- imagemin-gifsicle@4.2.0
+| | | +-- gifsicle@3.0.4
+| | | | +-- bin-build@2.2.0
+| | | | | +-- archive-type@3.2.0
+| | | | | +-- decompress@3.0.0
+| | | | | | +-- decompress-tar@3.1.0
+| | | | | | | +-- is-tar@1.0.0
+| | | | | | | +-- object-assign@2.1.1
+| | | | | | | +-- strip-dirs@1.1.1
+| | | | | | | | +-- is-absolute@0.1.7
+| | | | | | | | | `-- is-relative@0.1.3
+| | | | | | | | +-- is-natural-number@2.1.1
+| | | | | | | | `-- sum-up@1.0.3
+| | | | | | | +-- tar-stream@1.6.2
+| | | | | | | | +-- bl@1.2.3
+| | | | | | | | | `-- readable-stream@2.3.8
+| | | | | | | | |   +-- isarray@1.0.0
+| | | | | | | | |   `-- string_decoder@1.1.1
+| | | | | | | | +-- buffer-alloc@1.2.0
+| | | | | | | | | +-- buffer-alloc-unsafe@1.1.0
+| | | | | | | | | `-- buffer-fill@1.0.0
+| | | | | | | | +-- end-of-stream@1.4.5
+| | | | | | | | | `-- once@1.4.0
+| | | | | | | | +-- fs-constants@1.0.0
+| | | | | | | | +-- readable-stream@2.3.8
+| | | | | | | | | +-- isarray@1.0.0
+| | | | | | | | | `-- string_decoder@1.1.1
+| | | | | | | | `-- to-buffer@1.2.2
+| | | | | | | |   +-- isarray@2.0.5
+| | | | | | | |   +-- safe-buffer@5.2.1
+| | | | | | | |   `-- typed-array-buffer@1.0.3
+| | | | | | | |     `-- is-typed-array@1.1.15
+| | | | | | | |       `-- which-typed-array@1.1.24
+| | | | | | | |         +-- available-typed-arrays@1.0.7
+| | | | | | | |         | `-- possible-typed-array-names@1.1.0
+| | | | | | | |         +-- for-each@0.3.5
+| | | | | | | |         | `-- is-callable@1.2.7
+| | | | | | | |         `-- has-tostringtag@1.0.2
+| | | | | | | +-- through2@0.6.5
+| | | | | | | | `-- readable-stream@1.0.34
+| | | | | | | `-- vinyl@0.4.6
+| | | | | | |   `-- clone@0.2.0
+| | | | | | +-- decompress-tarbz2@3.1.0
+| | | | | | | +-- is-bzip2@1.0.0
+| | | | | | | +-- object-assign@2.1.1
+| | | | | | | +-- seek-bzip@1.0.6
+| | | | | | | +-- through2@0.6.5
+| | | | | | | | `-- readable-stream@1.0.34
+| | | | | | | `-- vinyl@0.4.6
+| | | | | | |   `-- clone@0.2.0
+| | | | | | +-- decompress-targz@3.1.0
+| | | | | | | +-- is-gzip@1.0.0
+| | | | | | | +-- object-assign@2.1.1
+| | | | | | | +-- through2@0.6.5
+| | | | | | | | `-- readable-stream@1.0.34
+| | | | | | | `-- vinyl@0.4.6
+| | | | | | |   `-- clone@0.2.0
+| | | | | | +-- decompress-unzip@3.4.0
+| | | | | | | +-- is-zip@1.0.0
+| | | | | | | +-- stat-mode@0.2.2
+| | | | | | | +-- vinyl@1.2.0
+| | | | | | | `-- yauzl@2.10.0
+| | | | | | |   +-- buffer-crc32@0.2.13
+| | | | | | |   `-- fd-slicer@1.1.0
+| | | | | | |     `-- pend@1.2.0
+| | | | | | +-- vinyl-assign@1.2.1
+| | | | | | | +-- object-assign@4.1.1
+| | | | | | | `-- readable-stream@2.3.8
+| | | | | | |   +-- isarray@1.0.0
+| | | | | | |   `-- string_decoder@1.1.1
+| | | | | | `-- vinyl-fs@2.4.4
+| | | | | |   +-- glob-stream@5.3.5
+| | | | | |   | +-- glob@5.0.15
+| | | | | |   | +-- micromatch@2.3.11
+| | | | | |   | | +-- arr-diff@2.0.0
+| | | | | |   | | +-- array-unique@0.2.1
+| | | | | |   | | +-- braces@1.8.5
+| | | | | |   | | +-- expand-brackets@0.1.5
+| | | | | |   | | +-- extglob@0.3.2
+| | | | | |   | | +-- is-extglob@1.0.0
+| | | | | |   | | +-- is-glob@2.0.1
+| | | | | |   | | +-- kind-of@3.2.2
+| | | | | |   | | `-- object.omit@2.0.1
+| | | | | |   | |   `-- for-own@0.1.5
+| | | | | |   | +-- ordered-read-streams@0.3.0
+| | | | | |   | +-- through2@0.6.5
+| | | | | |   | | `-- readable-stream@1.0.34
+| | | | | |   | |   +-- isarray@0.0.1
+| | | | | |   | |   `-- string_decoder@0.10.31
+| | | | | |   | `-- unique-stream@2.4.0
+| | | | | |   |   `-- through2-filter@3.0.0
+| | | | | |   +-- graceful-fs@4.2.12
+| | | | | |   +-- object-assign@4.1.1
+| | | | | |   +-- readable-stream@2.3.8
+| | | | | |   | +-- isarray@1.0.0
+| | | | | |   | `-- string_decoder@1.1.1
+| | | | | |   +-- strip-bom@2.0.0
+| | | | | |   `-- vinyl@1.2.0
+| | | | | +-- download@4.4.3
+| | | | | | +-- caw@1.2.0
+| | | | | | | +-- get-proxy@1.1.0
+| | | | | | | | `-- rc@1.2.8
+| | | | | | | |   +-- deep-extend@0.6.0
+| | | | | | | |   `-- strip-json-comments@2.0.1
+| | | | | | | +-- is-obj@1.0.1
+| | | | | | | `-- tunnel-agent@0.4.3
+| | | | | | +-- filenamify@1.2.1
+| | | | | | | +-- filename-reserved-regex@1.0.0
+| | | | | | | +-- strip-outer@1.0.1
+| | | | | | | `-- trim-repeated@1.0.0
+| | | | | | +-- got@5.7.1
+| | | | | | | +-- create-error-class@3.0.2
+| | | | | | | | `-- capture-stack-trace@1.0.2
+| | | | | | | +-- duplexer2@0.1.4
+| | | | | | | +-- is-redirect@1.0.0
+| | | | | | | +-- is-retry-allowed@1.2.0
+| | | | | | | +-- lowercase-keys@1.0.1
+| | | | | | | +-- node-status-codes@1.0.0
+| | | | | | | +-- object-assign@4.1.1
+| | | | | | | +-- readable-stream@2.3.8
+| | | | | | | | +-- isarray@1.0.0
+| | | | | | | | `-- string_decoder@1.1.1
+| | | | | | | +-- timed-out@3.1.3
+| | | | | | | +-- unzip-response@1.0.2
+| | | | | | | `-- url-parse-lax@1.0.0
+| | | | | | |   `-- prepend-http@1.0.4
+| | | | | | +-- gulp-decompress@1.2.0
+| | | | | | | `-- readable-stream@2.3.8
+| | | | | | |   +-- isarray@1.0.0
+| | | | | | |   `-- string_decoder@1.1.1
+| | | | | | +-- gulp-rename@1.4.0
+| | | | | | +-- is-url@1.2.4
+| | | | | | +-- object-assign@4.1.1
+| | | | | | +-- read-all-stream@3.1.0
+| | | | | | | `-- readable-stream@2.3.8
+| | | | | | |   +-- isarray@1.0.0
+| | | | | | |   `-- string_decoder@1.1.1
+| | | | | | +-- readable-stream@2.3.8
+| | | | | | | +-- isarray@1.0.0
+| | | | | | | `-- string_decoder@1.1.1
+| | | | | | +-- vinyl@1.2.0
+| | | | | | +-- vinyl-fs@2.4.4
+| | | | | | | +-- glob-stream@5.3.5
+| | | | | | | | +-- glob@5.0.15
+| | | | | | | | +-- micromatch@2.3.11
+| | | | | | | | | +-- arr-diff@2.0.0
+| | | | | | | | | +-- array-unique@0.2.1
+| | | | | | | | | +-- braces@1.8.5
+| | | | | | | | | +-- expand-brackets@0.1.5
+| | | | | | | | | +-- extglob@0.3.2
+| | | | | | | | | +-- is-extglob@1.0.0
+| | | | | | | | | +-- is-glob@2.0.1
+| | | | | | | | | +-- kind-of@3.2.2
+| | | | | | | | | `-- object.omit@2.0.1
+| | | | | | | | |   `-- for-own@0.1.5
+| | | | | | | | +-- ordered-read-streams@0.3.0
+| | | | | | | | +-- through2@0.6.5
+| | | | | | | | | `-- readable-stream@1.0.34
+| | | | | | | | |   +-- isarray@0.0.1
+| | | | | | | | |   `-- string_decoder@0.10.31
+| | | | | | | | `-- unique-stream@2.4.0
+| | | | | | | |   `-- through2-filter@3.0.0
+| | | | | | | +-- graceful-fs@4.2.12
+| | | | | | | `-- strip-bom@2.0.0
+| | | | | | `-- ware@1.3.0
+| | | | | |   `-- wrap-fn@0.1.5
+| | | | | |     `-- co@3.1.0
+| | | | | +-- exec-series@1.0.3
+| | | | | | +-- async-each-series@1.1.0
+| | | | | | `-- object-assign@4.1.1
+| | | | | `-- url-regex@3.2.0
+| | | | |   `-- ip-regex@1.0.3
+| | | | +-- bin-wrapper@3.0.2
+| | | | | +-- bin-check@2.0.0
+| | | | | | `-- executable@1.1.0
+| | | | | +-- bin-version-check@2.1.0
+| | | | | | +-- bin-version@1.0.4
+| | | | | | | `-- find-versions@1.2.1
+| | | | | | |   `-- semver-regex@1.0.0
+| | | | | | `-- semver-truncate@1.1.2
+| | | | | |   `-- semver@5.7.3
+| | | | | +-- each-async@1.1.1
+| | | | | | +-- onetime@1.1.0
+| | | | | | `-- set-immediate-shim@1.0.1
+| | | | | +-- lazy-req@1.1.0
+| | | | | `-- os-filter-obj@1.0.3
+| | | | `-- logalot@2.1.0
+| | | |   +-- figures@1.7.0
+| | | |   | `-- object-assign@4.1.1
+| | | |   `-- squeak@1.3.0
+| | | |     +-- console-stream@0.1.1
+| | | |     `-- lpad-align@1.1.2
+| | | +-- is-gif@1.0.0
+| | | `-- through2@0.6.5
+| | |   `-- readable-stream@1.0.34
+| | +-- imagemin-jpegtran@4.3.2
+| | | +-- is-jpg@1.0.1
+| | | `-- jpegtran-bin@3.2.0
+| | +-- imagemin-optipng@4.3.0
+| | | +-- exec-buffer@2.0.1
+| | | | `-- tempfile@1.1.1
+| | | |   `-- uuid@2.0.3
+| | | +-- is-png@1.1.0
+| | | +-- optipng-bin@3.1.4
+| | | `-- through2@0.6.5
+| | |   `-- readable-stream@1.0.34
+| | +-- imagemin-svgo@4.2.1
+| | | +-- is-svg@1.1.1
+| | | `-- svgo@0.6.6
+| | |   +-- coa@1.0.4
+| | |   +-- colors@1.1.2
+| | |   +-- csso@2.0.0
+| | |   | `-- clap@1.2.3
+| | |   +-- js-yaml@3.6.1
+| | |   | `-- esprima@2.7.3
+| | |   +-- sax@1.2.4
+| | |   `-- whet.extend@0.9.9
+| | +-- optional@0.1.4
+| | +-- readable-stream@2.3.8
+| | | +-- isarray@1.0.0
+| | | `-- string_decoder@1.1.1
+| | +-- stream-combiner2@1.1.1
+| | | +-- duplexer2@0.1.4
+| | | `-- readable-stream@2.3.8
+| | |   +-- isarray@1.0.0
+| | |   `-- string_decoder@1.1.1
+| | `-- vinyl-fs@2.4.4
+| |   +-- duplexify@3.7.1
+| |   | +-- end-of-stream@1.4.5
+| |   | | `-- once@1.4.0
+| |   | +-- readable-stream@2.3.8
+| |   | | +-- isarray@1.0.0
+| |   | | `-- string_decoder@1.1.1
+| |   | `-- stream-shift@1.0.3
+| |   +-- glob-stream@5.3.5
+| |   | +-- glob@5.0.15
+| |   | +-- glob-parent@3.1.0
+| |   | | `-- path-dirname@1.0.2
+| |   | +-- micromatch@2.3.11
+| |   | | +-- arr-diff@2.0.0
+| |   | | +-- array-unique@0.2.1
+| |   | | +-- braces@1.8.5
+| |   | | | +-- expand-range@1.8.2
+| |   | | | | `-- fill-range@2.2.4
+| |   | | | |   +-- is-number@2.1.0
+| |   | | | |   | `-- kind-of@3.2.2
+| |   | | | |   +-- isobject@2.1.0
+| |   | | | |   | `-- isarray@1.0.0
+| |   | | | |   `-- randomatic@3.1.1
+| |   | | | |     +-- is-number@4.0.0
+| |   | | | |     `-- math-random@1.0.4
+| |   | | | `-- preserve@0.2.0
+| |   | | +-- expand-brackets@0.1.5
+| |   | | | `-- is-posix-bracket@0.1.1
+| |   | | +-- extglob@0.3.2
+| |   | | +-- filename-regex@2.0.1
+| |   | | +-- is-extglob@1.0.0
+| |   | | +-- is-glob@2.0.1
+| |   | | +-- kind-of@3.2.2
+| |   | | | `-- is-buffer@1.1.6
+| |   | | +-- normalize-path@2.1.1
+| |   | | +-- object.omit@2.0.1
+| |   | | | `-- for-own@0.1.5
+| |   | | +-- parse-glob@3.0.4
+| |   | | | +-- glob-base@0.3.0
+| |   | | | | +-- glob-parent@2.0.0
+| |   | | | | `-- is-glob@2.0.1
+| |   | | | |   `-- is-extglob@1.0.0
+| |   | | | +-- is-dotfile@1.0.3
+| |   | | | +-- is-extglob@1.0.0
+| |   | | | `-- is-glob@2.0.1
+| |   | | `-- regex-cache@0.4.4
+| |   | |   `-- is-equal-shallow@0.1.3
+| |   | |     `-- is-primitive@2.0.0
+| |   | +-- ordered-read-streams@0.3.0
+| |   | | `-- is-stream@1.1.0
+| |   | +-- through2@0.6.5
+| |   | | `-- readable-stream@1.0.34
+| |   | |   +-- isarray@0.0.1
+| |   | |   `-- string_decoder@0.10.31
+| |   | +-- to-absolute-glob@0.1.1
+| |   | | `-- extend-shallow@2.0.1
+| |   | `-- unique-stream@2.4.0
+| |   |   +-- json-stable-stringify-without-jsonify@1.0.1
+| |   |   `-- through2-filter@3.0.0
+| |   +-- graceful-fs@4.2.12
+| |   +-- gulp-sourcemaps@1.6.0
+| |   | +-- convert-source-map@1.9.0
+| |   | +-- graceful-fs@4.2.12
+| |   | +-- strip-bom@2.0.0
+| |   | `-- vinyl@1.2.0
+| |   +-- is-valid-glob@0.3.0
+| |   +-- lazystream@1.0.1
+| |   | `-- readable-stream@2.3.8
+| |   |   +-- isarray@1.0.0
+| |   |   `-- string_decoder@1.1.1
+| |   +-- lodash.isequal@4.5.0
+| |   +-- merge-stream@1.0.1
+| |   | `-- readable-stream@2.3.8
+| |   |   +-- isarray@1.0.0
+| |   |   `-- string_decoder@1.1.1
+| |   +-- object-assign@4.1.1
+| |   +-- strip-bom@2.0.0
+| |   +-- strip-bom-stream@1.0.0
+| |   | `-- strip-bom@2.0.0
+| |   +-- through2-filter@2.0.0
+| |   +-- vali-date@1.0.0
+| |   `-- vinyl@1.2.0
+| +-- object-assign@4.1.1
+| +-- plur@2.1.2
+| | `-- irregular-plurals@1.4.0
+| +-- pretty-bytes@2.0.1
+| | +-- get-stdin@4.0.1
+| | +-- meow@3.7.0
+| | | +-- camelcase-keys@2.1.0
+| | | | `-- camelcase@2.1.1
+| | | +-- decamelize@1.2.0
+| | | +-- loud-rejection@1.6.0
+| | | | +-- currently-unhandled@0.4.1
+| | | | | `-- array-find-index@1.0.2
+| | | | `-- signal-exit@3.0.7
+| | | +-- map-obj@1.0.1
+| | | +-- normalize-package-data@2.5.0
+| | | | +-- hosted-git-info@2.8.9
+| | | | `-- validate-npm-package-license@3.0.4
+| | | |   +-- spdx-correct@3.2.0
+| | | |   | `-- spdx-license-ids@3.0.24
+| | | |   `-- spdx-expression-parse@3.0.1
+| | | |     `-- spdx-exceptions@2.5.0
+| | | +-- object-assign@4.1.1
+| | | +-- read-pkg-up@1.0.1
+| | | | +-- find-up@1.1.2
+| | | | | +-- path-exists@2.1.0
+| | | | | `-- pinkie-promise@2.0.1
+| | | | |   `-- pinkie@2.0.4
+| | | | `-- read-pkg@1.1.0
+| | | |   +-- load-json-file@1.1.0
+| | | |   | +-- graceful-fs@4.2.12
+| | | |   | +-- parse-json@2.2.0
+| | | |   | | `-- error-ex@1.3.4
+| | | |   | |   `-- is-arrayish@0.2.1
+| | | |   | +-- pify@2.3.0
+| | | |   | `-- strip-bom@2.0.0
+| | | |   `-- path-type@1.1.0
+| | | |     `-- graceful-fs@4.2.12
+| | | +-- redent@1.0.0
+| | | | +-- indent-string@2.1.0
+| | | | | `-- repeating@2.0.1
+| | | | |   `-- is-finite@1.1.0
+| | | | `-- strip-indent@1.0.1
+| | | `-- trim-newlines@1.0.0
+| | `-- number-is-nan@1.0.1
+| `-- through2-concurrent@1.1.1
++-- gulp-jade@0.11.0
+| +-- jade@1.9.2
+| | +-- character-parser@1.2.1
+| | +-- commander@2.6.0
+| | +-- constantinople@3.0.2
+| | | `-- acorn@2.7.0
+| | +-- transformers@2.1.0
+| | | +-- css@1.0.8
+| | | | +-- css-parse@1.0.4
+| | | | `-- css-stringify@1.0.5
+| | | +-- promise@2.0.0
+| | | | `-- is-promise@1.0.1
+| | | `-- uglify-js@2.2.5
+| | |   +-- optimist@0.3.7
+| | |   | `-- wordwrap@0.0.3
+| | |   `-- source-map@0.1.43
+| | +-- void-elements@2.0.1
+| | `-- with@4.0.3
+| |   +-- acorn@1.2.2
+| |   `-- acorn-globals@1.0.9
+| |     `-- acorn@2.7.0
+| +-- through2@0.6.5
+| | `-- readable-stream@1.0.34
+| `-- xtend@4.0.2
++-- gulp-livereload@3.8.1
+| +-- chalk@0.5.1
+| | +-- ansi-styles@1.1.0
+| | +-- has-ansi@0.1.0
+| | | `-- ansi-regex@0.2.1
+| | +-- strip-ansi@0.3.0
+| | `-- supports-color@0.2.0
+| +-- debug@2.6.9
+| | `-- ms@2.0.0
+| +-- event-stream@3.3.5
+| | +-- from@0.1.7
+| | +-- map-stream@0.0.7
+| | +-- pause-stream@0.0.11
+| | +-- split@1.0.1
+| | `-- stream-combiner@0.2.2
+| +-- lodash.assign@3.2.0
+| | +-- lodash._baseassign@3.2.0
+| | +-- lodash._createassigner@3.1.1
+| | | `-- lodash._bindcallback@3.0.1
+| | `-- lodash.keys@3.1.2
+| |   +-- lodash._getnative@3.9.1
+| |   +-- lodash.isarguments@3.1.0
+| |   `-- lodash.isarray@3.0.4
+| `-- mini-lr@0.1.9
+|   +-- body-parser@1.14.2
+|   | +-- bytes@2.2.0
+|   | +-- content-type@1.0.5
+|   | +-- debug@2.2.0
+|   | | `-- ms@0.7.1
+|   | +-- depd@1.1.2
+|   | +-- http-errors@1.3.1
+|   | +-- iconv-lite@0.4.13
+|   | +-- on-finished@2.3.0
+|   | | `-- ee-first@1.1.1
+|   | +-- qs@5.2.0
+|   | +-- raw-body@2.1.7
+|   | | `-- bytes@2.4.0
+|   | `-- type-is@1.6.18
+|   +-- faye-websocket@0.7.3
+|   | `-- websocket-driver@0.8.3
+|   |   +-- http-parser-js@0.5.10
+|   |   `-- websocket-extensions@0.3.0
+|   +-- livereload-js@2.4.0
+|   +-- parseurl@1.3.3
+|   `-- qs@2.2.5
++-- gulp-minify-css@0.4.6
+| +-- bufferstreams@1.1.3
+| | `-- readable-stream@2.3.8
+| |   +-- isarray@1.0.0
+| |   `-- string_decoder@1.1.1
+| +-- clean-css@3.4.28
+| | +-- commander@2.8.1
+| | | `-- graceful-readlink@1.0.1
+| | `-- source-map@0.4.4
+| +-- memory-cache@0.0.5
+| `-- through2@0.6.5
+|   `-- readable-stream@1.0.34
++-- gulp-r@1.1.3
+| +-- almond@0.3.3
+| +-- cruks-lib-config@2.5.0
+| | +-- cruks-lib-exception@1.1.0
+| | | `-- lodash@2.4.2
+| | +-- cruks-lib-string-builder@1.2.2
+| | +-- cruks-lib-traverse-tracker@1.1.0
+| | | `-- chai@1.9.2
+| | |   +-- assertion-error@1.0.0
+| | |   `-- deep-eql@0.1.3
+| | |     `-- type-detect@0.1.1
+| | +-- cruks-lib-verbosity-indicator@1.2.4
+| | +-- moment@2.31.0
+| | `-- polacks-shim-es6@1.1.1
+| |   `-- symbol@0.3.1
+| +-- lodash@2.4.2
+| +-- q@1.5.1
+| +-- requirejs@2.1.22
+| `-- through2@0.6.5
+|   `-- readable-stream@1.0.34
++-- gulp-sass@2.3.2
+| +-- lodash.clonedeep@4.5.0
+| +-- node-sass@3.13.1
+| | +-- async-foreach@0.1.3
+| | +-- cross-spawn@3.0.1
+| | | `-- lru-cache@4.1.5
+| | |   +-- pseudomap@1.0.2
+| | |   `-- yallist@2.1.2
+| | +-- gaze@1.1.3
+| | | `-- globule@1.3.4
+| | |   +-- glob@7.1.7
+| | |   +-- lodash@4.18.1
+| | |   `-- minimatch@3.0.8
+| | +-- glob@7.2.3
+| | | `-- minimatch@3.1.5
+| | +-- in-publish@2.0.1
+| | +-- lodash.assign@4.2.0
+| | +-- nan@2.30.0
+| | +-- node-gyp@3.8.0
+| | | +-- fstream@1.0.12
+| | | | `-- graceful-fs@4.2.12
+| | | +-- glob@7.2.3
+| | | | `-- minimatch@3.1.5
+| | | +-- graceful-fs@4.2.12
+| | | +-- nopt@3.0.6
+| | | | `-- abbrev@1.1.1
+| | | +-- osenv@0.1.5
+| | | | `-- os-tmpdir@1.0.2
+| | | +-- semver@5.3.0
+| | | `-- tar@2.2.2
+| | |   `-- block-stream@0.0.9
+| | +-- npmlog@4.1.2
+| | | +-- are-we-there-yet@1.1.7
+| | | | +-- delegates@1.0.0
+| | | | `-- readable-stream@2.3.8
+| | | |   +-- isarray@1.0.0
+| | | |   `-- string_decoder@1.1.1
+| | | +-- console-control-strings@1.1.0
+| | | +-- gauge@2.7.4
+| | | | +-- aproba@1.2.0
+| | | | +-- has-unicode@2.0.1
+| | | | +-- object-assign@4.1.1
+| | | | +-- string-width@1.0.2
+| | | | | +-- code-point-at@1.1.0
+| | | | | `-- is-fullwidth-code-point@1.0.0
+| | | | `-- wide-align@1.1.5
+| | | `-- set-blocking@2.0.0
+| | +-- request@2.88.2
+| | | +-- aws-sign2@0.7.0
+| | | +-- aws4@1.13.2
+| | | +-- caseless@0.12.0
+| | | +-- combined-stream@1.0.8
+| | | | `-- delayed-stream@1.0.0
+| | | +-- forever-agent@0.6.1
+| | | +-- form-data@2.3.3
+| | | | `-- asynckit@0.4.0
+| | | +-- har-validator@5.1.5
+| | | | +-- ajv@6.15.0
+| | | | | +-- fast-deep-equal@3.1.3
+| | | | | +-- fast-json-stable-stringify@2.1.0
+| | | | | +-- json-schema-traverse@0.4.1
+| | | | | `-- uri-js@4.4.1
+| | | | |   `-- punycode@2.3.1
+| | | | `-- har-schema@2.0.0
+| | | +-- http-signature@1.2.0
+| | | | +-- assert-plus@1.0.0
+| | | | +-- jsprim@1.4.2
+| | | | | +-- extsprintf@1.3.0
+| | | | | +-- json-schema@0.4.0
+| | | | | `-- verror@1.10.0
+| | | | |   `-- core-util-is@1.0.2
+| | | | `-- sshpk@1.18.0
+| | | |   +-- asn1@0.2.6
+| | | |   +-- bcrypt-pbkdf@1.0.2
+| | | |   +-- dashdash@1.14.1
+| | | |   +-- ecc-jsbn@0.1.2
+| | | |   +-- getpass@0.1.7
+| | | |   +-- jsbn@0.1.1
+| | | |   +-- safer-buffer@2.1.2
+| | | |   `-- tweetnacl@0.14.5
+| | | +-- is-typedarray@1.0.0
+| | | +-- json-stringify-safe@5.0.1
+| | | +-- oauth-sign@0.9.0
+| | | +-- performance-now@2.1.0
+| | | +-- qs@6.5.6
+| | | +-- tough-cookie@2.5.0
+| | | | +-- psl@1.15.0
+| | | | | `-- punycode@2.3.1
+| | | | `-- punycode@2.3.1
+| | | +-- tunnel-agent@0.6.0
+| | | `-- uuid@3.4.0
+| | `-- sass-graph@2.2.6
+| |   +-- glob@7.2.3
+| |   | `-- minimatch@3.1.5
+| |   +-- lodash@4.18.1
+| |   +-- scss-tokenizer@0.2.3
+| |   | `-- source-map@0.4.4
+| |   `-- yargs@7.1.2
+| |     +-- camelcase@3.0.0
+| |     +-- cliui@3.2.0
+| |     | `-- wrap-ansi@2.1.0
+| |     +-- get-caller-file@1.0.3
+| |     +-- os-locale@1.4.0
+| |     | `-- lcid@1.0.0
+| |     |   `-- invert-kv@1.0.0
+| |     +-- require-directory@2.1.1
+| |     +-- require-main-filename@1.0.1
+| |     +-- which-module@1.0.0
+| |     +-- y18n@3.2.2
+| |     `-- yargs-parser@5.0.1
+| |       +-- camelcase@3.0.0
+| |       `-- object.assign@4.1.7
+| |         +-- call-bind@1.0.9
+| |         | +-- call-bind-apply-helpers@1.0.2
+| |         | +-- es-define-property@1.0.1
+| |         | +-- get-intrinsic@1.3.0
+| |         | | +-- get-proto@1.0.1
+| |         | | | `-- dunder-proto@1.0.1
+| |         | | +-- gopd@1.2.0
+| |         | | `-- math-intrinsics@1.1.0
+| |         | `-- set-function-length@1.2.2
+| |         +-- call-bound@1.0.4
+| |         +-- define-properties@1.2.1
+| |         | +-- define-data-property@1.1.4
+| |         | +-- has-property-descriptors@1.0.2
+| |         | `-- object-keys@1.1.1
+| |         +-- es-object-atoms@1.1.2
+| |         +-- has-symbols@1.1.0
+| |         `-- object-keys@1.1.1
+| `-- vinyl-sourcemaps-apply@0.2.1
+|   `-- source-map@0.5.7
++-- gulp-uglify@1.5.4
+| +-- deap@1.0.1
+| +-- fancy-log@1.3.3
+| | +-- ansi-gray@0.1.1
+| | | `-- ansi-wrap@0.1.0
+| | +-- color-support@1.1.3
+| | +-- parse-node-version@1.0.1
+| | `-- time-stamp@1.1.0
+| +-- isobject@2.1.0
+| | `-- isarray@1.0.0
+| +-- uglify-js@2.6.4
+| | +-- async@0.2.10
+| | +-- uglify-to-browserify@1.0.2
+| | `-- yargs@3.10.0
+| |   +-- camelcase@1.2.1
+| |   +-- cliui@2.1.0
+| |   | +-- center-align@0.1.3
+| |   | | +-- align-text@0.1.4
+| |   | | | +-- kind-of@3.2.2
+| |   | | | `-- longest@1.0.1
+| |   | | `-- lazy-cache@1.0.4
+| |   | +-- right-align@0.1.3
+| |   | `-- wordwrap@0.0.2
+| |   `-- window-size@0.1.0
+| +-- uglify-save-license@0.4.1
+| `-- vinyl-sourcemaps-apply@0.2.1
++-- gulp-webserver@0.9.1
+| +-- connect@3.7.0
+| | +-- finalhandler@1.1.2
+| | | +-- encodeurl@1.0.4
+| | | +-- statuses@1.5.0
+| | | `-- unpipe@1.0.0
+| | `-- utils-merge@1.0.1
+| +-- connect-livereload@0.4.1
+| +-- gulp-util@2.2.20
+| | +-- chalk@0.5.1
+| | | +-- ansi-styles@1.1.0
+| | | +-- has-ansi@0.1.0
+| | | | `-- ansi-regex@0.2.1
+| | | +-- strip-ansi@0.3.0
+| | | `-- supports-color@0.2.0
+| | +-- dateformat@1.0.12
+| | +-- lodash._reinterpolate@2.4.1
+| | +-- lodash.template@2.4.1
+| | | +-- lodash.escape@2.4.1
+| | | +-- lodash.keys@2.4.1
+| | | `-- lodash.templatesettings@2.4.1
+| | +-- minimist@0.2.4
+| | `-- vinyl@0.2.3
+| +-- isarray@0.0.1
+| +-- node.extend@1.1.9
+| | +-- hasown@2.0.4
+| | | `-- function-bind@1.1.2
+| | `-- isarray@2.0.5
+| +-- open@0.0.5
+| +-- proxy-middleware@0.5.1
+| +-- serve-index@1.9.2
+| | +-- accepts@1.3.9
+| | | `-- negotiator@0.6.5
+| | +-- batch@0.6.1
+| | +-- escape-html@1.0.3
+| | +-- http-errors@1.8.1
+| | | +-- setprototypeof@1.2.0
+| | | `-- toidentifier@1.0.1
+| | `-- mime-types@2.1.35
+| |   `-- mime-db@1.52.0
+| +-- serve-static@1.16.3
+| | +-- encodeurl@2.0.3
+| | `-- send@0.19.2
+| |   +-- depd@2.0.0
+| |   +-- destroy@1.2.0
+| |   +-- encodeurl@2.0.3
+| |   +-- etag@1.8.1
+| |   +-- fresh@0.5.2
+| |   +-- http-errors@2.0.1
+| |   +-- mime@1.6.0
+| |   +-- ms@2.1.3
+| |   +-- on-finished@2.4.2
+| |   +-- range-parser@1.2.1
+| |   `-- statuses@2.0.2
+| +-- through2@0.5.1
+| | +-- readable-stream@1.0.34
+| | `-- xtend@3.0.0
+| +-- tiny-lr@0.1.4
+| | +-- body-parser@1.8.4
+| | | +-- bytes@1.0.0
+| | | +-- depd@0.4.5
+| | | +-- iconv-lite@0.4.4
+| | | +-- media-typer@0.3.0
+| | | +-- on-finished@2.1.0
+| | | | `-- ee-first@1.0.5
+| | | +-- qs@2.2.4
+| | | +-- raw-body@1.3.0
+| | | `-- type-is@1.5.7
+| | |   `-- mime-types@2.0.14
+| | |     `-- mime-db@1.12.0
+| | +-- debug@0.8.1
+| | `-- qs@2.2.5
+| `-- watch@0.11.0
+`-- jquery@2.2.4
+
+npm WARN @0.0.0 No repository field.
+npm WARN @0.0.0 No license field.
