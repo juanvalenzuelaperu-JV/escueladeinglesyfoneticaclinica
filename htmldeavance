@@ -501,6 +501,14 @@
     min-height: 500px;
   }
 
+  #dashboardAlumno .alumno-espacio-laboratorio iframe {
+    display: block;
+    width: 100%;
+    height: 720px;
+    min-height: 720px;
+    border: 0;
+  }
+
   #dashboardAlumno .alumno-slider-flecha {
     position: absolute;
     top: 50%;
@@ -1744,7 +1752,14 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
     <!-- SLIDER 1: LABORATORIO DE FONÉTICA -->
     <section class="alumno-espacio alumno-espacio-laboratorio">
-      <!-- El laboratorio se incorporará aquí -->
+     <iframe
+  id="alumnoSpectrogram"
+  src="https://juanvalenzuelaperu-jv.github.io/escueladeinglesyfoneticaclinica/spectrogram/"
+  title="Laboratorio de Fonética y Espectrograma"
+  allow="microphone; fullscreen"
+  allowfullscreen
+  style="display:block;width:100%;height:720px;border:0;background:#071629;">
+</iframe>
     </section>
 
     <!-- SLIDER 2: PORTAL HABITUAL DEL ALUMNO -->
