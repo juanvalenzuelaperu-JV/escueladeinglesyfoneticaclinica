@@ -4,6 +4,27 @@ L=i;break;case g:t.bindBuffer(t.ARRAY_BUFFER,n),A.bind(),x=A.gPositionLoc,B=A.gT
   t.connect(this.mix);
   this.input=t;
   this.stream=e;
+
+  var player=this;
+  setTimeout(function(){
+    var data=new Uint8Array(player.analyser.fftSize);
+    player.analyser.getByteTimeDomainData(data);
+
+    var min=255,max=0;
+    for(var i=0;i<data.length;i++){
+      if(data[i]<min)min=data[i];
+      if(data[i]>max)max=data[i];
+    }
+
+    alert("Prueba de voz\nValor mínimo: "+min+
+      "\nValor máximo: "+max+
+      "\nDiferencia: "+(max-min));
+  },2000);
+}
+  var t=this.context.createMediaStreamSource(e);
+  t.connect(this.mix);
+  this.input=t;
+  this.stream=e;
   alert("Micrófono conectado. Pistas: "+e.getAudioTracks().length+
     " | Estado: "+e.getAudioTracks()[0].readyState+
     " | AudioContext: "+this.context.state);
