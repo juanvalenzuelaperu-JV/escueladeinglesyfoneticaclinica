@@ -30956,22 +30956,7 @@ function actualizarSeleccionDesbloqueo() {
       const etiqueta =
         ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
 
-      // Buscar una autorización anterior cuyo plazo haya vencido.
-      const autorizacionVencida =
-        (state.eventUnlockAudit || []).some(u => {
-          if (
-            u.grupoId !== ev.grupoId ||
-            u.fecha !== ev.fecha ||
-            u.tipo !== ev.tipo ||
-            (u.eventId || '') !== (ev.eventId || '')
-          ) return false;
-
-          const vence = new Date(u.expiresAt).getTime();
-
-          return Number.isFinite(vence) && vence <= Date.now();
-        });
-
-    
+       
       // Comprobar si el evento ya tuvo alguna autorización.
       const tieneAutorizacionHistorica =
         (state.eventUnlockAudit || []).some(u =>
@@ -31002,16 +30987,7 @@ function actualizarSeleccionDesbloqueo() {
 
       let indicador = '';
 
-      if (autorizacionVencida) {
-        indicador = `
-          <span
-            title="Plazo de regularización vencido"
-            style="margin-left:5px;font-size:17px;
-                   vertical-align:middle;cursor:help;">
-            😞
-          </span>
-        `;
-      } else if (solicitudNueva) {
+      if (solicitudNueva) {
         indicador = `
           <span
             title="Solicitud nueva pendiente de atención"
