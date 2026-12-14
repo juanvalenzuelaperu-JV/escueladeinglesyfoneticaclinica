@@ -28810,6 +28810,11 @@ const TIPOS_EVALUACION = [
 if (!Array.isArray(state.academicMemos)) {
   state.academicMemos = [];
 }
+
+// Registro persistente de incumplimientos de autorizaciones.
+if (!Array.isArray(state.eventUnlockViolations)) {
+  state.eventUnlockViolations = [];
+}
  
   function fechaLocalISO() {
     const d = new Date();
@@ -31474,7 +31479,7 @@ function actualizarSeleccionDesbloqueo() {
 
     const grades = state.grades || {};
 
-    return alumnos.every(codigo => {
+    return alumnos.some(codigo => {
       const notas = grades[codigo] || {};
 
       return [...ids].some(id => {
@@ -31509,7 +31514,218 @@ function actualizarSeleccionDesbloqueo() {
       completado: false
     };
   }
- 
+   function obtenerUltimasAutorizacionesPorEvento() {
+    const ultimas = new Map();
+
+    (state.eventUnlockAudit || []).forEach(registro => {
+      const clave = [
+        registro.grupoId,
+        registro.fecha,
+        registro.tipo,
+        registro.eventId || ''
+      ].join('|');
+
+      const anterior = ultimas.get(clave);
+
+      const fechaNueva = new Date(
+        registro.creadoEn || registro.expiresAt
+      ).getTime();
+
+      const fechaAnterior = anterior
+        ? new Date(
+            anterior.creadoEn || anterior.expiresAt
+          ).getTime()
+        : -Infinity;
+
+      if (!anterior || fechaNueva >= fechaAnterior) {
+        ultimas.set(clave, registro);
+      }
+    });
+
+    return [...ultimas.values()];
+      async function registrarIncumplimientosAutorizaciones() {
+    if (!Array.isArray(state.eventUnlockViolations)) {
+      state.eventUnlockViolations = [];
+    }
+
+    const ultimas = obtenerUltimasAutorizacionesPorEvento();
+    const existentes = new Set(
+      state.eventUnlockViolations.map(v => v.autorizacionId)
+    );
+
+    const nuevas = [];
+
+    ultimas.forEach(registro => {
+      const vencimiento = new Date(registro.expiresAt).getTime();
+
+      // No registrar fechas inválidas ni plazos todavía vigentes.
+      if (
+        !Number.isFinite(vencimiento) ||
+        vencimiento > Date.now()
+      ) return;
+
+      // No generar incumplimientos de eventos que ya no existen.
+      if (!obtenerEventoAutorizacion(registro)) return;
+
+      const estado = obtenerEstadoAutorizacion(registro);
+
+      if (estado.clave !== 'pendiente_vencido') return;
+
+      // Una autorización solo puede generar una incidencia.
+      if (existentes.has(registro.id)) return;
+
+      const datos = obtenerDatosDocenteAutorizacion(registro);
+
+      nuevas.push({
+        id: 'violacion_' + registro.id,
+        autorizacionId: registro.id,
+        grupoId: registro.grupoId,
+        grupoNombre: registro.grupoNombre || '',
+        tipo: registro.tipo,
+        fecha: registro.fecha,
+        eventId: registro.eventId || '',
+        codigoDocente: datos.codigoDocente,
+        nombreDocente:
+          datos.docente?.nombreCompleto ||
+          datos.docente?.nombre ||
+          datos.grupo?.teacherName ||
+          'Docente responsable',
+        vencioEn: registro.expiresAt,
+        detectadoEn: new Date().toISOString(),
+        estado: 'pendiente'
+      });
+    });
+
+    if (!nuevas.length) return;
+
+    state.eventUnlockViolations.push(...nuevas);
+
+    try {
+      await window.saveStateRaw(state);
+    } catch (error) {
+      const idsNuevos = new Set(nuevas.map(v => v.id));
+
+      state.eventUnlockViolations =
+        state.eventUnlockViolations.filter(
+          v => !idsNuevos.has(v.id)
+        );
+
+      console.error(
+        'No se pudieron guardar los incumplimientos:',
+        error
+      );
+
+      throw error;
+    }
+  }
+
+   // ------------------------------------------------------------
+  // CENTRO DE ALERTAS - INCUMPLIMIENTOS DE AUTORIZACIONES
+  // ------------------------------------------------------------
+
+  async function renderCentroAlertasIncumplimiento() {
+    const cont = document.getElementById('caIncumplimientoContenido');
+    if (!cont) return;
+
+    cont.innerHTML = '';
+
+    try {
+      await registrarIncumplimientosAutorizaciones();
+    } catch (error) {
+      cont.textContent =
+        'No se pudieron actualizar los incumplimientos. Revisa la conexión e inténtalo nuevamente.';
+      return;
+    }
+
+    const incidencias = (state.eventUnlockViolations || [])
+      .filter(v => v.estado === 'pendiente')
+      .sort((a, b) =>
+        new Date(b.detectadoEn) - new Date(a.detectadoEn)
+      );
+
+    if (!incidencias.length) {
+      const vacio = document.createElement('div');
+      vacio.textContent = '😊 No hay incumplimientos pendientes.';
+      vacio.style.cssText =
+        'padding:24px;text-align:center;color:#94a3b8;';
+      cont.appendChild(vacio);
+      return;
+    }
+
+    incidencias.forEach(incidencia => {
+      const tarjeta = document.createElement('div');
+
+      tarjeta.style.cssText = `
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:16px;
+        flex-wrap:wrap;
+        padding:16px;
+        margin:12px 0;
+        border:1px solid rgba(248,113,113,.45);
+        border-left:4px solid #f87171;
+        border-radius:12px;
+        background:rgba(127,29,29,.13);
+      `;
+
+      const informacion = document.createElement('div');
+
+      const titulo = document.createElement('div');
+      titulo.textContent = '😞 Incumplimiento de plazo autorizado';
+      titulo.style.cssText =
+        'font-weight:700;color:#fca5a5;margin-bottom:7px;';
+
+      const docente = document.createElement('div');
+      docente.textContent =
+        'Docente: ' + (incidencia.nombreDocente || 'No identificado');
+
+      const grupo = document.createElement('div');
+      grupo.textContent =
+        'Grupo: ' + (incidencia.grupoNombre || 'No identificado');
+
+      const fecha = document.createElement('div');
+      fecha.textContent =
+        'Evento: ' + formatearFechaEventoAutorizacion(incidencia.fecha);
+
+      const vencimiento = document.createElement('div');
+      vencimiento.textContent =
+        'Plazo vencido: ' +
+        formatearVencimientoAutorizacion(incidencia.vencioEn);
+
+      [docente, grupo, fecha, vencimiento].forEach(linea => {
+        linea.style.cssText =
+          'font-size:13px;color:#cbd5e1;margin-top:4px;';
+        informacion.appendChild(linea);
+      });
+
+      informacion.prepend(titulo);
+      tarjeta.appendChild(informacion);
+
+      const acciones = document.createElement('div');
+      acciones.style.cssText =
+        'display:flex;align-items:center;gap:8px;';
+
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.textContent = '📱 Memorando de WhatsApp';
+      boton.disabled = true;
+      boton.title = 'El envío del memorando se implementará en el siguiente paso.';
+      boton.style.cssText = `
+        padding:10px 14px;
+        border:1px solid #475569;
+        border-radius:8px;
+        background:#1e293b;
+        color:#94a3b8;
+        cursor:not-allowed;
+      `;
+
+      acciones.appendChild(boton);
+      tarjeta.appendChild(acciones);
+      cont.appendChild(tarjeta);
+    });
+  }
+  
   // ------------------------------------------------------------
   // RESUMEN GENERAL DE AUTORIZACIONES - CICLOS ACTIVOS
   // ------------------------------------------------------------
