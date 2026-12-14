@@ -4866,6 +4866,111 @@ function loginTeacher(code) {
   document.getElementById("relojD").textContent = horaActual();
    history.pushState({ portal: 'docente' }, '', '#docente');
 }
+function renderTeacherLegajo() {
+  const cont = document.getElementById('teacherLegajoContenido');
+  if (!cont) return;
+
+  // Seguridad: solo se muestra el expediente del docente autenticado.
+  if (!currentTeacherCode || !currentTeacher) {
+    cont.innerHTML = `
+      <p style="color:#fca5a5;text-align:center;padding:20px;">
+        No se pudo identificar la cuenta docente.
+      </p>
+    `;
+    return;
+  }
+
+  const escapar = valor => String(valor ?? '').replace(
+    /[&<>"']/g,
+    caracter => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[caracter]
+  );
+
+  const documentos = Array.isArray(state.academicMemos)
+    ? state.academicMemos.filter(memo =>
+        String(memo.codigoDocente || '') === String(currentTeacherCode)
+      )
+    : [];
+
+  documentos.sort((a, b) =>
+    new Date(b.fechaEmision || 0) -
+    new Date(a.fechaEmision || 0)
+  );
+
+  if (!documentos.length) {
+    cont.innerHTML = `
+      <div style="
+        padding:28px 18px;
+        text-align:center;
+        border:1px solid #164e73;
+        border-radius:12px;
+        background:#0b1b30;
+        color:#bae6fd;
+      ">
+        <div style="font-size:30px;margin-bottom:10px;">📁</div>
+        <strong>Tu Legajo está vacío</strong>
+        <p style="color:#94a3b8;font-size:13px;margin-top:8px;">
+          Aquí aparecerán los memorandos y documentos académicos
+          que la Coordinación registre a tu nombre.
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  cont.innerHTML = `
+    <div style="
+      overflow-x:auto;
+      border:1px solid #164e73;
+      border-radius:10px;
+      background:#0b1b30;
+    ">
+      <table style="
+        width:100%;
+        border-collapse:collapse;
+        color:#e2e8f0;
+        font-size:12px;
+        min-width:480px;
+      ">
+        <thead>
+          <tr style="
+            background:#102b46;
+            color:#67e8f9;
+            text-align:left;
+          ">
+            <th style="padding:11px 9px;">Código</th>
+            <th style="padding:11px 9px;">Documento</th>
+            <th style="padding:11px 9px;">Fecha</th>
+            <th style="padding:11px 9px;">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${documentos.map(memo => `
+            <tr style="border-top:1px solid #1e3a5f;">
+              <td style="padding:10px 9px;">
+                ${escapar(memo.numero || '—')}
+              </td>
+              <td style="padding:10px 9px;">
+                ${escapar(memo.tipoDocumento || 'Memorando académico')}
+              </td>
+              <td style="padding:10px 9px;">
+                ${escapar(memo.fechaEmision || '—')}
+              </td>
+              <td style="padding:10px 9px;">
+                ${escapar(memo.estadoWhatsApp || 'Registrado')}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
 function loginTalento() {
   adminLoggedIn = true; currentStudentCode = null; currentStudent = null; currentTeacherCode = null; currentTeacher = null;
   if (!state) state = JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -4920,6 +5025,7 @@ document.querySelectorAll("#dashboardDocente .dash-tab").forEach(tab => tab.addE
   document.getElementById("dpanel-" + tab.dataset.dtab).classList.add("activo");
   if (tab.dataset.dtab === "historial") renderTeacherHistorialRC();
   if (tab.dataset.dtab === "pago") renderTeacherPago();
+  if (tab.dataset.dtab === "legajo") renderTeacherLegajo();
 }));
 document.querySelectorAll("[data-taltab]").forEach(tab => tab.addEventListener("click", () => {
   const portal = tab.dataset.taltab;
