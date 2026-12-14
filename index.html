@@ -31963,20 +31963,9 @@ botonMemo.style.cssText = `
   cursor:pointer;
 `;
 
-botonMemo.addEventListener('click', async () => {
-  botonMemo.disabled = true;
-
-  try {
-    const memo = await registrarMemoAutorizacion(incidencia);
-
-    if (memo) {
-      abrirVistaPreviaMemoAutorizacion(memo);
-    }
-  } finally {
-    botonMemo.disabled = false;
-  }
+botonMemo.addEventListener('click', () => {
+  abrirVistaPreviaMemoAutorizacion(incidencia);
 });
-
 
 const botonWhatsApp = document.createElement('button');
 botonWhatsApp.type = 'button';
@@ -32375,13 +32364,13 @@ cont.appendChild(tarjeta);
 // VISTA PREVIA DEL MEMORANDO ACADÉMICO
 // ------------------------------------------------------------
 
-function abrirVistaPreviaMemoAutorizacion(memo) {
-  if (!memo || !memo.numero || !memo.contenido) {
-    alert('No se encontró un memorando emitido correctamente.');
+function abrirVistaPreviaMemoAutorizacion(incidencia) {
+  if (!incidencia || !incidencia.autorizacionId) {
+    alert('No se pudo identificar la incidencia.');
     return;
   }
 
-  const textoMemo = memo.contenido;
+  const textoMemo = construirTextoMemoAutorizacion(incidencia);
   // Evitar que se acumulen ventanas de vista previa.
   document.getElementById('raMemoVistaPrevia')?.remove();
 
@@ -32496,23 +32485,29 @@ function abrirVistaPreviaMemoAutorizacion(memo) {
         ">${escaparHTML(textoMemo)}</div>
       </div>
 
-      <div style="
-        margin-top:14px;
-        padding:12px;
-        background:#10243b;
-        border:1px solid #285477;
-        border-radius:9px;
-        color:#bae6fd;
-        font-size:11px;
-        line-height:1.6;
-      ">
-      <strong>DOCUMENTO OFICIAL EMITIDO</strong><br>
-      Código: ${escaparHTML(memo.numero)}
+      <div
+        id="raMemoEstadoEmision"
+        style="
+          margin-top:14px;
+          padding:12px;
+          background:#10243b;
+          border:1px solid #285477;
+          border-radius:9px;
+          color:#bae6fd;
+          font-size:11px;
+          line-height:1.6;
+        "
+      >
+        <strong>VISTA PREVIA — DOCUMENTO NO EMITIDO</strong><br>
+        Este documento todavía no ha sido emitido. El número correlativo se asignará únicamente al confirmar su emisión.
       </div>
 
       <div style="
         display:flex;
         justify-content:flex-end;
+        align-items:center;
+        gap:10px;
+        flex-wrap:wrap;
         margin-top:16px;
       ">
         <button
@@ -32530,11 +32525,100 @@ function abrirVistaPreviaMemoAutorizacion(memo) {
         >
           CERRAR VISTA PREVIA
         </button>
+
+        <button
+          type="button"
+          id="raMemoConfirmarEmision"
+          style="
+            background:linear-gradient(135deg,#047857,#059669);
+            color:#ecfdf5;
+            border:1px solid #34d399;
+            border-radius:8px;
+            padding:10px 18px;
+            font-weight:900;
+            cursor:pointer;
+            box-shadow:0 0 12px rgba(52,211,153,.25);
+          "
+        >
+          CONFIRMAR Y GENERAR DOCUMENTO
+        </button>
       </div>
     </div>
   `;
 
   document.body.appendChild(overlay);
+   // Comprobar si esta incidencia ya tiene un memorando emitido.
+  const memoExistente = (state.academicMemos || []).find(memo =>
+    memo.autorizacionId === incidencia.autorizacionId
+  );
+
+  if (memoExistente) {
+    const estadoEmision = overlay.querySelector(
+      '#raMemoEstadoEmision'
+    );
+
+    estadoEmision.innerHTML = `
+      <strong>DOCUMENTO OFICIAL YA EMITIDO</strong><br>
+      Código: ${escaparHTML(memoExistente.numero)}<br>
+      Este memorando ya está registrado en el Legajo. No se generará otro documento.
+    `;
+
+    const botonConfirmarExistente = overlay.querySelector(
+      '#raMemoConfirmarEmision'
+    );
+
+    botonConfirmarExistente.hidden = true;
+  }
+  const botonConfirmar = overlay.querySelector(
+    '#raMemoConfirmarEmision'
+  );
+
+  if (!memoExistente) {
+    botonConfirmar.addEventListener('click', async () => {
+    botonConfirmar.disabled = true;
+    botonConfirmar.textContent = 'REGISTRANDO...';
+
+    try {
+      const memo = await registrarMemoAutorizacion(incidencia);
+
+      if (!memo) {
+        botonConfirmar.disabled = false;
+        botonConfirmar.textContent =
+          'CONFIRMAR Y GENERAR DOCUMENTO';
+        return;
+      }
+
+      const estadoEmision = overlay.querySelector(
+        '#raMemoEstadoEmision'
+      );
+
+      estadoEmision.innerHTML = `
+        <strong>DOCUMENTO OFICIAL EMITIDO</strong><br>
+        Código: ${escaparHTML(memo.numero)}
+      `;
+
+      botonConfirmar.textContent = 'DOCUMENTO GENERADO';
+
+      const botonCerrar = overlay.querySelector(
+        '#raMemoCerrarInferior'
+      );
+
+      botonCerrar.textContent = 'CERRAR DOCUMENTO';
+
+    } catch (error) {
+      console.error('Error al confirmar memorando:', error);
+
+      alert(
+        'Ocurrió un error al generar el memorando. ' +
+        'Verifica el registro antes de volver a intentarlo.'
+      );
+
+      botonConfirmar.disabled = false;
+      botonConfirmar.textContent =
+        'CONFIRMAR Y GENERAR DOCUMENTO';
+  }
+  });
+ }
 
   function cerrarVistaPrevia() {
     overlay.remove();
@@ -32550,7 +32634,7 @@ function abrirVistaPreviaMemoAutorizacion(memo) {
     if (event.target === overlay) {
       cerrarVistaPrevia();
     }
-  });
+ });
 }
 
  // ------------------------------------------------------------
@@ -32577,6 +32661,14 @@ async function registrarMemoAutorizacion(registro) {
   }
 
   const datos = obtenerDatosDocenteAutorizacion(registro);
+
+  if (!datos.codigoDocente) {
+    alert(
+      'No se puede emitir el memorando porque no se pudo identificar al docente responsable.'
+    );
+    return null;
+  }
+
   const ahora = new Date();
   const anio = ahora.getFullYear();
 
