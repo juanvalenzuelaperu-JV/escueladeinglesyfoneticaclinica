@@ -2030,8 +2030,30 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
                   <option value="Justificación de ausencia/tardanza">Justificación de ausencia/tardanza</option>
                   <option value="Iniciativa de proyecto">Iniciativa de proyecto</option>
                   <option value="Recomendación a la institución">Recomendación a la institución</option>
+                   <option value="Reapertura de registros">Reapertura de registros</option>
                 </select>
               </div>
+             <!-- CAMPOS ESPECIALES: REAPERTURA DE REGISTROS -->
+<div id="solReaperturaCampos" style="display:none;">
+
+  <div class="campo">
+    <label>Grupo académico <span class="req">*</span></label>
+    <select id="solReaperturaGrupo">
+      <option value="">Selecciona tu grupo...</option>
+    </select>
+  </div>
+
+  <div class="campo">
+    <label>Eventos que necesitan reapertura <span class="req">*</span></label>
+    <div id="solReaperturaEventos">
+      <p class="empty-state">
+        Selecciona primero un grupo académico.
+      </p>
+    </div>
+  </div>
+
+</div>
+<!-- FIN DE CAMPOS ESPECIALES -->
               <div class="campo"><label>Mensaje / Detalle</label><textarea id="solMensaje" placeholder="Escribe tu mensaje aquí..."></textarea></div>
               <div class="campo"><label>O subir archivo (PDF, DOCX, TXT)</label><input type="file" id="solArchivo" accept=".pdf,.doc,.docx,.txt"></div>
               <div class="tform-acciones"><button type="submit" class="btn btn-verde">Enviar Solicitud</button></div>
@@ -10199,39 +10221,465 @@ document.getElementById('admPagoDescargar')?.addEventListener('click', () => {
   a.click();
 });
 
+ 
+// ============================================================
+// SOLICITUD DOCENTE: REAPERTURA DE REGISTROS
+// PASO 3: MOSTRAR CAMPOS Y CARGAR GRUPOS DEL DOCENTE
+// ============================================================
+
+const solTipo = document.getElementById('solTipo');
+const solReaperturaCampos = document.getElementById('solReaperturaCampos');
+const solReaperturaGrupo = document.getElementById('solReaperturaGrupo');
+const solReaperturaEventos = document.getElementById('solReaperturaEventos');
+
+function actualizarFormularioReapertura() {
+  if (!solTipo || !solReaperturaCampos) return;
+
+  const esReapertura = solTipo.value === 'Reapertura de registros';
+
+  solReaperturaCampos.style.display = esReapertura ? 'block' : 'none';
+
+  if (!esReapertura) {
+    solReaperturaGrupo.innerHTML =
+      '<option value="">Selecciona tu grupo...</option>';
+
+    solReaperturaEventos.innerHTML =
+      '<p class="empty-state">Selecciona primero un grupo académico.</p>';
+
+    return;
+  }
+
+  const grupos = typeof getTeacherGroups === 'function'
+    ? getTeacherGroups(currentTeacherCode)
+    : (state.groups || []).filter(
+        g => g.teacherCode === currentTeacherCode
+      );
+
+  solReaperturaGrupo.innerHTML =
+    '<option value="">Selecciona tu grupo...</option>';
+
+  grupos.forEach(g => {
+    const option = document.createElement('option');
+    option.value = g.id;
+    option.textContent = g.nombre || g.programa || g.id;
+    solReaperturaGrupo.appendChild(option);
+  });
+
+  solReaperturaEventos.innerHTML =
+    '<p class="empty-state">Selecciona un grupo para consultar sus eventos.</p>';
+}
+
+solTipo?.addEventListener('change', actualizarFormularioReapertura);
+
+// ============================================================
+// SOLICITUD DOCENTE: REAPERTURA DE REGISTROS
+// PASO 4: DETECTAR EVENTOS BLOQUEADOS Y PENDIENTES
+// ============================================================
+
+let solReaperturaEventosDisponibles = [];
+
+function cargarEventosReapertura(gid) {
+  if (!solReaperturaEventos) return;
+
+  solReaperturaEventos.innerHTML = '';
+  solReaperturaEventosDisponibles = [];
+
+  const grupo = (state.groups || []).find(g => g.id === gid);
+
+  if (!grupo) {
+    solReaperturaEventos.innerHTML =
+      '<p class="empty-state">No se encontró el grupo.</p>';
+    return;
+  }
+
+  const codigosAlumnos = grupo.studentCodes || [];
+
+  if (!codigosAlumnos.length) {
+    solReaperturaEventos.innerHTML =
+      '<p class="empty-state">Este grupo no tiene alumnos registrados.</p>';
+    return;
+  }
+
+  const hoy = new Date();
+  const hoyISO = [
+    hoy.getFullYear(),
+    String(hoy.getMonth() + 1).padStart(2, '0'),
+    String(hoy.getDate()).padStart(2, '0')
+  ].join('-');
+
+  const eventos = [];
+
+  // 1. Evaluaciones calendarizadas controladas.
+  const tiposControlados = [
+    'class_participation',
+    'online_workbook',
+    'online_homework',
+    'readers',
+    'speaking',
+    'final_exam',
+    'intl_exam'
+  ];
+
+  Object.keys(state.calendarEvents || {}).forEach(fecha => {
+    (state.calendarEvents[fecha] || []).forEach(ev => {
+      if (
+        ev.grupoId !== gid ||
+        !tiposControlados.includes(ev.tipo)
+      ) return;
+
+      eventos.push({
+        grupoId: gid,
+        tipo: ev.tipo,
+        fecha,
+        eventId: ev.id || '',
+        nombre: ev.nombre || ev.tipo
+      });
+    });
+  });
+
+  // 2. Fechas de asistencia calendarizadas.
+  const fechasClase = new Set(
+    state.clasesPorGrupo?.[gid] || []
+  );
+
+  Object.keys(state.calendarEvents || {}).forEach(fecha => {
+    (state.calendarEvents[fecha] || []).forEach(ev => {
+      if (ev.grupoId === gid && ev.tipo === 'clase') {
+        fechasClase.add(fecha);
+      }
+    });
+  });
+
+  fechasClase.forEach(fecha => {
+    eventos.push({
+      grupoId: gid,
+      tipo: 'attendance',
+      fecha,
+      eventId: '',
+      nombre: 'Asistencia diaria'
+    });
+  });
+
+  // 3. Comprobar si existe un desbloqueo vigente.
+  function tieneDesbloqueoVigente(ev) {
+    return (state.eventUnlocks || []).some(u => {
+      if (
+        u.grupoId !== gid ||
+        u.fecha !== ev.fecha ||
+        u.tipo !== ev.tipo ||
+        (u.eventId || '') !== (ev.eventId || '')
+      ) return false;
+
+      const vence = new Date(u.expiresAt).getTime();
+
+      return Number.isFinite(vence) && vence > Date.now();
+    });
+  }
+
+  // 4. Comprobar si todavía faltan notas.
+  function tieneNotasPendientes(ev) {
+    const criterio = ev.tipo === 'online_workbook'
+      ? 'online_homework'
+      : ev.tipo;
+
+    const asignaciones = (state.assignments || []).filter(a => {
+      if (a.grupoId !== gid) return false;
+
+      if (
+        ev.eventId &&
+        (
+          a.calendarEventId === ev.eventId ||
+          a.id === `asg_${gid}_${ev.eventId}`
+        )
+      ) return true;
+
+      return (
+        a.fechaInicio === ev.fecha &&
+        a.criterio === criterio &&
+        (!a.nombre || a.nombre === ev.nombre)
+      );
+    });
+
+    const ids = new Set(asignaciones.map(a => a.id));
+
+    if (ev.eventId) {
+      ids.add(`asg_${gid}_${ev.eventId}`);
+    }
+
+    return codigosAlumnos.some(codigo => {
+      const notas = state.grades?.[codigo] || {};
+
+      return ![...ids].some(id =>
+        notas[id] !== undefined &&
+        notas[id] !== null &&
+        notas[id] !== ''
+      );
+    });
+  }
+
+  // 5. Conservar únicamente eventos pasados,
+  //    pendientes y sin autorización vigente.
+  solReaperturaEventosDisponibles = eventos.filter(ev => {
+    if (ev.fecha >= hoyISO) return false;
+
+    if (tieneDesbloqueoVigente(ev)) return false;
+
+    if (ev.tipo === 'attendance') {
+      const key = gid + '_' + ev.fecha;
+      const registros =
+        state.asistenciaDiaria?.[key]?.registros || {};
+
+      return codigosAlumnos.some(codigo => {
+        const valor = registros[codigo];
+
+        return (
+          valor === undefined ||
+          valor === null ||
+          String(valor).trim() === ''
+        );
+      });
+    }
+
+    return tieneNotasPendientes(ev);
+  });
+
+  // 6. Mostrar eventos mediante casillas de selección.
+  if (!solReaperturaEventosDisponibles.length) {
+    solReaperturaEventos.innerHTML =
+      '<p class="empty-state">' +
+      'No hay eventos pendientes que necesiten reapertura.' +
+      '</p>';
+    return;
+  }
+
+  solReaperturaEventosDisponibles.forEach((ev, index) => {
+    const fila = document.createElement('label');
+    fila.style.cssText =
+      'display:flex;align-items:center;gap:10px;' +
+      'padding:10px;margin:6px 0;border:1px solid #dbe3ef;' +
+      'border-radius:8px;cursor:pointer;';
+
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = String(index);
+    check.name = 'solReaperturaEvento';
+
+    const texto = document.createElement('span');
+    texto.textContent =
+      ev.nombre + ' · ' + ev.fecha;
+
+    fila.appendChild(check);
+    fila.appendChild(texto);
+
+    solReaperturaEventos.appendChild(fila);
+  });
+}
+
+solReaperturaGrupo?.addEventListener('change', () => {
+  if (solReaperturaGrupo.value) {
+    cargarEventosReapertura(solReaperturaGrupo.value);
+  } else {
+    solReaperturaEventos.innerHTML =
+      '<p class="empty-state">' +
+      'Selecciona primero un grupo académico.' +
+      '</p>';
+
+    solReaperturaEventosDisponibles = [];
+  }
+});
+
+
 document.getElementById('formSolicitudDocente')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+
   const tipo = document.getElementById('solTipo').value;
   const mensaje = document.getElementById('solMensaje').value.trim();
   const f = document.getElementById('solArchivo').files?.[0];
-  if (!tipo) { alert('Selecciona una acción.'); return; }
+
+  const esReapertura = tipo === 'Reapertura de registros';
+
+  if (!tipo) {
+    alert('Selecciona una acción.');
+    return;
+  }
+
+  // ------------------------------------------------
+  // VALIDACIONES ESPECIALES PARA REAPERTURA
+  // ------------------------------------------------
+
+  let datosReapertura = {};
+
+  if (esReapertura) {
+    const gid = solReaperturaGrupo?.value;
+
+    if (!gid) {
+      alert('Selecciona el grupo académico.');
+      return;
+    }
+
+    const grupo = (state.groups || []).find(g => g.id === gid);
+
+    const misGrupos = getTeacherGroups(currentTeacherCode);
+
+    if (!grupo || !misGrupos.some(g => g.id === gid)) {
+      alert('No puedes solicitar reaperturas para ese grupo.');
+      return;
+    }
+
+    if (!mensaje) {
+      alert('Explica el motivo de la solicitud de reapertura.');
+      return;
+    }
+
+    const checks = [
+      ...solReaperturaEventos.querySelectorAll(
+        'input[name="solReaperturaEvento"]:checked'
+      )
+    ];
+
+    if (!checks.length) {
+      alert('Selecciona al menos un evento que necesite reapertura.');
+      return;
+    }
+
+    const eventosSeleccionados = checks
+      .map(check => solReaperturaEventosDisponibles[
+        Number(check.value)
+      ])
+      .filter(Boolean)
+      .map(ev => ({
+        grupoId: ev.grupoId,
+        tipo: ev.tipo,
+        fecha: ev.fecha,
+        eventId: ev.eventId,
+        nombre: ev.nombre
+      }));
+
+    if (!eventosSeleccionados.length) {
+      alert('No se pudieron identificar los eventos seleccionados. Vuelve a elegirlos.');
+      return;
+    }
+
+    datosReapertura = {
+      grupoId: grupo.id,
+      grupoNombre: grupo.nombre || grupo.programa || grupo.id,
+      eventos: eventosSeleccionados
+    };
+  }
+
+  // ------------------------------------------------
+  // PROCESAR ARCHIVO ADJUNTO
+  // ------------------------------------------------
+
   let archivoUrl = null;
-  if (f) { try { archivoUrl = await procesarArchivo(f, 'solicitudes'); } catch (err) { alert('Error: ' + err.message); return; } }
+
+  if (f) {
+    try {
+      archivoUrl = await procesarArchivo(f, 'solicitudes');
+    } catch (err) {
+      alert('Error: ' + err.message);
+      return;
+    }
+  }
+
+  // ------------------------------------------------
+  // GUARDAR SOLICITUD
+  // ------------------------------------------------
+
   if (!state.solicitudes) state.solicitudes = [];
-  state.solicitudes.push({ id: 'sol_' + Date.now(), teacherCode: currentTeacherCode, tipo, mensaje, archivo: archivoUrl, fecha: new Date().toISOString().slice(0,10) });
-  saveState(); e.target.reset();
+
+  const solicitud = {
+    id: 'sol_' + Date.now(),
+    teacherCode: currentTeacherCode,
+    tipo,
+    mensaje,
+    archivo: archivoUrl,
+    fecha: new Date().toISOString().slice(0, 10),
+    ...datosReapertura
+  };
+
+  state.solicitudes.push(solicitud);
+
+  saveState();
+
+  // Limpiar formulario y campos especiales.
+  e.target.reset();
+
+  if (typeof actualizarFormularioReapertura === 'function') {
+    actualizarFormularioReapertura();
+  }
+
+  solReaperturaEventosDisponibles = [];
+
   document.getElementById('solMsg').classList.add('visible');
-  setTimeout(() => document.getElementById('solMsg').classList.remove('visible'), 3000);
+
+  setTimeout(() => {
+    document.getElementById('solMsg').classList.remove('visible');
+  }, 3000);
+
   renderSolicitudesDocente();
 });
+
+
+
 function renderSolicitudesDocente() {
   const cont = document.getElementById('listaSolicitudesDocente');
   if (!cont) return;
-  const mias = (state.solicitudes || []).filter(s => s.teacherCode === currentTeacherCode);
-  if (!mias.length) { cont.innerHTML = '<div class="empty-state">Sin solicitudes enviadas.</div>'; return; }
-  cont.innerHTML = mias.sort((a,b) => b.fecha.localeCompare(a.fecha)).map(s => `
-    <div class="exam-link-card">
-      <div class="exam-link-info">
-        <h4>📝 ${s.tipo}</h4>
-        <p>${s.mensaje || '(Sin mensaje)'}</p>
-        <small>📅 ${formatearFecha(s.fecha)}</small>
-      </div>
-      <div class="exam-link-actions">
-        ${s.archivo ? `<a href="${s.archivo}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">👁️ Ver archivo</a>` : ''}
-      </div>
-    </div>`).join('');
-}
 
+  const mias = (state.solicitudes || [])
+    .filter(s => s.teacherCode === currentTeacherCode)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+  if (!mias.length) {
+    cont.innerHTML = '<div class="empty-state">Sin solicitudes enviadas.</div>';
+    return;
+  }
+
+  cont.innerHTML = mias.map(s => {
+    const esReapertura = s.tipo === 'Reapertura de registros';
+
+    const eventosHTML = esReapertura
+      ? `
+        <div style="margin-top:10px;padding:10px;border-radius:8px;background:#f1f5f9;">
+          <strong>🏫 Grupo:</strong>
+          ${s.grupoNombre || 'No especificado'}
+
+          <div style="margin-top:8px;">
+            <strong>📅 Eventos solicitados:</strong>
+            <ul style="margin:6px 0 0 18px;padding:0;">
+              ${(s.eventos || []).map(ev => `
+                <li style="margin:4px 0;">
+                  ${ev.nombre} · ${ev.fecha}
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        </div>
+      `
+      : '';
+
+    return `
+      <div class="exam-link-card">
+        <div class="exam-link-info">
+          <h4>📝 ${s.tipo}</h4>
+          <p>${s.mensaje || '(Sin mensaje)'}</p>
+          ${eventosHTML}
+          <small>📅 ${formatearFecha(s.fecha)}</small>
+        </div>
+
+        <div class="exam-link-actions">
+          ${s.archivo ? `
+            <a href="${s.archivo}" target="_blank"
+               rel="noopener"
+               class="btn btn-mini btn-azul">
+              👁️ Ver archivo
+            </a>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
 
 const LIBROS_TIPOS = [
   { id: 'class_book', nombre: 'Class Book', emoji: '📘' },
