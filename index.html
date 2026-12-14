@@ -31977,21 +31977,72 @@ botonMemo.addEventListener('click', async () => {
   }
 });
 
+
 const botonWhatsApp = document.createElement('button');
 botonWhatsApp.type = 'button';
 botonWhatsApp.textContent = '📱';
-botonWhatsApp.disabled = true;
-botonWhatsApp.title = 'Notificar por WhatsApp (pendiente de implementar)';
+botonWhatsApp.title = 'Notificar memorando por WhatsApp';
 botonWhatsApp.style.cssText = `
   width:40px;
   height:40px;
-  border:1px solid #475569;
+  border:1px solid #22c55e;
   border-radius:9px;
-  background:#1e293b;
-  color:#94a3b8;
+  background:#14532d;
+  color:#dcfce7;
   font-size:19px;
-  cursor:not-allowed;
+  cursor:pointer;
 `;
+
+botonWhatsApp.addEventListener('click', () => {
+  // Recuperar el memorando ya registrado.
+  const memo = (state.academicMemos || []).find(item =>
+    item.autorizacionId === incidencia.autorizacionId
+  );
+
+  if (!memo) {
+    alert('Primero debes generar y registrar el memorando oficial.');
+    return;
+  }
+
+  // Recuperar el teléfono del docente.
+  const datos = obtenerDatosDocenteAutorizacion(incidencia);
+
+  if (!datos.telefono) {
+    alert(
+      'Este docente no tiene un teléfono registrado. ' +
+      'Revisa sus datos en Coordinación Académica.'
+    );
+    return;
+  }
+
+  const nombreDocente =
+    memo.nombreDocente ||
+    incidencia.nombreDocente ||
+    'docente';
+
+  const mensaje = [
+    `Estimado/a ${nombreDocente}:`,
+    '',
+    'Le informamos que se ha generado un memorando académico a su nombre.',
+    '',
+    `Código del documento: ${memo.numero}`,
+    '',
+    'El memorando se encuentra registrado en su Legajo del Portal Docente.',
+    'Por favor, ingrese al portal y revise el documento.',
+    '',
+    'Atentamente,',
+    'Coordinación Académica',
+    'Escuela de Inglés y Fonética Clínica Jotavalenzuela'
+  ].join('\n');
+
+  const url =
+    'https://wa.me/' +
+    datos.telefono +
+    '?text=' +
+    encodeURIComponent(mensaje);
+
+  window.open(url, '_blank', 'noopener,noreferrer');
+});
 
 acciones.appendChild(botonMemo);
 acciones.appendChild(botonWhatsApp);
