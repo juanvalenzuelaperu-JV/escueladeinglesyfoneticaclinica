@@ -10375,6 +10375,21 @@ function cargarEventosReapertura(gid) {
       return Number.isFinite(vence) && vence > Date.now();
     });
   }
+   // 3B. Comprobar si el evento tiene un desbloqueo vencido.
+  function tieneDesbloqueoVencido(ev) {
+    return (state.eventUnlocks || []).some(u => {
+      if (
+        u.grupoId !== gid ||
+        u.fecha !== ev.fecha ||
+        u.tipo !== ev.tipo ||
+        (u.eventId || '') !== (ev.eventId || '')
+      ) return false;
+
+      const vence = new Date(u.expiresAt).getTime();
+
+      return Number.isFinite(vence) && vence <= Date.now();
+    });
+  }
 
   // 4. Comprobar si todavía faltan notas.
   function tieneNotasPendientes(ev) {
@@ -10417,31 +10432,35 @@ function cargarEventosReapertura(gid) {
     });
   }
 
-  // 5. Conservar únicamente eventos pasados,
-  //    pendientes y sin autorización vigente.
-  solReaperturaEventosDisponibles = eventos.filter(ev => {
-    if (ev.fecha >= hoyISO) return false;
+  // 5. Clasificar eventos pendientes y eventos con plazo vencido.
+  solReaperturaEventosDisponibles = eventos
+    .map(ev => ({
+      ...ev,
+      plazoVencido: tieneDesbloqueoVencido(ev)
+    }))
+    .filter(ev => {
+      if (ev.fecha >= hoyISO) return false;
 
-    if (tieneDesbloqueoVigente(ev)) return false;
+      if (tieneDesbloqueoVigente(ev)) return false;
 
-    if (ev.tipo === 'attendance') {
-      const key = gid + '_' + ev.fecha;
-      const registros =
-        state.asistenciaDiaria?.[key]?.registros || {};
+      if (ev.tipo === 'attendance') {
+        const key = gid + '_' + ev.fecha;
+        const registros =
+          state.asistenciaDiaria?.[key]?.registros || {};
 
-      return codigosAlumnos.some(codigo => {
-        const valor = registros[codigo];
+        return codigosAlumnos.some(codigo => {
+          const valor = registros[codigo];
 
-        return (
-          valor === undefined ||
-          valor === null ||
-          String(valor).trim() === ''
-        );
-      });
-    }
+          return (
+            valor === undefined ||
+            valor === null ||
+            String(valor).trim() === ''
+          );
+        });
+      }
 
-    return tieneNotasPendientes(ev);
-  });
+      return tieneNotasPendientes(ev);
+    });
 
   // 6. Mostrar eventos mediante casillas de selección.
   if (!solReaperturaEventosDisponibles.length) {
@@ -10454,19 +10473,35 @@ function cargarEventosReapertura(gid) {
 
   solReaperturaEventosDisponibles.forEach((ev, index) => {
     const fila = document.createElement('label');
+
     fila.style.cssText =
       'display:flex;align-items:center;gap:10px;' +
-      'padding:10px;margin:6px 0;border:1px solid #dbe3ef;' +
-      'border-radius:8px;cursor:pointer;';
+      'padding:10px;margin:6px 0;' +
+      'border:1px solid ' +
+      (ev.plazoVencido ? '#e5c7a5' : '#dbe3ef') + ';' +
+      'border-radius:8px;' +
+      'cursor:' + (ev.plazoVencido ? 'not-allowed' : 'pointer') + ';' +
+      'opacity:' + (ev.plazoVencido ? '0.65' : '1') + ';' +
+      'background:' + (ev.plazoVencido ? '#fff8ef' : '#ffffff') + ';';
 
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.value = String(index);
     check.name = 'solReaperturaEvento';
 
+    // Los eventos vencidos permanecen visibles,
+    // pero no pueden seleccionarse.
+    check.disabled = !!ev.plazoVencido;
+
     const texto = document.createElement('span');
+
     texto.textContent =
-      ev.nombre + ' · ' + ev.fecha;
+      ev.nombre + ' · ' + ev.fecha +
+      (ev.plazoVencido ? ' · Plazo vencido' : '');
+
+    if (ev.plazoVencido) {
+      texto.title = 'Este evento ya tuvo un plazo de regularización que venció.';
+    }
 
     fila.appendChild(check);
     fila.appendChild(texto);
@@ -10542,11 +10577,39 @@ document.getElementById('formSolicitudDocente')?.addEventListener('submit', asyn
       return;
     }
 
-    const eventosSeleccionados = checks
+    // Recuperar los eventos seleccionados.
+    const eventosMarcados = checks
       .map(check => solReaperturaEventosDisponibles[
         Number(check.value)
       ])
-      .filter(Boolean)
+      .filter(Boolean);
+
+    // Comprobar nuevamente si alguno ya venció.
+    const hayEventosVencidos = eventosMarcados.some(ev => {
+      if (ev.plazoVencido) return true;
+
+      return (state.eventUnlocks || []).some(u => {
+        if (
+          u.grupoId !== gid ||
+          u.fecha !== ev.fecha ||
+          u.tipo !== ev.tipo ||
+          (u.eventId || '') !== (ev.eventId || '')
+        ) return false;
+
+        const vence = new Date(u.expiresAt).getTime();
+
+        return Number.isFinite(vence) && vence <= Date.now();
+      });
+    });
+
+    if (hayEventosVencidos) {
+      alert(
+        'No puedes solicitar nuevamente un evento cuyo plazo de regularización ya venció.'
+      );
+      return;
+    }
+
+    const eventosSeleccionados = eventosMarcados
       .map(ev => ({
         grupoId: ev.grupoId,
         tipo: ev.tipo,
@@ -10554,7 +10617,6 @@ document.getElementById('formSolicitudDocente')?.addEventListener('submit', asyn
         eventId: ev.eventId,
         nombre: ev.nombre
       }));
-
     if (!eventosSeleccionados.length) {
       alert('No se pudieron identificar los eventos seleccionados. Vuelve a elegirlos.');
       return;
@@ -30285,6 +30347,212 @@ function crearPanelDesbloqueos() {
   `;
 
   admin.appendChild(registroPanel);
+  
+  // ============================================================
+  // CENTRO DE ALERTAS — PANEL ADMINISTRATIVO INDEPENDIENTE
+  // ============================================================
+
+  const alertasTab = document.createElement('button');
+  alertasTab.type = 'button';
+  alertasTab.className = 'dash-tab';
+  alertasTab.dataset.admtab = 'centro_alertas';
+  alertasTab.innerHTML = '🔔 Centro de Alertas';
+
+  nav.appendChild(alertasTab);
+
+  const alertasPanel = document.createElement('div');
+  alertasPanel.className = 'panel';
+  alertasPanel.id = 'adm-panel-centro_alertas';
+
+  alertasPanel.innerHTML = `
+    <style>
+      #adm-panel-centro_alertas .ca-console {
+        background:linear-gradient(145deg,#071426,#0b2038);
+        border:1px solid #16466b;
+        border-radius:16px;
+        padding:22px;
+        color:#e0f2fe;
+        box-shadow:0 0 25px rgba(14,165,233,.10);
+      }
+
+      #adm-panel-centro_alertas .ca-heading {
+        display:flex;
+        align-items:center;
+        gap:14px;
+        margin-bottom:22px;
+      }
+
+      #adm-panel-centro_alertas .ca-icon {
+        width:48px;
+        height:48px;
+        display:grid;
+        place-items:center;
+        border:1px solid #22d3ee;
+        border-radius:13px;
+        background:#0c304b;
+        color:#67e8f9;
+        font-size:25px;
+        box-shadow:0 0 16px rgba(34,211,238,.16);
+      }
+
+      #adm-panel-centro_alertas .ca-heading h3 {
+        margin:0;
+        color:#f0f9ff;
+        font-size:19px;
+        font-weight:900;
+      }
+
+      #adm-panel-centro_alertas .ca-heading p {
+        margin:5px 0 0;
+        color:#7dd3fc;
+        font-size:11px;
+      }
+
+      #adm-panel-centro_alertas .ca-navigation {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:12px;
+        margin:20px 0;
+      }
+
+      #adm-panel-centro_alertas .ca-navigation button {
+        min-height:58px;
+        padding:12px;
+        border:1px solid #245477;
+        border-radius:11px;
+        background:linear-gradient(145deg,#0b1c31,#102b46);
+        color:#bae6fd;
+        font-size:12px;
+        font-weight:900;
+        cursor:pointer;
+        transition:all .2s ease;
+      }
+
+      #adm-panel-centro_alertas .ca-navigation button:hover,
+      #adm-panel-centro_alertas .ca-navigation button.activo {
+        border-color:#22d3ee;
+        background:linear-gradient(135deg,#075985,#0e7490);
+        color:#ffffff;
+        box-shadow:0 0 15px rgba(34,211,238,.18);
+      }
+
+      #adm-panel-centro_alertas .ca-content {
+        min-height:180px;
+        padding:16px;
+        border:1px solid #1e4565;
+        border-radius:12px;
+        background:rgba(3,12,25,.48);
+      }
+
+      @media(max-width:600px) {
+        #adm-panel-centro_alertas .ca-console {
+          padding:13px;
+        }
+
+        #adm-panel-centro_alertas .ca-navigation {
+          grid-template-columns:1fr;
+        }
+      }
+    </style>
+
+    <div class="ca-console">
+
+      <div class="ca-heading">
+        <div class="ca-icon">⌘</div>
+        <div>
+          <h3>CENTRO DE ALERTAS</h3>
+          <p>Supervisión y comunicación académica</p>
+        </div>
+      </div>
+
+      <div class="ca-navigation">
+        <button type="button"
+                data-ca-view="incumplimiento"
+                class="activo">
+          ⚠️ INCUMPLIMIENTO DE NOTAS
+        </button>
+
+        <button type="button"
+                data-ca-view="solicitudes">
+          ✉️ SOLICITUDES DOCENTES
+        </button>
+      </div>
+
+      <div class="ca-content">
+
+        <div data-ca-panel="incumplimiento">
+          <div id="caIncumplimientoContenido"></div>
+        </div>
+
+        <div data-ca-panel="solicitudes" hidden>
+          <div id="caSolicitudesContenido"></div>
+        </div>
+
+      </div>
+
+    </div>
+  `;
+
+  admin.appendChild(alertasPanel);
+
+  // Activar el panel independiente.
+  alertasTab.addEventListener('click', () => {
+
+    admin.querySelectorAll('[data-admtab]').forEach(t =>
+      t.classList.remove('activo')
+    );
+
+    admin.querySelectorAll('.panel').forEach(p =>
+      p.classList.remove('activo')
+    );
+
+    alertasTab.classList.add('activo');
+    alertasPanel.classList.add('activo');
+
+    if (typeof renderCentroAlertasIncumplimiento === 'function') {
+      renderCentroAlertasIncumplimiento();
+    }
+  });
+
+  // Navegación entre los dos subtabs.
+  alertasPanel.querySelectorAll('[data-ca-view]').forEach(boton => {
+
+    boton.addEventListener('click', () => {
+
+      alertasPanel.querySelectorAll('[data-ca-view]').forEach(b =>
+        b.classList.remove('activo')
+      );
+
+      alertasPanel.querySelectorAll('[data-ca-panel]').forEach(p => {
+        p.hidden = true;
+      });
+
+      boton.classList.add('activo');
+
+      const destino = alertasPanel.querySelector(
+        '[data-ca-panel="' + boton.dataset.caView + '"]'
+      );
+
+      if (destino) destino.hidden = false;
+
+      if (
+        boton.dataset.caView === 'incumplimiento' &&
+        typeof renderCentroAlertasIncumplimiento === 'function'
+      ) {
+        renderCentroAlertasIncumplimiento();
+      }
+
+      if (
+        boton.dataset.caView === 'solicitudes' &&
+        typeof renderCentroAlertasSolicitudes === 'function'
+      ) {
+        renderCentroAlertasSolicitudes();
+      }
+
+    });
+
+  });
+
 
   // Activar el panel independiente.
   registroTab.addEventListener('click', () => {
@@ -30588,9 +30856,98 @@ function actualizarSeleccionDesbloqueo() {
       return;
     }
 
+
+    // Indicador rojo intermitente para solicitudes nuevas.
+    if (!document.getElementById('unlock-led-animation-style')) {
+      const style = document.createElement('style');
+      style.id = 'unlock-led-animation-style';
+      style.textContent = `
+        @keyframes unlockLedPulse {
+          0%, 100% {
+            opacity: 1;
+            box-shadow: 0 0 5px #ff3030, 0 0 11px #ff3030;
+          }
+          50% {
+            opacity: .25;
+            box-shadow: 0 0 1px #ff3030;
+          }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     tabla.innerHTML = destinosDesbloqueo.map((ev, i) => {
       const etiqueta =
         ETIQUETAS[ev.tipo] || ev.nombre || ev.tipo;
+
+      // Buscar una autorización anterior cuyo plazo haya vencido.
+      const autorizacionVencida =
+        (state.eventUnlockAudit || []).some(u => {
+          if (
+            u.grupoId !== ev.grupoId ||
+            u.fecha !== ev.fecha ||
+            u.tipo !== ev.tipo ||
+            (u.eventId || '') !== (ev.eventId || '')
+          ) return false;
+
+          const vence = new Date(u.expiresAt).getTime();
+
+          return Number.isFinite(vence) && vence <= Date.now();
+        });
+
+    
+      // Comprobar si el evento ya tuvo alguna autorización.
+      const tieneAutorizacionHistorica =
+        (state.eventUnlockAudit || []).some(u =>
+          u.grupoId === ev.grupoId &&
+          u.fecha === ev.fecha &&
+          u.tipo === ev.tipo &&
+          (u.eventId || '') === (ev.eventId || '')
+        );
+
+      // Solo mostrar LED si existe una solicitud sin autorización previa.
+      const solicitudNueva =
+        !tieneAutorizacionHistorica &&
+        (state.solicitudes || []).some(solicitud => {
+          if (
+            solicitud.tipo !== 'Reapertura de registros' ||
+            solicitud.grupoId !== ev.grupoId ||
+            !Array.isArray(solicitud.eventos)
+          ) return false;
+
+          return solicitud.eventos.some(evento =>
+            evento.grupoId === ev.grupoId &&
+            evento.fecha === ev.fecha &&
+            evento.tipo === ev.tipo &&
+            (evento.eventId || '') === (ev.eventId || '')
+          );
+        });
+
+
+      let indicador = '';
+
+      if (autorizacionVencida) {
+        indicador = `
+          <span
+            title="Plazo de regularización vencido"
+            style="margin-left:5px;font-size:17px;
+                   vertical-align:middle;cursor:help;">
+            😞
+          </span>
+        `;
+      } else if (solicitudNueva) {
+        indicador = `
+          <span
+            title="Solicitud nueva pendiente de atención"
+            style="display:inline-block;width:9px;height:9px;
+                   margin-left:5px;border-radius:50%;
+                   background:#ff3030;
+                   box-shadow:0 0 5px #ff3030,0 0 11px #ff3030;
+                   animation:unlockLedPulse 1s infinite;
+                   vertical-align:middle;">
+          </span>
+        `;
+      }
 
       return `
         <tr
@@ -30600,6 +30957,7 @@ function actualizarSeleccionDesbloqueo() {
           data-unlock-busqueda="${escaparHTML(
             `${ev.grupoNombre} ${etiqueta} ${ev.nombre || ''} ${ev.fecha}`
           ).toLowerCase()}">
+
           <td style="text-align:center;">
             <input
               type="checkbox"
@@ -30622,12 +30980,13 @@ function actualizarSeleccionDesbloqueo() {
 
           <td>
             <span class="unlock-status">
-              ● Pendiente
+              ● Pendiente${indicador}
             </span>
           </td>
         </tr>
       `;
     }).join('');
+
 
     // ------------------------------------------------------------
     // FILTROS DEL CENTRO DE AUTORIZACIÓN
@@ -30819,21 +31178,60 @@ function actualizarSeleccionDesbloqueo() {
 
     const ahora = new Date().toISOString();
 
+   
     // Crear una autorización independiente por cada evento.
-    const registros = destinosSeleccionados.map(destino => ({
-      id: 'unlock_' + Date.now() + '_' +
-        Math.random().toString(36).slice(2, 10),
+    // Vincularla con la solicitud docente pendiente correspondiente.
+    const registros = destinosSeleccionados.map(destino => {
 
-      grupoId: destino.grupoId,
-      grupoNombre: destino.grupoNombre,
-      tipo: destino.tipo,
-      fecha: destino.fecha,
-      eventId: destino.eventId || '',
-      expiresAt: vence.toISOString(),
-      motivo,
-      administrador,
-      creadoEn: ahora
-    }));
+      const solicitudCorrespondiente =
+        (state.solicitudes || []).find(solicitud => {
+
+          if (
+            solicitud.tipo !== 'Reapertura de registros' ||
+            solicitud.grupoId !== destino.grupoId ||
+            !Array.isArray(solicitud.eventos)
+          ) return false;
+
+          const contieneEvento = solicitud.eventos.some(ev =>
+            ev.grupoId === destino.grupoId &&
+            ev.fecha === destino.fecha &&
+            ev.tipo === destino.tipo &&
+            (ev.eventId || '') === (destino.eventId || '')
+          );
+
+          if (!contieneEvento) return false;
+
+          // Evitar vincular otra vez una solicitud ya atendida
+          // para este mismo evento.
+                const yaAtendida = (state.eventUnlocks || []).some(u =>
+            u.grupoId === destino.grupoId &&
+            u.fecha === destino.fecha &&
+            u.tipo === destino.tipo &&
+            (u.eventId || '') === (destino.eventId || '')
+          );
+          return !yaAtendida;
+        });
+
+      return {
+        id: 'unlock_' + Date.now() + '_' +
+          Math.random().toString(36).slice(2, 10),
+
+        grupoId: destino.grupoId,
+        grupoNombre: destino.grupoNombre,
+        tipo: destino.tipo,
+        fecha: destino.fecha,
+        eventId: destino.eventId || '',
+
+        // Identificador de la solicitud docente atendida.
+        solicitudId: solicitudCorrespondiente?.id || null,
+
+        expiresAt: vence.toISOString(),
+        motivo,
+        administrador,
+        creadoEn: ahora
+      };
+    });
+
 
     const idsCreados = new Set(registros.map(r => r.id));
 
