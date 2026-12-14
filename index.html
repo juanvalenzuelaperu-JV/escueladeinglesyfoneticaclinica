@@ -465,6 +465,104 @@
   .dash-contenido { padding: 30px 32px 38px; background: #fff; }
   .panel { display: none; animation: fadeIn .3s ease; }
   .panel.activo { display: block; }
+ 
+  /* ===== SLIDER PRINCIPAL DEL PORTAL DEL ALUMNO ===== */
+
+  #dashboardAlumno .alumno-espacios {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    background: #f8fafc;
+  }
+
+  #dashboardAlumno .alumno-espacios-track {
+    display: flex;
+    width: 200%;
+    transition: transform .65s cubic-bezier(.22,.61,.36,1);
+    will-change: transform;
+  }
+
+  #dashboardAlumno .alumno-espacio {
+    flex: 0 0 50%;
+    width: 50%;
+    min-width: 0;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  #dashboardAlumno .alumno-espacio-laboratorio {
+    background: #071629;
+    color: #fff;
+    min-height: 600px;
+  }
+
+  #dashboardAlumno .alumno-espacio-portal {
+    background: #fff;
+    min-height: 500px;
+  }
+
+  #dashboardAlumno .alumno-espacio-laboratorio iframe {
+    display: block;
+    width: 100%;
+    height: 720px;
+    min-height: 720px;
+    border: 0;
+  }
+
+  #dashboardAlumno .alumno-slider-flecha {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 30;
+    width: 46px;
+    height: 64px;
+    border: 1px solid rgba(37,99,235,.25);
+    border-radius: 14px;
+    background: rgba(255,255,255,.94);
+    color: #1d4ed8;
+    font-size: 2rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 20px rgba(15,23,42,.15);
+    transition: all .2s ease;
+  }
+
+  #dashboardAlumno .alumno-slider-flecha:hover {
+    background: #1d4ed8;
+    color: #fff;
+    box-shadow: 0 0 20px rgba(37,99,235,.35);
+  }
+
+  #dashboardAlumno .alumno-slider-anterior {
+    left: 10px;
+  }
+
+  #dashboardAlumno .alumno-slider-siguiente {
+    right: 10px;
+  }
+
+  @media (max-width: 768px) {
+    #dashboardAlumno .alumno-slider-flecha {
+      width: 36px;
+      height: 52px;
+      font-size: 1.6rem;
+    }
+
+    #dashboardAlumno .alumno-slider-anterior {
+      left: 5px;
+    }
+
+    #dashboardAlumno .alumno-slider-siguiente {
+      right: 5px;
+    }
+
+    #dashboardAlumno .alumno-espacio-laboratorio,
+    #dashboardAlumno .alumno-espacio-portal {
+      min-height: 500px;
+    }
+  }
+  /* ===== FIN SLIDER PRINCIPAL DEL ALUMNO ===== */
+
   @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
   .subportal-tabs { display: flex; gap: 8px; margin-bottom: 22px; border-bottom: 2px solid var(--borde); padding-bottom: 12px; flex-wrap: wrap; }
@@ -1649,6 +1747,23 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="dash-live"><span class="punto-live"></span><span>En vivo · <span id="relojA">--:--:--</span></span></div>
         <button class="dash-salir" id="btnSalirA">Cerrar sesión</button>
       </div>
+     <div class="alumno-espacios">
+  <div class="alumno-espacios-track">
+
+    <!-- SLIDER 1: LABORATORIO DE FONÉTICA -->
+    <section class="alumno-espacio alumno-espacio-laboratorio">
+     <iframe
+  id="alumnoSpectrogram"
+  src="https://juanvalenzuelaperu-jv.github.io/escueladeinglesyfoneticaclinica/spectrogram/"
+  title="Laboratorio de Fonética y Espectrograma"
+  allow="microphone; fullscreen"
+  allowfullscreen
+  style="display:block;width:100%;height:720px;border:0;background:#071629;">
+</iframe>
+    </section>
+
+    <!-- SLIDER 2: PORTAL HABITUAL DEL ALUMNO -->
+    <section class="alumno-espacio alumno-espacio-portal">
       <div class="dash-tabs">
        <button class="dash-tab" data-atab="matricula">🎫 Comprobante de Matrícula</button>
        <button class="dash-tab" data-atab="calendario">📅 Calendario</button>
@@ -1807,6 +1922,25 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 </div>
         
       </div> <!-- Cierra dash-contenido -->
+           </section> <!-- Cierra SLIDER 2: PORTAL -->
+   </div> <!-- Cierra alumno-espacios-track -->
+      <button
+      type="button"
+      class="alumno-slider-flecha alumno-slider-anterior"
+      id="btnAlumnoSliderAnterior"
+      aria-label="Ir al laboratorio de fonética"
+      hidden>
+      ‹
+    </button>
+
+    <button
+      type="button"
+      class="alumno-slider-flecha alumno-slider-siguiente"
+      id="btnAlumnoSliderSiguiente"
+      aria-label="Ir al portal del alumno">
+      ›
+    </button>
+     </div> <!-- Cierra alumno-espacios -->
     </div> <!-- Cierra dashboardAlumno -->
     <!-- DASHBOARD DOCENTE -->
     <div class="dashboard" id="dashboardDocente">
@@ -33814,6 +33948,54 @@ function refrescarControles() {
 
   console.log('✅ Control de horarios y desbloqueos extemporáneos activado.');
 
+})();
+</script>
+<!-- ============================================================
+     SLIDER PRINCIPAL DEL ALUMNO
+     Navegación entre Laboratorio y Portal
+     ============================================================ -->
+<script>
+(function () {
+  'use strict';
+
+  const dashboard = document.getElementById('dashboardAlumno');
+  if (!dashboard) return;
+
+  const track = dashboard.querySelector('.alumno-espacios-track');
+  const anterior = document.getElementById('btnAlumnoSliderAnterior');
+  const siguiente = document.getElementById('btnAlumnoSliderSiguiente');
+
+  if (!track || !anterior || !siguiente) {
+    console.warn('⚠️ No se encontraron todos los elementos del slider del alumno.');
+    return;
+  }
+
+  let espacioActual = 0;
+
+  function mostrarEspacio(indice) {
+    espacioActual = Math.max(0, Math.min(1, indice));
+
+    track.style.transform =
+      espacioActual === 0
+        ? 'translateX(0)'
+        : 'translateX(-50%)';
+
+    anterior.hidden = espacioActual === 0;
+    siguiente.hidden = espacioActual === 1;
+  }
+
+  anterior.addEventListener('click', function () {
+    mostrarEspacio(0);
+  });
+
+  siguiente.addEventListener('click', function () {
+    mostrarEspacio(1);
+  });
+
+  // El laboratorio será el primer espacio al ingresar.
+  mostrarEspacio(0);
+
+  console.log('✅ Slider del alumno activado.');
 })();
 </script>
  </body>
