@@ -10462,6 +10462,7 @@ function cargarEventosReapertura(gid) {
       return tieneNotasPendientes(ev);
     });
 
+
   // 6. Mostrar eventos mediante casillas de selección.
   if (!solReaperturaEventosDisponibles.length) {
     solReaperturaEventos.innerHTML =
@@ -10471,7 +10472,31 @@ function cargarEventosReapertura(gid) {
     return;
   }
 
+  // Aviso para eventos cuya prórroga venció sin completarse.
+  const hayPlazosVencidos =
+    solReaperturaEventosDisponibles.some(ev => ev.plazoVencido);
+
+  if (hayPlazosVencidos) {
+    const aviso = document.createElement('div');
+
+    aviso.style.cssText =
+      'padding:10px 12px;margin:8px 0 12px;' +
+      'border:1px solid #e5c7a5;' +
+      'border-radius:8px;' +
+      'background:#fff8ef;' +
+      'color:#92400e;font-size:.86rem;line-height:1.5;';
+
+    aviso.innerHTML =
+      '<strong>⚠ Prórroga vencida:</strong> ' +
+      'No se completó la actualización dentro del plazo autorizado. ' +
+      'Por favor, contactarse con Secretaría para el envío de sus ' +
+      'registros de forma manual.';
+
+    solReaperturaEventos.appendChild(aviso);
+  }
+
   solReaperturaEventosDisponibles.forEach((ev, index) => {
+
     const fila = document.createElement('label');
 
     fila.style.cssText =
