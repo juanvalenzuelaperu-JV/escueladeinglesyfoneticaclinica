@@ -31944,27 +31944,60 @@ function actualizarSeleccionDesbloqueo() {
       informacion.prepend(titulo);
       tarjeta.appendChild(informacion);
 
-      const acciones = document.createElement('div');
-      acciones.style.cssText =
-        'display:flex;align-items:center;gap:8px;';
+const acciones = document.createElement('div');
+acciones.style.cssText =
+  'display:flex;align-items:center;gap:8px;';
 
-      const boton = document.createElement('button');
-      boton.type = 'button';
-      boton.textContent = '📱 Memorando de WhatsApp';
-      boton.disabled = true;
-      boton.title = 'El envío del memorando se implementará en el siguiente paso.';
-      boton.style.cssText = `
-        padding:10px 14px;
-        border:1px solid #475569;
-        border-radius:8px;
-        background:#1e293b;
-        color:#94a3b8;
-        cursor:not-allowed;
-      `;
+const botonMemo = document.createElement('button');
+botonMemo.type = 'button';
+botonMemo.textContent = '📄';
+botonMemo.title = 'Generar memorando oficial';
+botonMemo.style.cssText = `
+  width:40px;
+  height:40px;
+  border:1px solid #22d3ee;
+  border-radius:9px;
+  background:#164e63;
+  color:#ecfeff;
+  font-size:19px;
+  cursor:pointer;
+`;
 
-      acciones.appendChild(boton);
-      tarjeta.appendChild(acciones);
-      cont.appendChild(tarjeta);
+botonMemo.addEventListener('click', async () => {
+  botonMemo.disabled = true;
+
+  try {
+    const memo = await registrarMemoAutorizacion(incidencia);
+
+    if (memo) {
+      abrirVistaPreviaMemoAutorizacion(memo);
+    }
+  } finally {
+    botonMemo.disabled = false;
+  }
+});
+
+const botonWhatsApp = document.createElement('button');
+botonWhatsApp.type = 'button';
+botonWhatsApp.textContent = '📱';
+botonWhatsApp.disabled = true;
+botonWhatsApp.title = 'Notificar por WhatsApp (pendiente de implementar)';
+botonWhatsApp.style.cssText = `
+  width:40px;
+  height:40px;
+  border:1px solid #475569;
+  border-radius:9px;
+  background:#1e293b;
+  color:#94a3b8;
+  font-size:19px;
+  cursor:not-allowed;
+`;
+
+acciones.appendChild(botonMemo);
+acciones.appendChild(botonWhatsApp);
+
+tarjeta.appendChild(acciones);
+cont.appendChild(tarjeta);
     });
   }
   
@@ -32291,9 +32324,13 @@ function actualizarSeleccionDesbloqueo() {
 // VISTA PREVIA DEL MEMORANDO ACADÉMICO
 // ------------------------------------------------------------
 
-function abrirVistaPreviaMemoAutorizacion(registro) {
-  const textoMemo = construirTextoMemoAutorizacion(registro);
+function abrirVistaPreviaMemoAutorizacion(memo) {
+  if (!memo || !memo.numero || !memo.contenido) {
+    alert('No se encontró un memorando emitido correctamente.');
+    return;
+  }
 
+  const textoMemo = memo.contenido;
   // Evitar que se acumulen ventanas de vista previa.
   document.getElementById('raMemoVistaPrevia')?.remove();
 
@@ -32418,10 +32455,8 @@ function abrirVistaPreviaMemoAutorizacion(registro) {
         font-size:11px;
         line-height:1.6;
       ">
-        <strong>Vista previa:</strong>
-        este documento todavía no ha sido emitido.
-        El número correlativo se asignará únicamente al registrar
-        formalmente su emisión.
+      <strong>DOCUMENTO OFICIAL EMITIDO</strong><br>
+      Código: ${escaparHTML(memo.numero)}
       </div>
 
       <div style="
@@ -32467,6 +32502,90 @@ function abrirVistaPreviaMemoAutorizacion(registro) {
   });
 }
 
+ // ------------------------------------------------------------
+// REGISTRO OFICIAL DEL MEMORANDO EN LOS LEGAJOS
+// ------------------------------------------------------------
+
+async function registrarMemoAutorizacion(registro) {
+  if (!registro || !registro.autorizacionId) {
+    alert('No se pudo identificar la incidencia.');
+    return null;
+  }
+
+  if (!Array.isArray(state.academicMemos)) {
+    state.academicMemos = [];
+  }
+
+  // Evitar generar un segundo memorando para la misma autorización.
+  const existente = state.academicMemos.find(memo =>
+    memo.autorizacionId === registro.autorizacionId
+  );
+
+  if (existente) {
+    return existente;
+  }
+
+  const datos = obtenerDatosDocenteAutorizacion(registro);
+  const ahora = new Date();
+  const anio = ahora.getFullYear();
+
+  const numero = generarNumeroMemoAcademico(anio);
+  const contenido = construirTextoMemoAutorizacion(registro);
+
+  const memo = {
+    id: 'memo_' + registro.autorizacionId,
+    autorizacionId: registro.autorizacionId,
+    incidenciaId: registro.id,
+
+    codigoDocente: datos.codigoDocente,
+    nombreDocente:
+      datos.docente?.nombreCompleto ||
+      datos.docente?.nombre ||
+      registro.nombreDocente ||
+      'Docente responsable',
+
+    numero,
+    anio,
+    tipoDocumento: 'Memorando académico',
+    fechaEmision: ahora.toISOString(),
+
+    grupoId: registro.grupoId,
+    grupoNombre: registro.grupoNombre,
+    tipo: registro.tipo,
+    fechaEvento: registro.fecha,
+    eventId: registro.eventId || '',
+    vencioEn: registro.vencioEn,
+
+    contenido,
+    estado: 'Emitido',
+    estadoWhatsApp: 'Pendiente'
+  };
+
+  state.academicMemos.push(memo);
+
+  try {
+    const guardado = await window.saveStateNow();
+
+    if (!guardado) {
+      throw new Error('No se confirmó el guardado.');
+    }
+
+    return memo;
+
+  } catch (error) {
+    state.academicMemos =
+      state.academicMemos.filter(item => item.id !== memo.id);
+
+    console.error('Error registrando memorando:', error);
+
+    alert(
+      'No se pudo registrar el memorando. ' +
+      'No se ha confirmado su emisión.'
+    );
+
+    return null;
+  }
+}
   // ------------------------------------------------------------
   // 9. HISTORIAL DE DESBLOQUEOS
   // ------------------------------------------------------------
