@@ -33982,6 +33982,17 @@ function refrescarControles() {
 
     anterior.hidden = espacioActual === 0;
     siguiente.hidden = espacioActual === 1;
+     if (espacioActual === 0) {
+      track.addEventListener('transitionend', function() {
+        const iframe = document.getElementById('alumnoSpectrogram');
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage(
+            'spectrogram:refresh',
+            'https://juanvalenzuelaperu-jv.github.io'
+          );
+        }
+      }, { once: true });
+    }
   }
 
   anterior.addEventListener('click', function () {
