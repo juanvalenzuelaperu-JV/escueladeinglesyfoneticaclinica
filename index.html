@@ -12301,11 +12301,8 @@ const CAL_TIPO_META = {
 };
 let calSelectedDate = null;
 
-function calTipoLabel(tipo, customName) {
-  if (tipo === 'otro' && customName) return customName;
-  if (CAL_TIPO_META[tipo]) return CAL_TIPO_META[tipo].label;
-  const extra = (state.customCriterios || []).find(c => c.id === tipo);
-  return extra ? extra.nombre : (customName || tipo);
+function calTipoLabel(tipo) {
+  return CAL_TIPO_META[tipo]?.label || tipo;
 }
 function calTipoColor(tipo) {
   if (CAL_TIPO_META[tipo]) return CAL_TIPO_META[tipo].color;
@@ -12324,20 +12321,8 @@ function formatearFechaCal(iso) {
 function fillCalTipoSelect() {
   const sel = document.getElementById('calTipoSel');
   if (!sel) return;
+
   const cur = sel.value;
-  const group = document.getElementById('calTipoEvalGroup');
-  if (group) {
-    // base options already in HTML; append custom criterios
-    group.querySelectorAll('option[data-custom="1"]').forEach(o => o.remove());
-     (state.customCriterios || []).forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.id;
-      o.textContent = c.nombre;
-      o.dataset.custom = '1';
-      o.dataset.nombre = c.nombre;   // 🆕 para que use data-nombre al crear
-      group.appendChild(o);
-    });
-  }
   if (cur) sel.value = cur;
 }
 function fillCalGrupoSelect() {
