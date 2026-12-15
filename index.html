@@ -12297,7 +12297,6 @@ const CAL_TIPO_META = {
   writing: { label: 'Writing', color: '#f97316', emoji: '✍️' },
   speaking: { label: 'Speaking', color: '#f59e0b', emoji: '🗣️' },
   final_exam: { label: 'Final Exam', color: '#dc2626', emoji: '📋' },
-  otro: { label: 'Otro evento', color: '#6366f1', emoji: '📌' }
 };
 let calSelectedDate = null;
 
@@ -12341,7 +12340,7 @@ function fillCalGrupoSelect() {
 function renderCalLegend() {
   const leg = document.getElementById('calLegend');
   if (!leg) return;
-  leg.innerHTML = Object.keys(CAL_TIPO_META).filter(k => k !== 'otro').map(k => {
+  leg.innerHTML = Object.keys(CAL_TIPO_META).map(k => {
     const m = CAL_TIPO_META[k];
     return `<span style="display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--borde);padding:4px 10px;border-radius:50px;">
       <span style="width:10px;height:10px;border-radius:50%;background:${m.color};display:inline-block;"></span>${m.label}</span>`;
@@ -12358,8 +12357,6 @@ function openCalDay(key) {
   fillCalGrupoSelect();
   fillCalTipoSelect();
   document.getElementById('calTipoSel').value = '';
-  document.getElementById('calOtroWrap').style.display = 'none';
-  document.getElementById('calOtroEvento').value = '';
   const nota = document.getElementById('calNotaEvento');
   if (nota) nota.value = '';
   renderCalEventosDelDia(key);
@@ -12591,22 +12588,8 @@ document.getElementById('btnAddCalEvent')?.addEventListener('click', () => {
 if (!tipo) { alert('Selecciona el tipo de evento.'); return; }
 if (!grupoId) { alert('Selecciona un grupo.'); return; }
 
-if (tipo === 'otro') {
-  nombre = (document.getElementById('calOtroEvento').value || '').trim();
-  if (!nombre) { alert('Escribe el nombre del nuevo evento.'); return; }
-
-  // Reutiliza el criterio si ya existe uno con ese nombre; si no, lo crea
-  if (!state.customCriterios) state.customCriterios = [];
-  let crit = state.customCriterios.find(c => c.nombre.toLowerCase() === nombre.toLowerCase());
-  if (!crit) {
-    crit = { id: 'custom_' + Date.now(), nombre, color: '#6366f1' };
-    state.customCriterios.push(crit);
-  }
-  tipo = crit.id;
-}
- 
-  if (!tipo) { alert('Selecciona el tipo de evento.'); return; }
-  if (!grupoId && tipo !== 'otro') { alert('Selecciona un grupo.'); return; }
+if (!tipo) { alert('Selecciona el tipo de evento.'); return; }
+if (!grupoId) { alert('Selecciona un grupo.'); return; }
 
   // Evitar duplicado del mismo nombre en la misma fecha
   const existentes = (state.calendarEvents[fecha] || []).filter(ev => ev.grupoId === grupoId);
@@ -12629,10 +12612,9 @@ if (tipo === 'otro') {
   state.calendarEvents[fecha].push(nuevoEv);
 
   // 2. Si es evaluación, crear asignación vinculada al evento
-  const evalTipos = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
-  const isCustomCrit = (state.customCriterios || []).some(c => c.id === tipo);
+ const evalTipos = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
 
-  if ((evalTipos.includes(tipo) || isCustomCrit) && grupoId) {
+if (evalTipos.includes(tipo) && grupoId) {
     if (!state.assignments) state.assignments = [];
     const criterioNorm = (tipo === 'online_workbook') ? 'online_homework' : tipo;
 
@@ -12672,7 +12654,6 @@ if (tipo === 'otro') {
     }
   }
 
-  document.getElementById('calOtroEvento').value = '';
   if (document.getElementById('calNotaEvento')) document.getElementById('calNotaEvento').value = '';
   const msg = document.getElementById('calAddMsg');
   if (msg) { msg.classList.add('visible'); setTimeout(() => msg.classList.remove('visible'), 2000); }
@@ -13177,8 +13158,7 @@ function getCalEventsForGroup(gid, onlyEval) {
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
-      const isCustom = (state.customCriterios || []).some(c => c.id === ev.tipo);
-      const isEval = evalTypes.includes(ev.tipo) || isCustom;
+      const isEval = evalTypes.includes(ev.tipo);
       if (onlyEval && !isEval) return;
       if (!onlyEval && (ev.tipo === 'inicio_curso' || ev.tipo === 'fin_curso')) return;
       events.push({ fecha, tipo: ev.tipo, nombre: ev.nombre || ev.tipo, id: ev.id });
