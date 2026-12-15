@@ -25162,10 +25162,10 @@ aplicados++;
     return (state.exams || []).find(ex => {
       if (ex.grupoId && ex.grupoId !== gid) return false;
       
-      // 1. La forma más segura: si el examen y la columna comparten el mismo evento de calendario
-      if (ex.calendarEventId && col.id) {
-        return ex.calendarEventId === col.id;
-      }
+      // 1. La forma más segura: coincidencia del evento de calendario
+if (ex.calendarEventId && col.id && ex.calendarEventId === col.id) {
+  return true;
+}
 
       // 2. Si el examen tiene una asignación vinculada
      if (ex.assignmentId) {
