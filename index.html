@@ -3224,12 +3224,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <option value="speaking" data-nombre="Speaking 3">Speaking 3</option>
     <option value="final_exam" data-nombre="Final Exam">Final Exam</option>
   </optgroup>
-  <option value="otro">➕ Crear otro evento</option>
 </select>
-                </div>
-                <div class="campo" id="calOtroWrap" style="display:none;">
-                  <label>Nombre del nuevo evento</label>
-                  <input type="text" id="calOtroEvento" placeholder="Ej: Día del libro, Simulacro oral…">
                 </div>
                 <div class="campo">
                   <label>Notas / detalle (opcional)</label>
@@ -11898,40 +11893,27 @@ function renderAdminAsignaciones() {
 function refreshCriterioSelect() {
   const sel = document.getElementById('admAsgCriterio');
   if (!sel) return;
+
   const cur = sel.value;
-  const extras = state.customCriterios || [];
   sel.innerHTML = '<option value="">Selecciona...</option>';
+
   CRITERIOS.forEach(c => {
     const opt = document.createElement('option');
-    opt.value = c.id; opt.textContent = c.nombre;
+    opt.value = c.id;
+    opt.textContent = c.nombre;
     sel.appendChild(opt);
   });
-  extras.forEach(c => {
-    const opt = document.createElement('option');
-    opt.value = c.id; opt.textContent = c.nombre;
-    sel.appendChild(opt);
-  });
+
   if (cur) sel.value = cur;
 }
-document.getElementById('btnCrearCriterio')?.addEventListener('click', () => {
-  const nombre = (document.getElementById('admNuevoCriterioNombre')?.value || '').trim();
-  if (!nombre) { alert('Escribe el nombre del criterio.'); return; }
-  if (!state.customCriterios) state.customCriterios = [];
-  const id = 'custom_' + Date.now();
-  state.customCriterios.push({ id, nombre, color: '#6366f1' });
-  saveState();
-  document.getElementById('admNuevoCriterioNombre').value = '';
-  refreshCriterioSelect();
-  alert('✅ Criterio «' + nombre + '» creado y agregado a la lista.');
-});
-document.getElementById('admNewAsgForm')?.addEventListener('submit', (e) => {
+ document.getElementById('admNewAsgForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const criterio = document.getElementById('admAsgCriterio').value;
   const fechaInicio = document.getElementById('admAsgInicio').value;
   const fechaFin = document.getElementById('admAsgFin').value;
   const grupoId = document.getElementById('admAsgGrupo')?.value || '';
   if (!criterio || !fechaInicio || !fechaFin) { alert('Completa los campos obligatorios.'); return; }
-  const critObj = CRITERIOS.find(c => c.id === criterio) || (state.customCriterios || []).find(c => c.id === criterio);
+  const critObj = CRITERIOS.find(c => c.id === criterio);
   const nombre = critObj ? critObj.nombre : criterio;
   if (!state.assignments) state.assignments = [];
   state.assignments.push({
@@ -12605,9 +12587,6 @@ function renderCalMesResumen() {
 
 // Event listeners (idempotent via optional chaining)
 // Event listeners (idempotent via optional chaining)
-document.getElementById('calTipoSel')?.addEventListener('change', (e) => {
-  document.getElementById('calOtroWrap').style.display = e.target.value === 'otro' ? '' : 'none';
-});
 
 document.getElementById('btnAddCalEvent')?.addEventListener('click', () => {
   const panel = document.getElementById('calEventPanel');
@@ -30127,10 +30106,10 @@ function aplicarBloqueosEvaluaciones() {
     }
 
     resumen.innerHTML =
-      '🔐 Las evaluaciones Online Workbook, Class Participation ' +
-      'y Final Exam requieren estar dentro del horario del grupo ' +
-      'o contar con autorización de Coordinación. ' +
-      'Las demás evaluaciones se editan normalmente.';
+      '🔐 Class Participation, Speaking y Final Exam requieren ' +
+      'estar dentro del horario del grupo o contar con autorización ' +
+      'de Coordinación. Online Workbook, Readers y Writing ' +
+      'se editan normalmente.';
   }
 
   actualizarAvisosDesbloqueo();
