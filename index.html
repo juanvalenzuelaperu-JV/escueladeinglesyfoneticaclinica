@@ -722,10 +722,8 @@
 
   .criterion-card.writing::before { background: #f97316; }
   .criterion-card.online_homework::before { background: #36A2EB; }
-  .criterion-card.intl_exam::before { background: #ec4899; }
   .asg-badge.writing { background: #ffedd5; color: #c2410c; }
   .asg-badge.online_homework { background: #dbeafe; color: #1d4ed8; }
-  .asg-badge.intl_exam { background: #fce7f3; color: #be185d; }
   .asg-badge.online_workbook { background: #ede9fe; color: #6d28d9; }
 
 
@@ -4037,7 +4035,6 @@ const CRITERIOS = [
   { id: "online_homework", nombre: "Online Homework", color: "#36A2EB" },
   { id: "speaking", nombre: "Speaking", color: "#FFCE56" },
   { id: "readers", nombre: "Readers", color: "#4BC0C0" },
-  { id: "intl_exam", nombre: "Internacional examination", color: "#EC4899" },
   { id: "final_exam", nombre: "Final Exam", color: "#9966FF" }
 ];
 // compat: map old online_workbook -> online_homework when reading
@@ -5633,7 +5630,7 @@ function renderStudentCalificaciones() {
 
     // 🆕 C. FILTRO MAESTRO: Si el criterio no está en el calendario/asignaciones y no tiene notas, NO SE DIBUJA.
     if (!criteriosActivos.has(c.id) && p === null) {
-      return; // Saltamos este criterio (ej. International Examination)
+      return; // Saltamos criterios que no están activos
     }
 
     const grades = state.grades[currentStudentCode] || {};
@@ -6720,7 +6717,6 @@ function obtenerNotasRC(studentCode, groupId) {
     'writing',
     'speaking',
     'final_exam',
-    'intl_exam'
   ];
 
   // Mismo origen de eventos que la pestaña de calificaciones.
@@ -10569,13 +10565,9 @@ function cargarEventosReapertura(gid) {
   // 1. Evaluaciones calendarizadas controladas.
   const tiposControlados = [
     'class_participation',
-    'online_workbook',
-    'online_homework',
-    'readers',
     'speaking',
-    'final_exam',
-    'intl_exam'
-  ];
+    'final_exam'
+    ];
 
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
@@ -12673,7 +12665,7 @@ if (tipo === 'otro') {
   state.calendarEvents[fecha].push(nuevoEv);
 
   // 2. Si es evaluación, crear asignación vinculada al evento
-  const evalTipos = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam','intl_exam'];
+  const evalTipos = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
   const isCustomCrit = (state.customCriterios || []).some(c => c.id === tipo);
 
   if ((evalTipos.includes(tipo) || isCustomCrit) && grupoId) {
@@ -13217,7 +13209,7 @@ let asisEditMode = false;
 
 function getCalEventsForGroup(gid, onlyEval) {
   const events = [];
-  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam','intl_exam'];
+  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
@@ -13741,7 +13733,7 @@ function loadNotasFromCalendar() {
     return;
   }
   const events = [];
-  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam','intl_exam'];
+  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
@@ -14499,7 +14491,7 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
   }
 
   // ===== Solo evaluaciones (no lo usa la asistencia hoy, pero se mantiene) =====
-  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam','intl_exam'];
+  const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
@@ -21651,7 +21643,7 @@ document.querySelectorAll(
     // ═══════════════════════════════════════════════════
     // RESTO DE TIPOS (final_exam, online_workbook, …)
     // ═══════════════════════════════════════════════════
-    const CRITERIOS_EVAL = ['online_homework', 'online_workbook', 'final_exam', 'intl_exam'];
+    const CRITERIOS_EVAL = ['online_homework', 'online_workbook', 'final_exam'];
     function esCriterioValido(c) {
       return CRITERIOS_EVAL.includes(c);
     }
@@ -21673,7 +21665,6 @@ document.querySelectorAll(
       online_homework: '💻 Online Homework',
       online_workbook: '💻 Online Homework',
       final_exam: '🎯 Final Exam',
-      intl_exam: '🌐 International Exam'
     };
 
     const asgs = (state.assignments || []).filter(a => {
@@ -23740,7 +23731,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     
     let sumaProyeccion = 0;
     let criteriosEvaluados = 0;
-    const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam','intl_exam'];
+    const evalTypes = ['class_participation','online_workbook','online_homework','readers','writing','speaking','final_exam'];
 
     todosLosCriterios.forEach(c => {
       const evaluacionesCriterio = [];
@@ -26104,7 +26095,7 @@ exams = exams.filter(examEnCicloActual);
     // ── Construir evaluaciones (solo desde calendario) ──
     const evaluacionesPorCriterio = {};
     const evalTypes = ['class_participation','online_workbook','online_homework',
-                       'readers','writing','speaking','final_exam','intl_exam'];
+                       'readers','writing','speaking','final_exam'];
 
     Object.keys(state.calendarEvents || {}).forEach(fecha => {
       (state.calendarEvents[fecha] || []).forEach(ev => {
@@ -29041,12 +29032,8 @@ function reiniciarRango() {
 
 const TIPOS_EVALUACION = [
   'class_participation',
-  'online_workbook',
-  'online_homework',
-  'readers',
   'speaking',
-  'final_exam',
-  'intl_exam'
+  'final_exam'
 ];
 
 
@@ -29538,6 +29525,20 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
 }
 
   function comprobarVentana(gid, fecha, tipo, eventId) {
+       // Estos eventos nunca están sujetos al bloqueo extemporáneo.
+    const tiposNoBloqueables = [
+      'online_workbook',
+      'online_homework',
+      'readers',
+      'writing'
+    ];
+
+    if (tiposNoBloqueables.includes(tipo)) {
+      return {
+        permitido: true,
+        motivo: 'Este tipo de evento no está sujeto a bloqueo.'
+      };
+    }
     const desbloqueo = buscarDesbloqueo(
       gid, fecha, tipo, eventId
     );
@@ -29680,19 +29681,13 @@ function esEvaluacionControlada(col) {
 
   return [
     'class_participation',
-    'online_workbook',
-    'online_homework',
-    'readers',
     'speaking',
     'final_exam',
-    'intl_exam'
-  ].includes(col.tipo);
+   ].includes(col.tipo);
 }
 
 
 window.esEvaluacionControlada = esEvaluacionControlada;
-
-   window.esEvaluacionControlada = esEvaluacionControlada;
 
   function comprobarEvaluacion(gid, col) {
     if (!esEvaluacionControlada(col)) {
