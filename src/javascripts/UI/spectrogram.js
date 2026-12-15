@@ -90,13 +90,6 @@ var spec3D = {
     spec3D.init_();
 
     window.addEventListener('resize', spec3D.onResize_.bind(spec3D));
-          window.addEventListener('message', function(e) {
-      if (e.data === 'spectrogram:refresh') {
-        spec3D.onResize_();
-        spec3D.startRender();
-        console.log('✅ Espectrograma reajustado desde el portal.');
-      }
-    });
   },
 
   stop: function() {
