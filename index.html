@@ -477,6 +477,7 @@
 
   #dashboardAlumno .alumno-espacios-track {
     display: flex;
+   align-items: flex-start;
     width: 200%;
     transition: transform .65s cubic-bezier(.22,.61,.36,1);
     will-change: transform;
@@ -490,11 +491,12 @@
     position: relative;
   }
 
-  #dashboardAlumno .alumno-espacio-laboratorio {
+ #dashboardAlumno .alumno-espacio-laboratorio {
     background: #071629;
     color: #fff;
     min-height: 0px;
-  }
+    align-self: flex-start;
+}
 
   #dashboardAlumno .alumno-espacio-portal {
     background: #fff;
