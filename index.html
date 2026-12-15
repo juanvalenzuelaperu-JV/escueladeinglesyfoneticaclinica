@@ -25188,11 +25188,26 @@ if (!metaItem || metaItem.origen !== 'portal_alumno') return;
       }
 
       // 2. Si el examen tiene una asignación vinculada
-      if (ex.assignmentId) {
-         const asg = state.assignments.find(a => a.id === ex.assignmentId);
-         // Validamos que la asignación sea exactamente de la misma fecha que la columna
-         if (asg && asg.fechaInicio === col.fecha) return true;
-      }
+     if (ex.assignmentId) {
+  const asg = (state.assignments || []).find(a => a.id === ex.assignmentId);
+
+  const colTipo = col.tipo === 'online_workbook'
+    ? 'online_homework'
+    : col.tipo;
+
+  const asgTipo = asg?.criterio === 'online_workbook'
+    ? 'online_homework'
+    : asg?.criterio;
+
+  if (
+    asg &&
+    asg.grupoId === gid &&
+    asg.fechaInicio === col.fecha &&
+    asgTipo === colTipo
+  ) {
+    return true;
+  }
+}
 
       // 3. Si no tiene ID, validamos por tipo y FECHA EXACTA (no por nombre)
       let colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
@@ -25204,7 +25219,7 @@ if (!metaItem || metaItem.origen !== 'portal_alumno') return;
       return ex.fechaPublicacion === col.fecha;
     });
   }
-
+window.getExamForColumnStrict = getExamForColumnStrict;
   const _origBuildNotas = window.buildNotasTableFromCalendar;
   if (typeof _origBuildNotas === 'function') {
     window.buildNotasTableFromCalendar = function () {
@@ -26663,12 +26678,19 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
       if (!state.assignments) state.assignments = [];
       if (!state.grades)      state.grades      = {};
+     if (!state.examResults) state.examResults = {};
+if (!state.gradesMeta) state.gradesMeta = {};
 
       for (let i = 1; i <= nCols; i++) {
         const col  = notasCalColumns[i - 1];
         const crit = (typeof notasCritNormalizado === 'function')
           ? notasCritNormalizado(col.tipo) : col.tipo;
-        const asgId = `asg_${gid}_${col.id || (col.fecha + '_' + crit)}`;
+        const asgId = (typeof notasAsgId === 'function')
+  ? notasAsgId(gid, col, i)
+  : `asg_${gid}_${col.id || (col.fecha + '_' + crit)}`;
+const exam = (typeof window.getExamForColumnStrict === 'function')
+  ? window.getExamForColumnStrict(gid, col)
+  : null;
 
         if (!state.assignments.find(a => a.id === asgId)) {
           state.assignments.push({
@@ -26682,11 +26704,63 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
         document.querySelectorAll(`[data-notas-cl="${i}"]`).forEach(inp => {
           const code = inp.dataset.notasSt;
           if (!state.grades[code]) state.grades[code] = {};
-          if (inp.value.trim() === '') {
-            delete state.grades[code][asgId];
-          } else {
-            const n = parseFloat(inp.value);
-            if (!isNaN(n) && n >= 0 && n <= 20) state.grades[code][asgId] = n;
+
+if (inp.value.trim() === '') {
+  delete state.grades[code][asgId];
+
+  // Restaurar la nota original si existía una calificación del alumno
+  if (exam) {
+    const resultado = state.examResults?.[exam.id]?.[code];
+
+    if (resultado?.ultimaModificacion === 'docente_manual') {
+      if (
+        resultado.origen === 'portal_alumno' &&
+        resultado.notaOriginalPortal !== undefined
+      ) {
+        resultado.nota = resultado.notaOriginalPortal;
+        delete resultado.notaOriginalPortal;
+        delete resultado.ultimaModificacion;
+      } else if (resultado.origen === 'docente_manual') {
+        delete resultado.nota;
+        delete resultado.fecha;
+        delete resultado.ultimaModificacion;
+      }
+    }
+  }
+
+} else {
+  const n = parseFloat(inp.value);
+
+if (!isNaN(n) && n >= 0 && n <= 20) {
+  // Registro Docente: calificación oficial
+  state.grades[code][asgId] = n;
+
+  // Portal del alumno: sincronizar solo si existe un examen asociado
+  if (exam) {
+    if (!state.examResults[exam.id]) {
+      state.examResults[exam.id] = {};
+    }
+
+    const resultadoAnterior = state.examResults[exam.id][code] || {};
+
+state.examResults[exam.id][code] = {
+  ...resultadoAnterior,
+
+  // Conservar la nota original del alumno para auditoría
+  ...(resultadoAnterior.origen === 'portal_alumno' &&
+      resultadoAnterior.nota !== undefined
+      ? { notaOriginalPortal: resultadoAnterior.nota }
+      : {}),
+
+  nota: n,
+  fecha: new Date().toISOString().slice(0, 10),
+
+  // Conservar el origen inicial y registrar la modificación docente
+  origen: resultadoAnterior.origen || 'docente_manual',
+  ultimaModificacion: 'docente_manual'
+};
+  }
+}
           }
         });
       }
