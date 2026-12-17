@@ -28828,12 +28828,14 @@ window.saveStateRaw = async function (s) {
         const perdidos = Object.keys(ultimoBueno).filter(id =>
   !actual[id] && !(s._deletedEventIds && s._deletedEventIds[id])
 );
-        const autorizado =
+ const autorizado =
   ultimoConfirm > 0 &&
   (Date.now() - ultimoConfirm) < 15000;
 
-// La autorización solo puede utilizarse una vez.
-ultimoConfirm = 0;
+// Consumir la autorización únicamente cuando protege un borrado real.
+if (perdidos.length && autorizado) {
+  ultimoConfirm = 0;
+}
 
 if (perdidos.length && !autorizado) {
           perdidos.forEach(id => {
