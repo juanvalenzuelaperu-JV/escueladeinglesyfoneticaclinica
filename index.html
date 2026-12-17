@@ -8639,9 +8639,9 @@ document.getElementById('btnVolverPeriodoGrupo')?.addEventListener('click', () =
 
       const resultado = await window.saveStateRaw(state);
 
-      if (resultado === false) {
-        throw new Error("El sistema bloqueó el guardado.");
-      }
+      if (resultado !== true) {
+  throw new Error("Supabase no confirmó el agregado del alumno.");
+}
 
       console.log("✅ Alumno agregado y guardado:", code);
 
@@ -15597,7 +15597,6 @@ console.log('Planilla lista y visible');
 } else {
   throw new Error('No está disponible el guardado protegido.');
 }
-        }
       } catch (err) {
         console.error('❌ Error guardando borrado:', err);
       }
@@ -17377,9 +17376,9 @@ try {
   // Guardar inmediatamente en Supabase
   const resultado = await window.saveStateRaw(state);
 
-  if (resultado === false) {
-    throw new Error("El guardado fue bloqueado.");
-  }
+  if (resultado !== true) {
+  throw new Error("Supabase no confirmó el guardado del grupo.");
+}
 
   console.log("✅ Grupo guardado en Supabase:", nuevoGrupo.id);
 
@@ -27138,12 +27137,17 @@ state.examResults[exam.id][code] = {
       clone.textContent = '⏳ Guardando…';
 
       let ok = false;
-      try {
-        await window.saveStateRaw(state);
-        ok = true;
-      } catch (e) {
-        alert('❌ NO se guardó en Supabase:\n\n' + e.message);
-      } finally {
+try {
+  const resultado = await window.saveStateRaw(state);
+
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó el guardado de las notas.');
+  }
+
+  ok = true;
+} catch (e) {
+  alert('❌ NO se guardó en Supabase:\n\n' + e.message);
+} finally {
         clone.disabled = false;
         clone.textContent = txtOriginal;
       }
@@ -30845,9 +30849,13 @@ function aplicarBloqueosEvaluaciones() {
     btn.textContent = 'Guardando...';
 
     try {
-      await window.saveStateRaw(state);
+  const resultado = await window.saveStateRaw(state);
 
-      notasEditMode = false;
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó el guardado de las notas.');
+  }
+
+  notasEditMode = false;
 
       if (typeof buildNotasTableFromCalendar === 'function') {
         buildNotasTableFromCalendar();
@@ -30960,9 +30968,13 @@ document.querySelectorAll(
     btn.textContent = 'Guardando...';
 
     try {
-      await window.saveStateRaw(state);
+  const resultado = await window.saveStateRaw(state);
 
-      asisEditMode = false;
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó el guardado de la asistencia.');
+  }
+
+  asisEditMode = false;
 
       if (typeof buildAsisTableFromCal === 'function') {
         buildAsisTableFromCal();
@@ -32181,10 +32193,14 @@ function actualizarSeleccionDesbloqueo() {
     btn.disabled = true;
     btn.textContent = 'Guardando autorizaciones...';
 
-    try {
-      // Una sola operación de guardado para todos los eventos.
-      await window.saveStateRaw(state);
+   try {
+  // Una sola operación de guardado para todos los eventos.
+  const resultado = await window.saveStateRaw(state);
 
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó las autorizaciones de desbloqueo.');
+  }
+    
       document.getElementById('unlockMotivo').value = '';
       document.getElementById('unlockVencimiento').value = '';
 
@@ -32455,10 +32471,14 @@ function actualizarSeleccionDesbloqueo() {
 
     state.eventUnlockViolations.push(...nuevas);
 
-    try {
-      await window.saveStateRaw(state);
-    } catch (error) {
-      const idsNuevos = new Set(nuevas.map(v => v.id));
+   try {
+  const resultado = await window.saveStateRaw(state);
+
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó el registro de incumplimientos.');
+  }
+} catch (error) {
+  const idsNuevos = new Set(nuevas.map(v => v.id));
 
       state.eventUnlockViolations =
         state.eventUnlockViolations.filter(
