@@ -29919,7 +29919,13 @@ function reiniciarRango() {
 
   // Determinar la semana actual del ciclo
   let semanaActual = ini
-    ? semanaDe(fechaLocalISO(), ini)
+    ? semanaDe(
+    (() => {
+      const h = new Date();
+      return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+    })(),
+    ini
+  )
     : 1;
 
   // Mantener la selección dentro de las semanas disponibles
