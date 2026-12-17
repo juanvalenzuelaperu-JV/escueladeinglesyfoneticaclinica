@@ -26712,9 +26712,14 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('🩹 FIX PERSISTENCIA DE NOTAS del docente');
 
   /* ── 1) saveStateRaw debe LANZAR si falla ─────────────── */
-  const _origSave = window.saveStateRaw;
-  window.saveStateRaw = async function (s) {
-    if (!s || typeof s !== 'object') throw new Error('Estado inválido');
+   const _origSave = window.saveStateRaw;
+   window.saveStateRaw = async function (s) {
+
+  if (!supabaseStateReady) {
+    throw new Error('Guardado bloqueado: Supabase todavía no ha cargado los datos oficiales.');
+  }
+
+  if (!s || typeof s !== 'object') throw new Error('Estado inválido');
     s._savedAt = new Date().toISOString();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
 
@@ -27868,7 +27873,9 @@ window.loadState = async function () {
       '☁️ Estado oficial recuperado desde Supabase.'
     );
 
-    return backfillState(remote);
+    const estadoValidado = backfillState(remote);
+    supabaseStateReady = true;
+    return estadoValidado;
 
   } catch (e) {
     console.error(
@@ -27889,10 +27896,15 @@ window.loadState = async function () {
   if (typeof _save !== 'function') return;
 
   window.saveStateRaw = async function (s) {
-    if (!s || typeof s !== 'object') throw new Error('Estado inválido');
 
-    // Leer remoto actual para comparar
-    let remoteGroups = 0;
+  if (!supabaseStateReady) {
+    throw new Error('Guardado bloqueado: Supabase todavía no ha cargado los datos oficiales.');
+  }
+
+  if (!s || typeof s !== 'object') throw new Error('Estado inválido');
+
+  // Leer remoto actual para comparar
+  let remoteGroups = 0;
     
 try {
   const sb = window.supabase;
@@ -28772,7 +28784,7 @@ if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
     } catch (e) { console.warn('Recuperación de calendario:', e); }
   }
 
-  setTimeout(recuperarSiHaceFalta, 2500);
+  // Recuperación automática desactivada: app_state (id=main) es la fuente oficial.
   console.log('✅ Protección de eventos del calendario activa.');
 })();
 </script>
