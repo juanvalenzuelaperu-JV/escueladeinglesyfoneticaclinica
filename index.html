@@ -4200,15 +4200,21 @@ async function loadState() {
     }
 
     if (
-      !remotePayload ||
-      typeof remotePayload !== 'object' ||
-      Array.isArray(remotePayload) ||
-      (!remotePayload.students &&
-       !remotePayload.teachers &&
-       !remotePayload.groups)
-    ) {
-      throw new Error('El estado recibido de Supabase no tiene una estructura válida.');
-    }
+  !remotePayload ||
+  typeof remotePayload !== 'object' ||
+  Array.isArray(remotePayload) ||
+  !remotePayload.students ||
+  typeof remotePayload.students !== 'object' ||
+  Array.isArray(remotePayload.students) ||
+  !remotePayload.teachers ||
+  typeof remotePayload.teachers !== 'object' ||
+  Array.isArray(remotePayload.teachers) ||
+  !Array.isArray(remotePayload.groups)
+) {
+  throw new Error(
+    'El estado recibido de Supabase está incompleto o tiene una estructura inválida.'
+  );
+}
 
     const nStudents = Object.keys(remotePayload.students || {}).length;
     const nTeachers = Object.keys(remotePayload.teachers || {}).length;
@@ -4227,8 +4233,14 @@ async function loadState() {
 
     
      const estadoValidado = backfillState(remotePayload);
-     supabaseStateReady = true;
-     return estadoValidado;
+
+if (window.__antiResurrection) {
+  window.__antiResurrection.applyTombstones(estadoValidado);
+  window.__antiResurrection.updateSnapshot(estadoValidado);
+}
+
+supabaseStateReady = true;
+return estadoValidado;
 
 
   } catch (e) {
