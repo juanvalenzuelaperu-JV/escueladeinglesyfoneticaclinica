@@ -25711,38 +25711,8 @@ input.title = 'Calificación oficial';
   const _origRenderCalif = window.renderStudentCalificaciones;
   if (typeof _origRenderCalif === 'function') {
     window.renderStudentCalificaciones = async function () {
-      if (typeof currentStudentCode === 'undefined' || !currentStudentCode) return;
-     let supabaseActualizado = false;
-      try {
-        const { data, error } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
-        if (!error && data && data.data) {
-          const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-
-          // 🔒 SOLO ACTUALIZAMOS LAS NOTAS (grades y examResults)
-          if (remoto.grades && typeof remoto.grades === 'object') state.grades = remoto.grades;
-          if (remoto.examResults && typeof remoto.examResults === 'object') state.examResults = remoto.examResults;
-          
-          // 🛡️ PROTECCIÓN CRÍTICA: NO sobreescribimos "state.exams" ni "state.assignments" desde aquí.
-          // Esto evita que un examen recién creado sea borrado antes de guardarse.
-          
-          console.log('🔄 Notas refrescadas. Exámenes protegidos en memoria.');
-          supabaseActualizado = true;
-        }
-      } catch (e) {
-        console.warn('⚠️ No se pudo refrescar:', e);
-      }
-      if (!supabaseActualizado) {
-      console.error('⛔ No se dibuja la Ruta: Supabase no confirmó la carga.');
-      return;
-}
-
-      // Dibujamos la Ruta con los datos seguros
-      try {
-        await _origRenderCalif.apply(this, arguments);
-      } catch (e) {
-        console.error('❌ Error dibujando ruta:', e);
-      }
-    };
+  await _origRenderCalif.apply(this, arguments);
+};
   }
 
   console.log('✅ Blindaje activo. Los exámenes ya no desaparecerán.');
