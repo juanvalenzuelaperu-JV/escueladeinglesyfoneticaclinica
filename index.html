@@ -23806,14 +23806,27 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   if (formExam) {
     formExam.addEventListener("submit", function(e) {
       // Esperamos 100ms a que tu código original agregue el examen al 'state'
-      setTimeout(() => {
-        if (typeof saveStateRaw === 'function') {
-          // Forzamos el guardado inmediato en Supabase, sin esperar los 300ms
-          saveStateRaw(state).then(() => {
-            console.log("☁️ Examen guardado en Supabase al instante.");
-            // Refrescamos la vista solo después de que se haya guardado
-            if (typeof renderAdminExams === 'function') renderAdminExams();
-          }).catch(err => console.error("Error guardando examen:", err));
+            setTimeout(async () => {
+        if (typeof window.saveStateRaw !== 'function') {
+          console.error('No está disponible el guardado protegido.');
+          return;
+        }
+
+        try {
+          const resultado = await window.saveStateRaw(state);
+
+          if (resultado !== true) {
+            throw new Error('Supabase no confirmó el guardado del examen.');
+          }
+
+          console.log("☁️ Examen guardado en Supabase al instante.");
+
+          if (typeof renderAdminExams === 'function') {
+            renderAdminExams();
+          }
+        } catch (err) {
+          console.error("Error guardando examen:", err);
+          alert("❌ El examen no pudo guardarse en Supabase: " + err.message);
         }
       }, 100);
     }, true);
@@ -25616,7 +25629,7 @@ input.title = 'Calificación oficial';
   console.log('🗑️ Sistema de Eliminación Directa iniciado...');
 
   // ─── 1. FORZAR LA ELIMINACIÓN DEFINITIVA ───
- window.eliminarExamen = function (examId) {
+ window.eliminarExamen = async function (examId) {
   const exam = (state.exams || []).find(e => e.id === examId);
   if (!exam) return;
 
@@ -25627,6 +25640,8 @@ input.title = 'Calificación oficial';
   }
   msg += `También desaparecerá de Online Workbook / Examen final de los alumnos.\n\n⛔ Esta acción no se puede deshacer.`;
   if (!confirm(msg)) return;
+   // Conservar una copia para restaurar el estado si falla Supabase.
+  const estadoAnterior = JSON.parse(JSON.stringify(state));
 
   // IDs de asignaciones a borrar
   const asgIdsABorrar = new Set();
@@ -25668,13 +25683,31 @@ input.title = 'Calificación oficial';
   // 3) Borrar el examen
   state.exams = (state.exams || []).filter(e => e.id !== examId);
 
-  // 4) Guardar (inmediato si existe saveStateNow / saveStateRaw)
-  if (typeof saveStateNow === 'function') {
-    saveStateNow();
-  } else if (typeof saveStateRaw === 'function') {
-    saveStateRaw(state);
-  } else if (typeof saveState === 'function') {
-    saveState();
+    // 4) Guardar y exigir confirmación real de Supabase.
+  try {
+    let resultado;
+
+    if (typeof window.saveStateNow === 'function') {
+      resultado = await window.saveStateNow();
+    } else if (typeof window.saveStateRaw === 'function') {
+      resultado = await window.saveStateRaw(state);
+    } else {
+      throw new Error('No está disponible el guardado protegido.');
+    }
+
+    if (resultado !== true) {
+      throw new Error('Supabase no confirmó la eliminación.');
+    }
+
+  } catch (e) {
+    // Restaurar el estado anterior si el guardado falla.
+    state = estadoAnterior;
+
+    if (typeof renderAdminExams === 'function') renderAdminExams();
+    if (typeof renderStudentExams === 'function') renderStudentExams();
+
+    alert('❌ No se pudo confirmar la eliminación en Supabase. Se restauró el estado anterior. ' + e.message);
+    return;
   }
 
   // 5) Refrescar listas admin + alumno
@@ -25833,15 +25866,29 @@ input.title = 'Calificación oficial';
   // ─── 1. FORZAR GUARDADO INMEDIATO EN SUPABASE AL CREAR EXÁMENES ───
   
   const forzarGuardadoInmediato = async () => {
-    // Esperamos un instante a que el examen termine de armarse en memoria
-    setTimeout(async () => {
-      if (typeof saveStateRaw === 'function') {
-        console.log('💾 Forzando guardado inmediato del examen en Supabase...');
-        await saveStateRaw(state);
-        console.log('✅ Examen asegurado en la base de datos.');
+  // Esperamos a que el examen termine de armarse en memoria.
+  setTimeout(async () => {
+    try {
+      if (typeof window.saveStateRaw !== 'function') {
+        throw new Error('No está disponible el guardado protegido.');
       }
-    }, 200);
-  };
+
+      console.log('💾 Forzando guardado inmediato del examen en Supabase...');
+
+      const resultado = await window.saveStateRaw(state);
+
+      if (resultado !== true) {
+        throw new Error('Supabase no confirmó el guardado del examen.');
+      }
+
+      console.log('✅ Examen asegurado en la base de datos.');
+
+    } catch (e) {
+      console.error('❌ No se pudo asegurar el examen en Supabase:', e);
+      alert('⚠️ El examen no pudo guardarse en la nube: ' + e.message);
+    }
+  }, 200);
+};
 
   // A. Examen creado desde "Importar Documento"
   const btnPublicar = document.getElementById('docPublicarExamen');
@@ -26144,10 +26191,15 @@ exams = exams.filter(examEnCicloActual);
       clearTimeout(_saveDebounce);
     }
     try {
-      await saveStateRaw(state);
-      console.log('☁️ Guardado atómico confirmado');
-      return true;
-    } catch (e) {
+  const resultado = await window.saveStateRaw(state);
+
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó el guardado.');
+  }
+
+  console.log('☁️ Guardado atómico confirmado');
+  return true;
+} catch (e) {
       console.error('❌ Error guardando:', e);
       alert('⚠️ No se pudo guardar en la nube: ' + e.message);
       return false;
@@ -26726,16 +26778,29 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   console.log('🔒 Aplicando FIX CRÍTICO para el guardado de notas...');
 
   // 1. Función auxiliar para guardar sin debounce y esperar confirmación
-  async function forzarGuardadoNube() {
-    try {
-      if (typeof saveStateRaw === 'function') {
-        console.log('☁️ Enviando notas a Supabase...');
-        await saveStateRaw(state);
-        console.log('✅ ¡Notas guardadas en Supabase exitosamente!');
-        return true;
-      }
-      return false;
-    } catch (e) {
+ async function forzarGuardadoNube() {
+  try {
+    if (typeof window.saveStateRaw !== 'function') {
+      throw new Error('No está disponible el guardado protegido.');
+    }
+
+    console.log('☁️ Enviando notas a Supabase...');
+
+    const resultado = await window.saveStateRaw(state);
+
+    if (resultado !== true) {
+      throw new Error('Supabase no confirmó el guardado de las notas.');
+    }
+
+    console.log('✅ ¡Notas guardadas en Supabase exitosamente!');
+    return true;
+
+  } catch (e) {
+    console.error('❌ Error guardando notas:', e);
+    alert('⚠️ Error de conexión. Las notas NO se guardaron. Revisa tu internet.');
+    return false;
+  }
+}
       console.error('❌ Error guardando notas:', e);
       alert('⚠️ Error de conexión. Las notas NO se guardaron. Revisa tu internet.');
       return false;
@@ -28028,25 +28093,23 @@ return estadoValidado;
     throw e;
   }
 };
-// Evita consultas simultáneas en la última función activa.
+// Comparte el mismo coordinador de la primera loadState().
 const _loadStateFinalOriginal = window.loadState;
-let _loadStateFinalInFlight = null;
 
 window.loadState = async function (...args) {
-  if (_loadStateFinalInFlight) {
-    return _loadStateFinalInFlight;
+  if (_loadStateInFlight) {
+    return _loadStateInFlight;
   }
 
-  _loadStateFinalInFlight =
+  _loadStateInFlight =
     _loadStateFinalOriginal.apply(this, args);
 
   try {
-    return await _loadStateFinalInFlight;
+    return await _loadStateInFlight;
   } finally {
-    _loadStateFinalInFlight = null;
+    _loadStateInFlight = null;
   }
 };
-
 })();
 </script>
  <script>
