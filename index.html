@@ -6628,37 +6628,139 @@ if (exam.tipoExamen === "readers") {
 }
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-document.getElementById("runnerFormA").addEventListener("submit", (e) => {
-  e.preventDefault(); if (!testActual || !currentStudent) return;
-  let correctas = 0, sinResp = 0;
-  testActual.preguntas.forEach((p, i) => {
-    const sel = document.querySelector(`input[name="rp${i}"]:checked`); const inputs = document.querySelectorAll(`input[name="rp${i}"]`);
-    inputs.forEach(inp => inp.closest(".opcion").classList.remove("correcta", "incorrecta"));
-    if (!sel) { sinResp++; inputs[p.correcta].closest(".opcion").classList.add("correcta"); return; }
-    const v = Number(sel.value);
-    if (v === p.correcta) { correctas++; sel.closest(".opcion").classList.add("correcta"); }
-    else { sel.closest(".opcion").classList.add("incorrecta"); inputs[p.correcta].closest(".opcion").classList.add("correcta"); }
-  });
-  document.querySelectorAll("#runnerPreguntasA .opcion").forEach(o => o.classList.add("bloqueada"));
-  const total = testActual.preguntas.length; const nota = Math.round((correctas / total) * 20); const aprobado = nota >= 14;
-  document.getElementById("resDetalleA").textContent = `Acertaste ${correctas} de ${total}`;
-  document.getElementById("resNotaA").textContent = nota + " / 20";
-  document.getElementById("resMsgA").innerHTML = aprobado ? `✅ <strong>Aprobado</strong>` : `❌ <strong>Desaprobado</strong>`;
-  document.getElementById("testResultadoA").classList.add("visible");
-  if (!state.grades[currentStudentCode]) state.grades[currentStudentCode] = {};
-  if (testActual.assignmentId) state.grades[currentStudentCode][testActual.assignmentId] = nota;
-  if (!state.examResults) state.examResults = {};
-  if (!state.examResults[testActual.id]) state.examResults[testActual.id] = {};
-  const _prev = state.examResults[testActual.id][currentStudentCode];
-const _intentos = (_prev?.intentos || (_prev ? 1 : 0)) + 1;
-const _historial = [...(_prev?.historial || []), { nota, correctas, total, sinResp, fecha: new Date().toISOString().slice(0, 10) }];
-state.examResults[testActual.id][currentStudentCode] = {
-  nota, correctas, total, sinResp,
-  fecha: new Date().toISOString().slice(0, 10),
-  intentos: _intentos,
-  historial: _historial
-};
-  saveState();
+document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  if (!testActual || !currentStudent || !currentStudentCode) return;
+  if (e.currentTarget.dataset.enviando === '1') return;
+
+  if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
+    alert('No se puede confirmar el envío porque Supabase no está disponible. Tus respuestas se mantienen.');
+    return;
+  }
+
+  const form = e.currentTarget;
+  form.dataset.enviando = '1';
+
+  // Conservar el estado anterior para poder revertir si falla Supabase.
+  let estadoAnterior;
+
+  try {
+    estadoAnterior = JSON.parse(JSON.stringify(state));
+
+    const examId = testActual.id;
+    const studentCode = currentStudentCode;
+
+    let correctas = 0;
+    let sinResp = 0;
+
+    testActual.preguntas.forEach((p, i) => {
+      const sel = document.querySelector(`input[name="rp${i}"]:checked`);
+      const inputs = document.querySelectorAll(`input[name="rp${i}"]`);
+
+      inputs.forEach(inp =>
+        inp.closest(".opcion").classList.remove("correcta", "incorrecta")
+      );
+
+      if (!sel) {
+        sinResp++;
+        inputs[p.correcta].closest(".opcion").classList.add("correcta");
+        return;
+      }
+
+      const v = Number(sel.value);
+
+      if (v === p.correcta) {
+        correctas++;
+        sel.closest(".opcion").classList.add("correcta");
+      } else {
+        sel.closest(".opcion").classList.add("incorrecta");
+        inputs[p.correcta].closest(".opcion").classList.add("correcta");
+      }
+    });
+
+    const total = testActual.preguntas.length;
+    const nota = Math.round((correctas / total) * 20);
+    const sinRespuesta = sinResp;
+    const aprobado = nota >= 14;
+
+    if (!state.grades[studentCode]) state.grades[studentCode] = {};
+    if (testActual.assignmentId) {
+      state.grades[studentCode][testActual.assignmentId] = nota;
+    }
+
+    if (!state.examResults) state.examResults = {};
+    if (!state.examResults[examId]) state.examResults[examId] = {};
+
+    const anterior = state.examResults[examId][studentCode];
+    const intentos = (anterior?.intentos || (anterior ? 1 : 0)) + 1;
+    const historial = [
+      ...(anterior?.historial || []),
+      {
+        nota,
+        correctas,
+        total,
+        sinResp: sinRespuesta,
+        fecha: new Date().toISOString().slice(0, 10)
+      }
+    ];
+
+    state.examResults[examId][studentCode] = {
+      nota,
+      correctas,
+      total,
+      sinResp: sinRespuesta,
+      fecha: new Date().toISOString().slice(0, 10),
+      intentos,
+      historial
+    };
+
+    // Resultado y eliminación del borrador en la misma escritura.
+    if (state.examDrafts?.[examId]) {
+      delete state.examDrafts[examId][studentCode];
+    }
+
+    const confirmado = await window.saveStateRaw(state);
+
+    if (confirmado !== true) {
+      throw new Error('Supabase no confirmó el envío del examen.');
+    }
+
+    // Solo después de confirmar mostramos el resultado como definitivo.
+    document.querySelectorAll("#runnerPreguntasA .opcion")
+      .forEach(o => o.classList.add("bloqueada"));
+
+    document.getElementById("resDetalleA").textContent =
+      `Acertaste ${correctas} de ${total}`;
+
+    document.getElementById("resNotaA").textContent = nota + " / 20";
+
+    document.getElementById("resMsgA").innerHTML = aprobado
+      ? `✅ <strong>Aprobado</strong>`
+      : `❌ <strong>Desaprobado</strong>`;
+
+    document.getElementById("testResultadoA").classList.add("visible");
+
+    console.log('✅ Examen y eliminación del borrador confirmados en Supabase.');
+
+  } catch (error) {
+    // Revertir resultado y conservar el borrador anterior.
+    if (estadoAnterior) state = estadoAnterior;
+
+    document.querySelectorAll("#runnerPreguntasA .opcion")
+      .forEach(o => o.classList.remove("bloqueada"));
+
+    document.getElementById("testResultadoA")?.classList.remove("visible");
+
+    form.dataset.enviando = '0';
+
+    console.error('⛔ No se pudo confirmar el envío del examen:', error);
+
+    alert(
+      'No se pudo confirmar el envío en Supabase. ' +
+      'Tus respuestas se conservan para que puedas intentarlo nuevamente.'
+    );
+  }
 });
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
   const eraReader = testActual && testActual.tipoExamen === "readers";
@@ -28837,10 +28939,8 @@ const resultadosCargados = await traerResultadosNube();
     };
   }
 
-  // Al enviar: borrar el borrador (corre después del handler original)
-  document.getElementById('runnerFormA')?.addEventListener('submit', () => {
-    if (testActual) borrarBorrador(testActual.id);
-  });
+    // El borrador se elimina junto con el resultado,
+  // dentro del guardado atómico del envío del examen.
 
   // Subir a la nube si el alumno cierra o cambia de pestaña
   document.addEventListener('visibilitychange', () => {
