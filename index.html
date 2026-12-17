@@ -24660,6 +24660,7 @@ aplicados++;
     if (typeof currentStudentCode === 'undefined' || !currentStudentCode) return;
 
     // 1. Traer datos frescos desde Supabase
+   let supabaseActualizado = false;
     try {
       const { data, error } = await supabase
         .from('app_state')
@@ -24678,11 +24679,16 @@ aplicados++;
         state.customCriterios = Array.isArray(remoto.customCriterios) ? remoto.customCriterios : [];
 
         console.log('🔄 Notas refrescadas desde Supabase');
+        supabaseActualizado = true;
       }
     } catch (e) {
       console.warn('⚠️ No se pudo refrescar:', e);
     }
-
+  
+      if (!supabaseActualizado) {
+      console.error('⛔ No se dibujan calificaciones: Supabase no confirmó la carga.');
+      return;
+    }
     // 2. Dibujar con datos frescos
     try {
       await renderOriginal.apply(this, arguments);
@@ -25706,7 +25712,7 @@ input.title = 'Calificación oficial';
   if (typeof _origRenderCalif === 'function') {
     window.renderStudentCalificaciones = async function () {
       if (typeof currentStudentCode === 'undefined' || !currentStudentCode) return;
-
+     let supabaseActualizado = false;
       try {
         const { data, error } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
         if (!error && data && data.data) {
@@ -25720,10 +25726,15 @@ input.title = 'Calificación oficial';
           // Esto evita que un examen recién creado sea borrado antes de guardarse.
           
           console.log('🔄 Notas refrescadas. Exámenes protegidos en memoria.');
+          supabaseActualizado = true;
         }
       } catch (e) {
         console.warn('⚠️ No se pudo refrescar:', e);
       }
+      if (!supabaseActualizado) {
+      console.error('⛔ No se dibuja la Ruta: Supabase no confirmó la carga.');
+      return;
+}
 
       // Dibujamos la Ruta con los datos seguros
       try {
