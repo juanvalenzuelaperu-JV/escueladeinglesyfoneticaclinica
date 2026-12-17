@@ -4167,68 +4167,74 @@ function backfillState(parsed) {
 }
 
 async function loadState() {
-  // 1) Intentar leer SIEMPRE primero desde Supabase (fuente de verdad)
-  let remoteOk = false;
-  let remotePayload = null;
+  const sb = window.supabase;
+
+  if (!sb || typeof sb.from !== 'function') {
+    throw new Error('Supabase no está inicializado. No se cargarán datos locales.');
+  }
+
   try {
-    const sb = window.supabase;
-    if (!sb || typeof sb.from !== 'function') {
-      throw new Error('Cliente Supabase no inicializado (window.supabase.from no existe)');
-    }
-    const { data, error } = await sb.from('app_state').select('data, updated_at').eq('id', 'main').maybeSingle();
+    const { data, error } = await sb
+      .from('app_state')
+      .select('data, updated_at')
+      .eq('id', 'main')
+      .maybeSingle();
+
     if (error) {
-      console.warn("⚠️ Error leyendo app_state:", error.message || error);
-      throw error;
+      throw new Error('Error leyendo Supabase: ' + (error.message || error));
     }
-    remoteOk = true;
-    // data puede venir como objeto JSON (columna jsonb) o string
-    if (data && data.data != null) {
-      remotePayload = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-      // Algunos esquemas envuelven el estado en { data: {...} }
-      if (remotePayload && remotePayload.data && !remotePayload.students && !remotePayload.teachers) {
-        remotePayload = remotePayload.data;
-      }
-      const nStudents = Object.keys(remotePayload.students || {}).length;
-      const nTeachers = Object.keys(remotePayload.teachers || {}).length;
-      const nGroups = (remotePayload.groups || []).length;
-      console.log(`☁️ Estado cargado desde Supabase (${nStudents} alumnos, ${nTeachers} docentes, ${nGroups} grupos)`);
-      // Sincronizar copia local sin volver a escribir a remoto innecesariamente
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(remotePayload)); } catch (e) {}
-      return backfillState(remotePayload);
-    }
-    console.log("☁️ Supabase respondió OK pero no hay fila id=main todavía.");
-  } catch (e) {
-    console.warn("⚠️ No se pudo leer Supabase, usando fallback local:", e);
-  }
 
-  // 2) Fallback: localStorage (NO sobrescribir Supabase si la lectura falló)
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = backfillState(JSON.parse(raw));
-      const nStudents = Object.keys(parsed.students || {}).length;
-      console.log(`📦 Estado cargado desde localStorage (${nStudents} alumnos)`);
-      // Solo migrar a Supabase si la lectura remota funcionó y realmente estaba vacía
-      if (remoteOk && !remotePayload) {
-        console.log("📦 Migrando datos locales a Supabase (remoto vacío)...");
-        await saveStateRaw(parsed);
-      }
-      return parsed;
+    if (!data || data.data == null) {
+      throw new Error('No existe el registro principal id=main en Supabase. No se inicializarán datos de demostración.');
     }
-  } catch (e) {
-    console.warn("⚠️ localStorage no disponible:", e);
-  }
 
-  // 3) Estado vacío por defecto — solo escribir a Supabase si el remoto está accesible y vacío
-  console.log("🌱 Inicializando estado por defecto (sin datos previos)");
-  const clon = JSON.parse(JSON.stringify(DEFAULT_STATE));
-  if (remoteOk && !remotePayload) {
-    await saveStateRaw(clon);
-  } else {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clon)); } catch (e) {}
+    let remotePayload = typeof data.data === 'string'
+      ? JSON.parse(data.data)
+      : data.data;
+
+    if (
+      remotePayload &&
+      remotePayload.data &&
+      !remotePayload.students &&
+      !remotePayload.teachers
+    ) {
+      remotePayload = remotePayload.data;
+    }
+
+    if (
+      !remotePayload ||
+      typeof remotePayload !== 'object' ||
+      Array.isArray(remotePayload) ||
+      (!remotePayload.students &&
+       !remotePayload.teachers &&
+       !remotePayload.groups)
+    ) {
+      throw new Error('El estado recibido de Supabase no tiene una estructura válida.');
+    }
+
+    const nStudents = Object.keys(remotePayload.students || {}).length;
+    const nTeachers = Object.keys(remotePayload.teachers || {}).length;
+    const nGroups = (remotePayload.groups || []).length;
+
+    console.log(
+      `☁️ Estado oficial cargado desde Supabase (${nStudents} alumnos, ${nTeachers} docentes, ${nGroups} grupos)`
+    );
+
+    // localStorage es únicamente una copia auxiliar.
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(remotePayload));
+    } catch (e) {
+      console.warn('No se pudo actualizar la copia local:', e);
+    }
+
+    return backfillState(remotePayload);
+
+  } catch (e) {
+    console.error('❌ No se pudo cargar el estado oficial desde Supabase:', e);
+    throw e;
   }
-  return clon;
 }
+
 async function saveStateRaw(s) {
   if (!s || typeof s !== 'object') {
     console.error("❌ saveStateRaw: estado inválido, no se guarda.");
@@ -12014,12 +12020,76 @@ window.addEventListener('popstate', (e) => {
   if (!s || !s.portal) { navigateToPortal('main'); return; }
   navigateToPortal(s.portal);
 });
- (async () => {
+
+(async () => {
   try {
     state = await loadState();
   } catch (err) {
-    console.error("❌ Falló loadState:", err);
-    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    console.error("❌ Falló la carga del estado oficial:", err);
+
+    document.body.innerHTML = `
+      <div style="
+        min-height:100vh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:#071426;
+        color:#ffffff;
+        font-family:Arial,sans-serif;
+        padding:24px;
+        box-sizing:border-box;
+        text-align:center;
+      ">
+        <div style="
+          max-width:560px;
+          padding:32px;
+          border:1px solid #20bfff;
+          border-radius:16px;
+          background:#10243b;
+          box-shadow:0 0 25px rgba(32,191,255,.18);
+        ">
+          <div style="font-size:42px;margin-bottom:16px;">☁️</div>
+          <h2 style="color:#55cfff;">No se pudo conectar con la base de datos</h2>
+          <p style="line-height:1.6;">
+            El sistema no puede verificar los datos oficiales en Supabase.
+            Por seguridad, el portal no se ha iniciado.
+          </p>
+          <p style="color:#b8c9dc;font-size:14px;">
+            Comprueba tu conexión a Internet e inténtalo nuevamente.
+            Tus datos no han sido reemplazados por información local.
+          </p>
+          <button
+            onclick="location.reload()"
+            style="
+              margin-top:12px;
+              padding:12px 22px;
+              border:0;
+              border-radius:8px;
+              background:#16a9e8;
+              color:white;
+              font-weight:bold;
+              cursor:pointer;
+            "
+          >Reintentar conexión</button>
+        </div>
+      </div>
+    `;
+
+    return;
+  }
+
+  if (!state) {
+    console.error("❌ Estado oficial vacío. Se bloquea el inicio.");
+    document.body.innerHTML = `
+      <div style="padding:40px;text-align:center;font-family:Arial,sans-serif;">
+        <h2>No se pudo verificar el estado oficial del portal.</h2>
+        <p>Por seguridad, no se cargarán datos alternativos.</p>
+        <button onclick="location.reload()">Reintentar</button>
+      </div>
+    `;
+    return;
+  }
+
   }
   if (!state) state = JSON.parse(JSON.stringify(DEFAULT_STATE));
   try { renderHorariosTable(); } catch (e) { console.warn(e); }
@@ -27654,42 +27724,92 @@ state.examResults[exam.id][code] = {
  <script>
 (function () {
   'use strict';
-  window.loadState = async function () {
-    // 1) Siempre intentar Supabase primero
-    try {
-      const { data, error } = await supabase
-        .from('app_state')
-        .select('data, updated_at')
-        .eq('id', 'main')
-        .maybeSingle();
+  
+window.loadState = async function () {
+  const sb = window.supabase;
 
-      if (!error && data && data.data != null) {
-        let remote = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-        if (remote.data && !remote.students && !remote.groups) remote = remote.data;
+  if (!sb || typeof sb.from !== 'function') {
+    throw new Error(
+      'Supabase no está inicializado. No se permite cargar datos locales.'
+    );
+  }
 
-        const nG = (remote.groups || []).length;
-        console.log('☁️ Carga prioritaria Supabase → grupos:', nG);
+  try {
+    const { data, error } = await sb
+      .from('app_state')
+      .select('data, updated_at')
+      .eq('id', 'main')
+      .maybeSingle();
 
-        // Caché local solo como copia, nunca como fuente de verdad
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(remote)); } catch (e) {}
-        return backfillState(remote);
-      }
-    } catch (e) {
-      console.warn('Supabase no respondió, uso local:', e);
+    if (error) {
+      throw new Error(
+        'Error leyendo Supabase: ' + (error.message || error)
+      );
     }
 
-    // 2) Solo si remoto falló: localStorage
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        console.log('📦 Fallback localStorage');
-        return backfillState(JSON.parse(raw));
-      }
-    } catch (e) {}
+    if (!data || data.data == null) {
+      throw new Error(
+        'No existe el estado principal id=main en Supabase.'
+      );
+    }
 
-    // 3) Solo si no hay nada en ningún lado
-    return JSON.parse(JSON.stringify(DEFAULT_STATE));
-  };
+    let remote = typeof data.data === 'string'
+      ? JSON.parse(data.data)
+      : data.data;
+
+    if (
+      remote &&
+      remote.data &&
+      !remote.students &&
+      !remote.teachers
+    ) {
+      remote = remote.data;
+    }
+
+    if (
+      !remote ||
+      typeof remote !== 'object' ||
+      Array.isArray(remote) ||
+      (
+        !remote.students &&
+        !remote.teachers &&
+        !remote.groups
+      )
+    ) {
+      throw new Error(
+        'El estado recibido de Supabase no tiene una estructura válida.'
+      );
+    }
+
+    // localStorage se conserva únicamente como copia auxiliar.
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(remote)
+      );
+    } catch (e) {
+      console.warn(
+        'No se pudo actualizar la copia local:',
+        e
+      );
+    }
+
+    console.log(
+      '☁️ Estado oficial recuperado desde Supabase.'
+    );
+
+    return backfillState(remote);
+
+  } catch (e) {
+    console.error(
+      '❌ Falló la carga oficial desde Supabase:',
+      e
+    );
+
+    throw e;
+  }
+};
+
 })();
 </script>
  <script>
@@ -27703,17 +27823,51 @@ state.examResults[exam.id][code] = {
 
     // Leer remoto actual para comparar
     let remoteGroups = 0;
-    try {
-      const { data } = await supabase
-        .from('app_state')
-        .select('data')
-        .eq('id', 'main')
-        .maybeSingle();
-      if (data && data.data) {
-        const remote = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-        remoteGroups = (remote.groups || []).length;
-      }
-    } catch (e) {}
+    
+try {
+  const sb = window.supabase;
+
+  if (!sb || typeof sb.from !== 'function') {
+    throw new Error('Cliente Supabase no inicializado.');
+  }
+
+  const { data, error } = await sb
+    .from('app_state')
+    .select('data')
+    .eq('id', 'main')
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message || 'Error consultando Supabase.');
+  }
+
+  if (!data || data.data == null) {
+    throw new Error('No existe el estado principal en Supabase.');
+  }
+
+  let remote = typeof data.data === 'string'
+    ? JSON.parse(data.data)
+    : data.data;
+
+  if (remote && remote.data && !remote.groups && !remote.students) {
+    remote = remote.data;
+  }
+
+  if (!remote || typeof remote !== 'object') {
+    throw new Error('El estado remoto no tiene una estructura válida.');
+  }
+
+  remoteGroups = (remote.groups || []).length;
+
+} catch (e) {
+  console.error('❌ Verificación remota fallida. Guardado cancelado:', e);
+
+  throw new Error(
+    'No se pudo verificar el estado oficial de Supabase. ' +
+    'Por seguridad, se canceló el guardado. ' +
+    (e.message || e)
+  );
+}
 
     const localGroups = (s.groups || []).length;
 
@@ -27768,6 +27922,9 @@ async function run() {
       if (r === false) {
         toast('⚠️ Guardado bloqueado. Recarga con Ctrl+Shift+R.', false);
       }
+     if (r !== true && r !== false) {
+  throw new Error('El guardado no devolvió confirmación de Supabase.');
+}
 
       batch.forEach(w => w.resolve(r));
 
@@ -28466,7 +28623,21 @@ window.saveStateRaw = function (s) {
         at: new Date().toISOString()
       };
       try { localStorage.setItem('jv_calendar_backup', JSON.stringify(copia)); } catch (e) {}
-      try { await supabase.from('app_state').upsert({ id: 'calendar_backup', data: copia, updated_at: copia.at }); } catch (e) {}
+      try {
+  const { error: backupError } = await supabase.from('app_state').upsert({
+    id: 'calendar_backup',
+    data: copia,
+    updated_at: copia.at
+  });
+
+  if (backupError) {
+    console.error('⚠️ Error guardando respaldo del calendario:', backupError);
+  } else {
+    console.log('☁️ Respaldo independiente del calendario actualizado.');
+  }
+} catch (e) {
+  console.error('⚠️ No se pudo actualizar el respaldo del calendario:', e);
+}
     }
 
     const r = await _save.apply(this, arguments);
@@ -28478,9 +28649,14 @@ window.saveStateRaw = function (s) {
   async function recuperarSiHaceFalta() {
     try {
       const { data } = await supabase.from('app_state').select('data').eq('id', 'calendar_backup').maybeSingle();
-      let b = data && data.data ? (typeof data.data === 'string' ? JSON.parse(data.data) : data.data) : null;
-      if (!b) { try { b = JSON.parse(localStorage.getItem('jv_calendar_backup') || 'null'); } catch (e) {} }
-      if (!b || !b.at) return;
+      let b = data && data.data
+  ? (typeof data.data === 'string' ? JSON.parse(data.data) : data.data)
+  : null;
+
+if (!b || !b.at) {
+  console.log('ℹ️ No hay respaldo remoto del calendario para recuperar.');
+  return;
+}
 
       const principal = state._savedAt || '';
       if (b.at <= principal) { ultimoBueno = mapaEventos(state); return; } // el principal está al día
@@ -28490,8 +28666,11 @@ window.saveStateRaw = function (s) {
       Object.entries(b.calendarEvents || {}).forEach(([fecha, arr]) =>
         (arr || []).forEach(ev => {
           if (actual[ev.id]) return;
-          if (state._deletedEventIds && state._deletedEventIds[ev.id]) delete state._deletedEventIds[ev.id];
-          if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
+
+// No recuperar eventos que fueron eliminados deliberadamente.
+if (state._deletedEventIds && state._deletedEventIds[ev.id]) return;
+
+if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
           state.calendarEvents[fecha].push(ev);
           n++;
         }));
