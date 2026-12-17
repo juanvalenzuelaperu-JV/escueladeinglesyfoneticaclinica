@@ -30029,11 +30029,28 @@ function reiniciarRango() {
    CONTROL DE HORARIOS Y DESBLOQUEO DE EVENTOS EXTEMPORÁNEOS
    Registro docente + asistencia + Coordinación Académica
    ============================================================ */
-(function () {
+(async function () {
   'use strict';
 
   if (window.__controlEventosExtemporaneosActivo) return;
-  window.__controlEventosExtemporaneosActivo = true;
+
+// Esperar a que el estado oficial de Supabase esté disponible.
+let intentosCargaEstado = 0;
+
+while (!state && intentosCargaEstado < 600) {
+  await new Promise(resolve => setTimeout(resolve, 100));
+  intentosCargaEstado++;
+}
+
+if (!state) {
+  console.error(
+    '❌ Control de desbloqueos no iniciado: el estado oficial no está disponible.'
+  );
+  return;
+}
+
+// Activar el módulo solamente después de disponer del estado.
+window.__controlEventosExtemporaneosActivo = true;
 
 const TIPOS_EVALUACION = [
   'class_participation',
