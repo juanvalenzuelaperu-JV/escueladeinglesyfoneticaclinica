@@ -4272,30 +4272,62 @@ loadState = async function (...args) {
 
 window.loadState = loadState;
 
+
 async function saveStateRaw(s) {
   if (!s || typeof s !== 'object') {
     console.error("❌ saveStateRaw: estado inválido, no se guarda.");
-    return;
+    return false;
   }
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { memoriaFallback = s; }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch (e) {
+    memoriaFallback = s;
+  }
+
   try {
     const jsonStr = JSON.stringify(s);
     const sizeMB = jsonStr.length / (1024 * 1024);
-    if (sizeMB > 5) console.warn(`⚠️ El estado pesa ${sizeMB.toFixed(1)} MB.`);
-    if (sizeMB > 20) { console.error("❌ Estado >20MB, no se guardará en Supabase."); return; }
+
+    if (sizeMB > 5) {
+      console.warn("⚠️ Estado grande:", sizeMB.toFixed(2), "MB");
+    }
+
+    if (sizeMB > 20) {
+      console.error("❌ Estado >20MB, no se guardará en Supabase.");
+      return false;
+    }
+
     const sb = window.supabase;
-    if (!sb || typeof sb.from !== 'function') throw new Error('Cliente Supabase no inicializado');
-    const { error } = await sb.from('app_state').upsert({
-      id: 'main',
-      data: s,
-      updated_at: new Date().toISOString()
-    });
+
+    if (!sb || typeof sb.from !== 'function') {
+      throw new Error('Cliente Supabase no inicializado.');
+    }
+
+    const { error } = await sb
+      .from('app_state')
+      .upsert({
+        id: 'main',
+        data: s,
+        updated_at: new Date().toISOString()
+      });
+
     if (error) throw error;
-    console.log("☁️ Estado guardado en Supabase (" + sizeMB.toFixed(2) + " MB)");
+
+    console.log(
+      "☁️ Estado guardado en Supabase (" +
+      sizeMB.toFixed(2) +
+      " MB)"
+    );
+
+    return true;
+
   } catch (e) {
     console.error("❌ Error guardando en Supabase:", e);
+    return false;
   }
 }
+
 let _saveDebounce = null;
 function saveState() {
   if (!supabaseStateReady) {
@@ -4305,9 +4337,17 @@ function saveState() {
 
   refreshAll();
   if (_saveDebounce) clearTimeout(_saveDebounce);
-  _saveDebounce = setTimeout(() => {
-    saveStateRaw(state).catch(err => console.error(err));
-  }, 300);
+  _saveDebounce = setTimeout(async () => {
+  try {
+    const resultado = await window.saveStateRaw(state);
+
+    if (resultado !== true) {
+      throw new Error('Supabase no confirmó el guardado.');
+    }
+  } catch (err) {
+    console.error('❌ Error en el guardado automático:', err);
+  }
+}, 300);
 }
 
 /* ============================================================
@@ -26801,11 +26841,6 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
     return false;
   }
 }
-      console.error('❌ Error guardando notas:', e);
-      alert('⚠️ Error de conexión. Las notas NO se guardaron. Revisa tu internet.');
-      return false;
-    }
-  }
 
   // 2. Interceptar el botón de guardar del docente (en fase de captura para anular el anterior)
   document.addEventListener('click', async function (e) {
