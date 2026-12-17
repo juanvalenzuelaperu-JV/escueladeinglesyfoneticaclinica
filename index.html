@@ -4085,11 +4085,9 @@ const DEFAULT_STATE = {
   }
 };
 
-let state = typeof DEFAULT_STATE !== 'undefined' ? JSON.parse(JSON.stringify(DEFAULT_STATE)) : {
-  students: {}, teachers: {}, groups: [], grades: {}, attendance: [], exams: [], assignments: [],
-  reportCards: [], courses: [], iconos: {}, letterhead: '', founderPhoto: '', marketingPhotos: [],
-  calendarEvents: {}, asistenciaDiaria: {}, padres: {}, customCriterios: [], historialCursos: []
-};
+
+let state = null;
+let supabaseStateReady = false;
 let currentStudentCode = null;
 let currentStudent = null;
 let currentTeacherCode = null;
@@ -4227,7 +4225,11 @@ async function loadState() {
       console.warn('No se pudo actualizar la copia local:', e);
     }
 
-    return backfillState(remotePayload);
+    
+     const estadoValidado = backfillState(remotePayload);
+     supabaseStateReady = true;
+     return estadoValidado;
+
 
   } catch (e) {
     console.error('❌ No se pudo cargar el estado oficial desde Supabase:', e);
@@ -5108,13 +5110,29 @@ function renderTeacherLegajo() {
     </div>
   `;
 }
+
 function loginTalento() {
-  adminLoggedIn = true; currentStudentCode = null; currentStudent = null; currentTeacherCode = null; currentTeacher = null;
-  if (!state) state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-  if (!state.groups) state.groups = [];
-  if (!state.teachers) state.teachers = {};
-  if (!state.students) state.students = {};
+  if (
+    !state ||
+    typeof state !== 'object' ||
+    !Array.isArray(state.groups) ||
+    !state.teachers ||
+    typeof state.teachers !== 'object' ||
+    !state.students ||
+    typeof state.students !== 'object'
+  ) {
+    alert('No se puede abrir el panel administrativo: los datos oficiales de Supabase no están disponibles o son inválidos. Recarga la página e inténtalo nuevamente.');
+    return;
+  }
+
+  adminLoggedIn = true;
+  currentStudentCode = null;
+  currentStudent = null;
+  currentTeacherCode = null;
+  currentTeacher = null;
+
   if (!state.iconos) state.iconos = {};
+
   document.getElementById("portalCards").style.display = "none";
   document.getElementById("dashboardAlumno").classList.remove("visible");
   document.getElementById("dashboardDocente").classList.remove("visible");
@@ -12090,8 +12108,6 @@ window.addEventListener('popstate', (e) => {
     return;
   }
 
-  }
-  if (!state) state = JSON.parse(JSON.stringify(DEFAULT_STATE));
   try { renderHorariosTable(); } catch (e) { console.warn(e); }
   try { renderFounderPhoto(); } catch (e) { console.warn(e); }
   try { renderPublicGallery(); } catch (e) { console.warn(e); }
