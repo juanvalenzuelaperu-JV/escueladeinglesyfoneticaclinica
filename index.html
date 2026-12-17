@@ -15528,12 +15528,17 @@ console.log('Planilla lista y visible');
 
       // 3. Guardar INMEDIATAMENTE (sin debounce)
       try {
-        if (typeof saveStateRaw === 'function') {
-          await saveStateRaw(state);
-          console.log(`✅ Evento "${nuevoNombre}" editado y guardado en Supabase`);
-        } else {
-          saveState();
-        }
+       if (typeof window.saveStateRaw === 'function') {
+  const resultado = await window.saveStateRaw(state);
+
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó la edición del evento.');
+  }
+
+  console.log(`✅ Evento "${nuevoNombre}" editado y guardado en Supabase`);
+} else {
+  throw new Error('No está disponible el guardado protegido.');
+}
       } catch (err) {
         console.error('❌ Error guardando edición:', err);
         alert('Error al guardar: ' + err.message);
@@ -15581,11 +15586,17 @@ console.log('Planilla lista y visible');
 
       // 3. Guardar INMEDIATAMENTE (sin debounce) — CLAVE para que no reaparezca
       try {
-        if (typeof saveStateRaw === 'function') {
-          await saveStateRaw(state);
-          console.log('✅ Borrado guardado en Supabase al instante');
-        } else {
-          saveState();
+       if (typeof window.saveStateRaw === 'function') {
+  const resultado = await window.saveStateRaw(state);
+
+  if (resultado !== true) {
+    throw new Error('Supabase no confirmó la eliminación del evento.');
+  }
+
+  console.log('✅ Borrado guardado en Supabase al instante');
+} else {
+  throw new Error('No está disponible el guardado protegido.');
+}
         }
       } catch (err) {
         console.error('❌ Error guardando borrado:', err);
