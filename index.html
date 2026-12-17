@@ -6730,6 +6730,23 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
       intentos,
       historial
     };
+       // Vincular el resultado con el Registro Docente
+    if (testActual.assignmentId) {
+      if (!state.gradesMeta) state.gradesMeta = {};
+      if (!state.gradesMeta[studentCode]) {
+        state.gradesMeta[studentCode] = {};
+      }
+
+      state.gradesMeta[studentCode][testActual.assignmentId] = {
+        origen: 'portal_alumno',
+        valorOriginal: state.grades[studentCode][testActual.assignmentId],
+        fecha: new Date().toISOString(),
+        examenNombre: testActual.nombre || 'Examen',
+        examenId: examId
+      };
+    }
+
+    state.examResults[examId][studentCode].origen = 'portal_alumno';
 
     // Resultado y eliminación del borrador en la misma escritura.
     if (state.examDrafts?.[examId]) {
