@@ -6088,9 +6088,21 @@ ${historialHtml}
       return;
     }
     // 4. Respetar intentos máximos
-    const result = state.examResults[examId] && state.examResults[examId][currentStudentCode];
-    const realizados = result?.intentos || 0;
-    const maxIntentos = exam.intentosPermitidos || 1;
+    let result =
+  state.examResults?.[examId]?.[currentStudentCode] || null;
+
+// Mantener coherencia con la tarjeta del alumno.
+if (!result && exam.assignmentId) {
+  const notaGuardada =
+    state.grades?.[currentStudentCode]?.[exam.assignmentId];
+
+  if (notaGuardada !== undefined && notaGuardada !== null && notaGuardada !== '') {
+    result = { nota: notaGuardada, intentos: 1 };
+  }
+}
+
+const realizados = result?.intentos || (result ? 1 : 0);
+const maxIntentos = Number(exam.intentosPermitidos) || 1;
     if (realizados >= maxIntentos) {
       alert(`🔒 Ya has usado tus ${maxIntentos} intento(s).\nNo puedes volver a rendir este examen.`);
       return;
@@ -6700,8 +6712,10 @@ if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
   }
 
   const form = e.currentTarget;
-  form.dataset.enviando = '1';
- window.cancelarBorradorPendiente?.();
+form.dataset.enviando = '1';
+
+// Esperar a que termine cualquier autoguardado anterior.
+await window.cancelarBorradorPendiente?.();
 
   // Conservar el estado anterior para poder revertir si falla Supabase.
   let estadoAnterior;
@@ -6747,9 +6761,55 @@ if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
 
     if (!state.grades[studentCode]) state.grades[studentCode] = {};
 
+
 const valorPrevioRegistro = testActual.assignmentId
   ? state.grades[studentCode][testActual.assignmentId]
   : undefined;
+
+if (!state.examResults) state.examResults = {};
+if (!state.examResults[examId]) state.examResults[examId] = {};
+
+const anterior = state.examResults[examId][studentCode];
+
+const intentos = (anterior?.intentos || (anterior ? 1 : 0)) + 1;
+
+const historial = [
+  ...(anterior?.historial || []),
+  {
+    nota,
+    correctas,
+    total,
+    sinResp: sinRespuesta,
+    fecha: new Date().toISOString().slice(0, 10)
+  }
+];
+
+// Si el docente modificó la nota,
+// conservar su calificación como nota oficial vigente.
+const conservaNotaDocente =
+  anterior?.ultimaModificacion === 'docente_manual' &&
+  anterior.nota !== undefined &&
+  anterior.nota !== null &&
+  anterior.nota !== '';
+
+if (testActual.assignmentId && !conservaNotaDocente) {
+  state.grades[studentCode][testActual.assignmentId] = nota;
+}
+
+// Conservar los metadatos anteriores y actualizar el intento.
+state.examResults[examId][studentCode] = {
+  ...(anterior || {}),
+
+  nota: conservaNotaDocente ? anterior.nota : nota,
+  correctas,
+  total,
+  sinResp: sinRespuesta,
+  fecha: new Date().toISOString().slice(0, 10),
+  intentos,
+  historial,
+  origen: 'portal_alumno'
+};
+
 
 if (testActual.assignmentId) {
   state.grades[studentCode][testActual.assignmentId] = nota;
@@ -28947,23 +29007,50 @@ const resultadosCargados = await traerResultadosNube();
 
   const KEY = (code, examId) => `jv_draft_${code}_${examId}`;
   let timerNube = null;
- window.cancelarBorradorPendiente = function () {
+let subidaBorradorEnCurso = null;
+ window.cancelarBorradorPendiente = async function () {
   clearTimeout(timerNube);
   timerNube = null;
+
+  // Esperar cualquier autoguardado que ya haya comenzado.
+  if (subidaBorradorEnCurso) {
+    try {
+      await subidaBorradorEnCurso;
+    } catch (error) {
+      console.warn('El autoguardado anterior no terminó correctamente.', error);
+    }
+  }
 };
 
-    function leerBorrador(examId) {
+ function obtenerSiguienteIntento(examId) {
+  const code = currentStudentCode;
+  const resultado = state.examResults?.[examId]?.[code];
+
+  if (resultado) {
+    return (resultado.intentos || 1) + 1;
+  }
+
+  const examen = (state.exams || []).find(ex => ex.id === examId);
+
+  if (examen?.assignmentId) {
+    const nota = state.grades?.[code]?.[examen.assignmentId];
+
+    if (nota !== undefined && nota !== null && nota !== '') {
+      return 2;
+    }
+  }
+
+  return 1;
+}
+
+function leerBorrador(examId) {
   const code = currentStudentCode;
 
   const borrador = state.examDrafts?.[examId]?.[code] || null;
 
   if (!borrador) return null;
 
-  const resultado = state.examResults?.[examId]?.[code];
-
-  const siguienteIntento = resultado
-    ? (resultado.intentos || 1) + 1
-    : 1;
+  const siguienteIntento = obtenerSiguienteIntento(examId);
 
   // Los borradores antiguos sin número de intento
   // solo pueden recuperarse antes del primer envío.
@@ -28993,15 +29080,23 @@ const resultadosCargados = await traerResultadosNube();
     return out;
   }
 
-      async function subirNube() {
+    
+function subirNube() {
+  if (subidaBorradorEnCurso) {
+    return subidaBorradorEnCurso;
+  }
+
+  subidaBorradorEnCurso = (async () => {
     const notificar = (ok) => {
       window.dispatchEvent(new CustomEvent('jv:borrador-guardado', {
         detail: { ok }
       }));
     };
-if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
-  return false;
-}
+
+    if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
+      return false;
+    }
+
     if (!supabaseStateReady) {
       console.warn('⛔ Borrador no enviado: Supabase no está confirmado.');
       notificar(false);
@@ -29030,7 +29125,13 @@ if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
       notificar(false);
       return false;
     }
-  }
+  })();
+
+  return subidaBorradorEnCurso.finally(() => {
+    subidaBorradorEnCurso = null;
+  });
+}
+
     function guardarBorrador() {
   if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
     return;
@@ -29044,11 +29145,7 @@ if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
     if (!testActual || !currentStudentCode) return;
 
     const resultadoPrevio =
-  state.examResults?.[testActual.id]?.[currentStudentCode];
-
-const numeroIntento = resultadoPrevio
-  ? (resultadoPrevio.intentos || 1) + 1
-  : 1;
+const numeroIntento = obtenerSiguienteIntento(testActual.id);
 
 const d = {
   answers: recogerRespuestas(),
@@ -29063,7 +29160,11 @@ if (!state.examDrafts[testActual.id]) {
 
 state.examDrafts[testActual.id][currentStudentCode] = d;
     clearTimeout(timerNube);
-    timerNube = setTimeout(subirNube, 4000);
+
+timerNube = setTimeout(() => {
+  timerNube = null;
+  subirNube();
+}, 4000);
   }
 
   function borrarBorrador(examId) {
