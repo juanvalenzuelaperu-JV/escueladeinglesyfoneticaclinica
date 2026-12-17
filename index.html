@@ -14214,7 +14214,7 @@ function buildNotasTableFromCalendar() {
 ${col.fecha === (() => {
   const h = new Date();
   return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
-})() && esEvaluacionControlada(col) ? `
+})() && ['class_participation', 'speaking', 'final_exam'].includes(col.tipo) ? `
   <div
     data-contador-evaluacion="${idx}"
     style="font-size:.72rem;color:#FFD166;margin-top:5px;font-weight:700;">
