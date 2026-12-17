@@ -26685,34 +26685,54 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
   /* ── 2) loadState: prefiere el más reciente entre remoto y local ─ */
   window.loadState = async function () {
-    let remote = null, remoteDate = 0, local = null, localDate = 0;
+  const sb = window.supabase;
 
-    try {
-      const { data, error } = await supabase.from('app_state')
-        .select('data, updated_at').eq('id', 'main').maybeSingle();
-      if (!error && data && data.data) {
-        remote = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-        remoteDate = data.updated_at ? new Date(data.updated_at).getTime() : 0;
-      }
-    } catch (e) { console.warn('loadState remoto:', e); }
+  if (!sb || typeof sb.from !== 'function') {
+    throw new Error('Supabase no está inicializado. No se cargarán datos locales.');
+  }
 
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        local = JSON.parse(raw);
-        localDate = local._savedAt ? new Date(local._savedAt).getTime() : 0;
-      }
-    } catch (_) {}
+  const { data, error } = await sb
+    .from('app_state')
+    .select('data, updated_at')
+    .eq('id', 'main')
+    .maybeSingle();
 
-    let chosen = (remote && local)
-      ? (remoteDate >= localDate ? remote : local)
-      : (remote || local);
+  if (error) {
+    throw new Error('No se pudo leer el estado principal de Supabase: ' + error.message);
+  }
 
-    if (!chosen) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    console.log(`📦 Estado desde ${chosen === remote ? 'Supabase' : 'localStorage'}`);
-    return backfillState(chosen);
-  };
+  if (!data || data.data == null) {
+    throw new Error('No existe un estado principal en Supabase. Se bloqueó la carga.');
+  }
 
+  let remote = typeof data.data === 'string'
+    ? JSON.parse(data.data)
+    : data.data;
+
+  if (remote.data && !remote.students && !remote.groups) {
+    remote = remote.data;
+  }
+
+  if (
+    !remote ||
+    (!remote.students || typeof remote.students !== 'object') ||
+    (!remote.teachers || typeof remote.teachers !== 'object') ||
+    !Array.isArray(remote.groups)
+  ) {
+    throw new Error('El estado recibido de Supabase no tiene una estructura válida.');
+  }
+
+  console.log('☁️ Estado cargado exclusivamente desde Supabase:', remote.groups.length, 'grupos');
+
+  // localStorage se actualiza únicamente como copia auxiliar.
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+  } catch (e) {
+    console.warn('No se pudo actualizar la copia local:', e);
+  }
+
+  return backfillState(remote);
+};
   /* ── 3) Reemplaza el botón "Guardar Notas" con versión sin fugas ─ */
   function reemplazarGuardarNotas() {
     const btn = document.getElementById('btnGuardarRegistroNotas');
