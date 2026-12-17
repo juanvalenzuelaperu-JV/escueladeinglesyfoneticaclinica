@@ -28324,12 +28324,8 @@ window.saveStateRaw = function (s) {
 };
 
 
-  // Guardar de inmediato al agregar un evento (120 ms > los 50 ms del marcado de ciclo)
-  document.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'btnAddCalEvent') {
-      setTimeout(() => { window.saveStateRaw(state).catch(() => {}); }, 120);
-    }
-  });
+    // El guardado automático de saveState() ya persiste
+  // el evento y su cicloId. No duplicar la escritura.
 
   // Avisar si el usuario cierra la página con un guardado en curso
   window.addEventListener('beforeunload', function (e) {
@@ -28742,12 +28738,42 @@ const resultadosCargados = await traerResultadosNube();
     return out;
   }
 
-  function subirNube() {
-    if (typeof window.saveStateRaw === 'function') {
-      window.saveStateRaw(state).catch(() => {});
+      async function subirNube() {
+    const notificar = (ok) => {
+      window.dispatchEvent(new CustomEvent('jv:borrador-guardado', {
+        detail: { ok }
+      }));
+    };
+
+    if (!supabaseStateReady) {
+      console.warn('⛔ Borrador no enviado: Supabase no está confirmado.');
+      notificar(false);
+      return false;
+    }
+
+    if (typeof window.saveStateRaw !== 'function') {
+      console.error('⛔ No existe saveStateRaw para guardar el borrador.');
+      notificar(false);
+      return false;
+    }
+
+    try {
+      const resultado = await window.saveStateRaw(state);
+
+      if (resultado !== true) {
+        throw new Error('Supabase no confirmó el guardado del borrador.');
+      }
+
+      console.log('☁️ Borrador confirmado en Supabase.');
+      notificar(true);
+      return true;
+
+    } catch (error) {
+      console.error('⛔ Error al guardar el borrador en Supabase:', error);
+      notificar(false);
+      return false;
     }
   }
-
     function guardarBorrador() {
     if (!supabaseStateReady) {
       console.warn('⛔ Borrador no guardado: Supabase aún no está disponible.');
@@ -28897,15 +28923,18 @@ const resultadosCargados = await traerResultadosNube();
     el.style.color = color;
   }
 
-  function alCambiar() {
-    mostrar('⏳ Guardando…', '#b45309');
-    setTimeout(() => mostrar('✅ Guardado a las ' + hora(), '#15803d'), 250);
-
-    clearTimeout(timerNube);
-    timerNube = setTimeout(() => {
-      mostrar('☁️ Respaldado en la nube · ' + hora(), '#1d4ed8');
-    }, 4800); // el autoguardado sube a la nube a los 4 s
+    function alCambiar() {
+    mostrar('⏳ Cambios pendientes de guardar…', '#b45309');
   }
+
+  // Mostrar éxito o error únicamente cuando llegue la confirmación real.
+  window.addEventListener('jv:borrador-guardado', (e) => {
+    if (e.detail?.ok === true) {
+      mostrar('☁️ Guardado confirmado · ' + hora(), '#15803d');
+    } else {
+      mostrar('⚠️ No se pudo confirmar el guardado', '#dc2626');
+    }
+  });
 
   const _orig = window.iniciarExamen;
   if (typeof _orig === 'function') {
