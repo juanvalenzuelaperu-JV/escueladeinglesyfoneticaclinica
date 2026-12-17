@@ -12070,6 +12070,11 @@ window.addEventListener('popstate', (e) => {
 (async () => {
   try {
     state = await loadState();
+
+if (window.__antiResurrection) {
+  window.__antiResurrection.applyTombstones(state);
+  window.__antiResurrection.updateSnapshot(state);
+}
   } catch (err) {
     console.error("❌ Falló la carga del estado oficial:", err);
 
@@ -24800,6 +24805,13 @@ aplicados++;
     if (removed) console.log(`🧹 ${removed} elemento(s) fantasma eliminado(s)`);
   }
 
+   // ─── API compartida para las redefiniciones posteriores ───
+  window.__antiResurrection = {
+    registerTombstones,
+    cleanTombstones,
+    applyTombstones,
+    updateSnapshot
+  };
   // ─── 5. WRAPPER: saveStateRaw → registra tombstones antes de guardar ───
   const _origSaveStateRaw = window.saveStateRaw;
   if (typeof _origSaveStateRaw === 'function') {
@@ -26691,7 +26703,13 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
   }
 
   if (!s || typeof s !== 'object') throw new Error('Estado inválido');
-    s._savedAt = new Date().toISOString();
+
+  if (window.__antiResurrection) {
+  window.__antiResurrection.registerTombstones(s);
+  window.__antiResurrection.cleanTombstones(s);
+}
+
+s._savedAt = new Date().toISOString();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
 
     const jsonStr = JSON.stringify(s);
@@ -26705,6 +26723,9 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
       id: 'main', data: s, updated_at: new Date().toISOString()
     });
     if (error) throw new Error('Supabase: ' + (error.message || JSON.stringify(error)));
+    if (window.__antiResurrection) {
+  window.__antiResurrection.updateSnapshot(s);
+}
     console.log(`☁️ Guardado OK (${sizeMB.toFixed(2)} MB)`);
     return true;
   };
@@ -28343,13 +28364,25 @@ window.saveStateRaw = function (s) {
   // 1) Traer resultados de alumnos desde la nube (solo añade los que faltan)
   async function traerResultadosNube() {
     try {
-      const { data } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
-      if (!data || !data.data) return;
+      const { data, error } = await supabase
+  .from('app_state')
+  .select('data')
+  .eq('id', 'main')
+  .maybeSingle();
+
+if (error) throw error;
+if (!data || !data.data) {
+  throw new Error('No se encontraron resultados oficiales en Supabase.');
+}
       const r = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
       state.examResults = r.examResults || {};
       // Supabase es la fuente oficial de exámenes.
       state.exams = Array.isArray(r.exams) ? r.exams : [];
-    } catch (e) { console.warn('traerResultadosNube:', e); }
+     return true;
+    } catch (e) {
+  console.error('⛔ No se pudieron cargar los resultados oficiales desde Supabase:', e);
+  return false;
+}
   }
 
   const _sync = window.sincronizarCalendarioDesdeNube;
