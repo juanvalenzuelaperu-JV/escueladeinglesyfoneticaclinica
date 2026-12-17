@@ -13454,22 +13454,9 @@ async function sincronizarCalendarioDesdeNube() {
     if (error || !data || !data.data) return;
     const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
 
-    // Fusionar en lugar de reemplazar (evita que desaparezcan eventos)
-    if (!state.calendarEvents) state.calendarEvents = {};
-    Object.keys(remoto.calendarEvents || {}).forEach(fecha => {
-      const locales = state.calendarEvents[fecha] || [];
-      const ids = new Set(locales.map(e => e.id));
-      const nuevos = (remoto.calendarEvents[fecha] || []).filter(e => !ids.has(e.id));
-      if (nuevos.length) {
-        state.calendarEvents[fecha] = locales.concat(nuevos);
-      }
-    });
-
-    if (!state.clasesPorGrupo) state.clasesPorGrupo = {};
-    Object.keys(remoto.clasesPorGrupo || {}).forEach(gid => {
-      const union = new Set([...(state.clasesPorGrupo[gid] || []), ...(remoto.clasesPorGrupo[gid] || [])]);
-      state.clasesPorGrupo[gid] = [...union].sort();
-    });
+        // Supabase es la fuente oficial: reemplazar datos locales por los remotos.
+    state.calendarEvents = remoto.calendarEvents || {};
+    state.clasesPorGrupo = remoto.clasesPorGrupo || {};
   } catch (e) {
     console.warn('No se pudo sincronizar el calendario:', e);
   }
@@ -18543,10 +18530,13 @@ try {
     try {
       const { data, error } = await supabase.from('app_state')
         .select('data').eq('id', 'main').maybeSingle();
-      if (error || !data || !data.data) return;
+      if (error || !data || !data.data) {
+     console.error('No se pudieron cargar los datos oficiales de Supabase.', error);
+     return false;
+}
       const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-      if (Array.isArray(remoto.reportCards)) state.reportCards = remoto.reportCards;
-      if (remoto.cobros) state.cobros = remoto.cobros;
+      state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
+      state.cobros = remoto.cobros || {};
     } catch (e) { console.warn('refreshRCs:', e); }
   }
 
@@ -24680,12 +24670,12 @@ aplicados++;
       if (!error && data && data.data) {
         const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
 
-        if (Array.isArray(remoto.assignments)) state.assignments = remoto.assignments;
-        if (remoto.grades && typeof remoto.grades === 'object') state.grades = remoto.grades;
-        if (Array.isArray(remoto.exams)) state.exams = remoto.exams;
-        if (remoto.examResults && typeof remoto.examResults === 'object') state.examResults = remoto.examResults;
-        if (remoto.calendarEvents && typeof remoto.calendarEvents === 'object') state.calendarEvents = remoto.calendarEvents;
-        if (Array.isArray(remoto.customCriterios)) state.customCriterios = remoto.customCriterios;
+        state.assignments = Array.isArray(remoto.assignments) ? remoto.assignments : [];
+        state.grades = remoto.grades && typeof remoto.grades === 'object' ? remoto.grades : {};
+        state.exams = Array.isArray(remoto.exams) ? remoto.exams : [];
+        state.examResults = remoto.examResults && typeof remoto.examResults === 'object' ? remoto.examResults : {};
+        state.calendarEvents = remoto.calendarEvents && typeof remoto.calendarEvents === 'object' ? remoto.calendarEvents : {};
+        state.customCriterios = Array.isArray(remoto.customCriterios) ? remoto.customCriterios : [];
 
         console.log('🔄 Notas refrescadas desde Supabase');
       }
@@ -28375,17 +28365,9 @@ window.saveStateRaw = function (s) {
       const { data } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
       if (!data || !data.data) return;
       const r = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-      if (!state.examResults) state.examResults = {};
-      Object.keys(r.examResults || {}).forEach(eid => {
-        if (!state.examResults[eid]) state.examResults[eid] = {};
-        Object.keys(r.examResults[eid]).forEach(code => {
-          if (!state.examResults[eid][code]) state.examResults[eid][code] = r.examResults[eid][code];
-        });
-      });
-      // exámenes nuevos que el docente aún no tenga
-      (r.exams || []).forEach(ex => {
-        if (!(state.exams || []).some(x => x.id === ex.id)) state.exams.push(ex);
-      });
+      state.examResults = r.examResults || {};
+      // Supabase es la fuente oficial de exámenes.
+      state.exams = Array.isArray(r.exams) ? r.exams : [];
     } catch (e) { console.warn('traerResultadosNube:', e); }
   }
 
@@ -28437,13 +28419,9 @@ window.saveStateRaw = function (s) {
   const KEY = (code, examId) => `jv_draft_${code}_${examId}`;
   let timerNube = null;
 
-  function leerBorrador(examId) {
+    function leerBorrador(examId) {
     const code = currentStudentCode;
-    let local = null;
-    try { local = JSON.parse(localStorage.getItem(KEY(code, examId)) || 'null'); } catch (e) {}
-    const nube = state.examDrafts?.[examId]?.[code] || null;
-    if (local && nube) return (local.updatedAt >= nube.updatedAt) ? local : nube;
-    return local || nube;
+    return state.examDrafts?.[examId]?.[code] || null;
   }
 
   function recogerRespuestas() {
@@ -28464,7 +28442,6 @@ window.saveStateRaw = function (s) {
   function guardarBorrador() {
     if (!testActual || !currentStudentCode) return;
     const d = { answers: recogerRespuestas(), updatedAt: Date.now() };
-    try { localStorage.setItem(KEY(currentStudentCode, testActual.id), JSON.stringify(d)); } catch (e) {}
     if (!state.examDrafts) state.examDrafts = {};
     if (!state.examDrafts[testActual.id]) state.examDrafts[testActual.id] = {};
     state.examDrafts[testActual.id][currentStudentCode] = d;
