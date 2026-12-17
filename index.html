@@ -6792,55 +6792,10 @@ const conservaNotaDocente =
   anterior.nota !== null &&
   anterior.nota !== '';
 
-if (testActual.assignmentId && !conservaNotaDocente) {
-  state.grades[studentCode][testActual.assignmentId] = nota;
-}
-
-// Conservar los metadatos anteriores y actualizar el intento.
-state.examResults[examId][studentCode] = {
-  ...(anterior || {}),
-
-  nota: conservaNotaDocente ? anterior.nota : nota,
-  correctas,
-  total,
-  sinResp: sinRespuesta,
-  fecha: new Date().toISOString().slice(0, 10),
-  intentos,
-  historial,
-  origen: 'portal_alumno'
-};
-
-
+// Vincular el resultado con el Registro Docente.
 if (testActual.assignmentId) {
-  state.grades[studentCode][testActual.assignmentId] = nota;
-}
-
-    if (!state.examResults) state.examResults = {};
-    if (!state.examResults[examId]) state.examResults[examId] = {};
-
-    const anterior = state.examResults[examId][studentCode];
-    const intentos = (anterior?.intentos || (anterior ? 1 : 0)) + 1;
-    const historial = [
-      ...(anterior?.historial || []),
-      {
-        nota,
-        correctas,
-        total,
-        sinResp: sinRespuesta,
-        fecha: new Date().toISOString().slice(0, 10)
-      }
-    ];
-
-    state.examResults[examId][studentCode] = {
-      nota,
-      correctas,
-      total,
-      sinResp: sinRespuesta,
-      fecha: new Date().toISOString().slice(0, 10),
-      intentos,
-      historial
-    };
-       // Vincular el resultado con el Registro Docente.
+ 
+// Vincular el resultado con el Registro Docente.
 if (testActual.assignmentId) {
   if (!state.gradesMeta) state.gradesMeta = {};
   if (!state.gradesMeta[studentCode]) {
