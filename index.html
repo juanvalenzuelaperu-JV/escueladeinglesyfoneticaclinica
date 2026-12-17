@@ -6621,10 +6621,25 @@ if (exam.tipoExamen === "readers") {
   destinoPreguntas.addEventListener("readerShow", () => { idx = 0; mostrarPregunta(); });
 
     // Mostrar todas las preguntas únicamente después de confirmar el envío.
-  document.getElementById("runnerFormA").addEventListener("jv:examen-confirmado", () => {
-    items.forEach(el => { el.style.display = ""; });
-    nav.style.display = "none";
-  }, { once: true });
+  const formReader = document.getElementById("runnerFormA");
+
+if (formReader._readerConfirmHandler) {
+  formReader.removeEventListener(
+    "jv:examen-confirmado",
+    formReader._readerConfirmHandler
+  );
+}
+
+formReader._readerConfirmHandler = () => {
+  items.forEach(el => { el.style.display = ""; });
+  nav.style.display = "none";
+};
+
+formReader.addEventListener(
+  "jv:examen-confirmado",
+  formReader._readerConfirmHandler,
+  { once: true }
+);
 }
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -6641,6 +6656,7 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
 
   const form = e.currentTarget;
   form.dataset.enviando = '1';
+ window.cancelarBorradorPendiente?.();
 
   // Conservar el estado anterior para poder revertir si falla Supabase.
   let estadoAnterior;
@@ -28851,7 +28867,9 @@ const resultadosCargados = await traerResultadosNube();
         detail: { ok }
       }));
     };
-
+if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
+  return false;
+}
     if (!supabaseStateReady) {
       console.warn('⛔ Borrador no enviado: Supabase no está confirmado.');
       notificar(false);
@@ -28882,7 +28900,11 @@ const resultadosCargados = await traerResultadosNube();
     }
   }
     function guardarBorrador() {
-    if (!supabaseStateReady) {
+  if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
+    return;
+  }
+
+  if (!supabaseStateReady) {
       console.warn('⛔ Borrador no guardado: Supabase aún no está disponible.');
       return;
     }
@@ -28991,6 +29013,10 @@ const resultadosCargados = await traerResultadosNube();
   'use strict';
 
   let timerNube = null;
+ window.cancelarBorradorPendiente = function () {
+  clearTimeout(timerNube);
+  timerNube = null;
+};
 
   function hora() {
     return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -29069,7 +29095,7 @@ const resultadosCargados = await traerResultadosNube();
   // Ocultar la barra únicamente después de confirmar el envío en Supabase.
 document.getElementById('runnerFormA')?.addEventListener('jv:examen-confirmado', () => {
   document.getElementById('barraAutoguardado')?.remove();
-}, { once: true });
+});
  document.getElementById('runnerFormA')?.addEventListener('jv:examen-error', () => {
   mostrar('⚠️ No se pudo confirmar el envío en Supabase. Tus respuestas se conservan.', '#dc2626');
 });
