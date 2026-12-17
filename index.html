@@ -6690,8 +6690,23 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
 if (e.currentTarget.dataset.enviando === '1') return;
 
 // Verificar nuevamente el límite de intentos antes del envío.
-const resultadoPrevio =
-  state.examResults?.[testActual.id]?.[currentStudentCode];
+let resultadoPrevio =
+  state.examResults?.[testActual.id]?.[currentStudentCode] || null;
+
+// Si falta el historial, comprobar si ya existe una nota
+// vinculada al examen en el Registro Docente.
+if (!resultadoPrevio && testActual.assignmentId) {
+  const notaAnterior =
+    state.grades?.[currentStudentCode]?.[testActual.assignmentId];
+
+  if (notaAnterior !== undefined && notaAnterior !== null && notaAnterior !== '') {
+    resultadoPrevio = {
+      nota: notaAnterior,
+      intentos: 1,
+      historial: []
+    };
+  }
+}
 
 const intentosPrevios =
   resultadoPrevio?.intentos || (resultadoPrevio ? 1 : 0);
@@ -6769,7 +6784,7 @@ const valorPrevioRegistro = testActual.assignmentId
 if (!state.examResults) state.examResults = {};
 if (!state.examResults[examId]) state.examResults[examId] = {};
 
-const anterior = state.examResults[examId][studentCode];
+const anterior = resultadoPrevio;
 
 const intentos = (anterior?.intentos || (anterior ? 1 : 0)) + 1;
 
