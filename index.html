@@ -5995,7 +5995,23 @@ const exams = (state.exams || []).filter(ex => {
     const maxIntentos = ex.intentosPermitidos || 1;
     const realizados = result?.intentos || (completado ? 1 : 0);
     const puedeReintentar = completado && realizados < maxIntentos;
-    const grupoNombre = state.groups.find(g => g.id === ex.grupoId)?.nombre || "Todos";
+
+// Historial de notas originales obtenidas por el alumno.
+const historialIntentos = Array.isArray(result?.historial)
+  ? result.historial
+  : [];
+
+const historialHtml = historialIntentos.length
+  ? `<div style="font-size:.72rem;color:var(--gris);margin-top:5px;">
+       Intentos: ${
+         historialIntentos.map((intento, indice) =>
+           `${indice + 1}.º: ${intento.nota}`
+         ).join(' · ')
+       }
+     </div>`
+  : '';
+
+const grupoNombre = state.groups.find(g => g.id === ex.grupoId)?.nombre || "Todos";
 
     let accionesHtml = "";
     if (!completado) {
@@ -6006,6 +6022,7 @@ const exams = (state.exams || []).filter(ex => {
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
           <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
+${historialHtml}
           <button class="btn btn-mini btn-azul" data-retake-exam="${ex.id}">🔄 Reintentar</button>
         </div>`;
     } else {
@@ -6014,6 +6031,7 @@ const exams = (state.exams || []).filter(ex => {
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
           <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
+${historialHtml}
           <div style="font-size:.72rem;color:var(--rojo);font-weight:700;margin-top:4px;">🔒 Sin intentos restantes</div>
         </div>`;
     }
@@ -6647,9 +6665,26 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   if (!testActual || !currentStudent || !currentStudentCode) return;
-  if (e.currentTarget.dataset.enviando === '1') return;
+if (e.currentTarget.dataset.enviando === '1') return;
 
-  if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
+// Verificar nuevamente el límite de intentos antes del envío.
+const resultadoPrevio =
+  state.examResults?.[testActual.id]?.[currentStudentCode];
+
+const intentosPrevios =
+  resultadoPrevio?.intentos || (resultadoPrevio ? 1 : 0);
+
+const maxIntentos =
+  Number(testActual.intentosPermitidos) || 1;
+
+if (intentosPrevios >= maxIntentos) {
+  alert(
+    `🔒 Ya utilizaste los ${maxIntentos} intento(s) permitidos.`
+  );
+  return;
+}
+
+if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
     alert('No se puede confirmar el envío porque Supabase no está disponible. Tus respuestas se mantienen.');
     return;
   }
@@ -6701,9 +6736,14 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
     const aprobado = nota >= 14;
 
     if (!state.grades[studentCode]) state.grades[studentCode] = {};
-    if (testActual.assignmentId) {
-      state.grades[studentCode][testActual.assignmentId] = nota;
-    }
+
+const valorPrevioRegistro = testActual.assignmentId
+  ? state.grades[studentCode][testActual.assignmentId]
+  : undefined;
+
+if (testActual.assignmentId) {
+  state.grades[studentCode][testActual.assignmentId] = nota;
+}
 
     if (!state.examResults) state.examResults = {};
     if (!state.examResults[examId]) state.examResults[examId] = {};
@@ -6737,9 +6777,15 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
         state.gradesMeta[studentCode] = {};
       }
 
-      state.gradesMeta[studentCode][testActual.assignmentId] = {
-        origen: 'portal_alumno',
-        valorOriginal: state.grades[studentCode][testActual.assignmentId],
+      if (!state.gradesMeta[studentCode][testActual.assignmentId]) {
+  state.gradesMeta[studentCode][testActual.assignmentId] = {
+    origen: 'portal_alumno',
+    valorOriginal: valorPrevioRegistro,
+    fecha: new Date().toISOString(),
+    examenNombre: testActual.nombre || 'Examen',
+    examenId: examId
+  };
+}
         fecha: new Date().toISOString(),
         examenNombre: testActual.nombre || 'Examen',
         examenId: examId
@@ -21513,7 +21559,12 @@ function renderStudentOnlineWorkbook() {
       accionesHtml = `
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
-          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+          <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">
+  NOTA OFICIAL VIGENTE
+</div>
+<div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
+  ${result.nota} / 20
+</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
           <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}">🔄 Reintentar</button>
         </div>`;
@@ -21521,7 +21572,12 @@ function renderStudentOnlineWorkbook() {
       accionesHtml = `
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
-          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+          <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">
+  NOTA OFICIAL VIGENTE
+</div>
+<div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
+  ${result.nota} / 20
+</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
           <div style="font-size:.72rem;color:var(--rojo);font-weight:700;margin-top:4px;">🔒 Sin intentos</div>
         </div>`;
@@ -24637,26 +24693,67 @@ const metaItem =
     ? meta[code]?.[asgIdPortal]
     : null;
 
-if (!metaItem || metaItem.origen !== 'portal_alumno') return;
+// Recuperar el historial original de intentos del alumno.
+const resultadoPortal =
+  examenPortal
+    ? state.examResults?.[examenPortal.id]?.[code]
+    : null;
 
-        const valorActual = (input.value !== '') ? parseFloat(input.value) : null;
+const historial = Array.isArray(resultadoPortal?.historial)
+  ? resultadoPortal.historial
+  : [];
 
-// Todas las notas tienen la misma apariencia azul
-input.style.background = '#eff6ff';
-input.style.borderColor = '#3b82f6';
-input.style.color = '#1d4ed8';
-input.style.fontWeight = 'bold';
+// Mantener el estilo azul de las calificaciones del Portal Alumno.
+if (metaItem?.origen === 'portal_alumno') {
+  input.style.background = '#eff6ff';
+  input.style.borderColor = '#3b82f6';
+  input.style.color = '#1d4ed8';
+  input.style.fontWeight = 'bold';
+  input.title = 'Calificación oficial';
+  aplicados++;
+}
 
-// Sin etiquetas que revelen el origen de la calificación
-input.title = 'Calificación oficial';
-
+// Mostrar las notas originales de los intentos,
+// sin confundirlas con la nota oficial vigente.
 const parent = input.parentElement;
+
 if (parent) {
+  let historialVisual = parent.querySelector(
+    '.historial-intentos-alumno'
+  );
+
+  if (historial.length >= 2) {
+    if (!historialVisual) {
+      historialVisual = document.createElement('small');
+      historialVisual.className = 'historial-intentos-alumno';
+
+      historialVisual.style.cssText = `
+        display:inline-block;
+        margin-left:6px;
+        color:#64748b;
+        font-size:.65rem;
+        line-height:1.3;
+        font-weight:500;
+        vertical-align:middle;
+        white-space:normal;
+      `;
+
+      parent.appendChild(historialVisual);
+    }
+
+    historialVisual.textContent = historial
+      .map((intento, indice) =>
+        `${indice + 1}.º: ${intento.nota}`
+      )
+      .join(' · ');
+
+  } else if (historialVisual) {
+    historialVisual.remove();
+  }
+
   const badge = parent.querySelector('.badge-portal-alumno');
   if (badge) badge.remove();
 }
-
-aplicados++;
       });
 
       if (aplicados > 0) {
@@ -25658,13 +25755,23 @@ if (
 
   if (!state.grades[c]) state.grades[c] = {};
 
-  // Si existía una nota docente antes del examen,
-  // restauramos y protegemos esa calificación.
-  if (existeNotaOriginal) {
+// Recuperar la nota anterior solo si la celda
+// y el estado oficial ya no contienen una calificación.
+// Nunca sobrescribir una nota docente más reciente.
+if (existeNotaOriginal) {
+  const notaActual = state.grades[c][asgId];
+
+  if (
+    notaActual === undefined ||
+    notaActual === null ||
+    notaActual === ''
+  ) {
     state.grades[c][asgId] = valorOriginal;
     input.value = valorOriginal;
-    return;
   }
+
+  return;
+}
 
   // Si el campo ya contiene una nota, no la sobrescribimos.
   if (input.value !== '') return;
@@ -27170,9 +27277,14 @@ if (inp.value.trim() === '') {
         resultado.origen === 'portal_alumno' &&
         resultado.notaOriginalPortal !== undefined
       ) {
-        resultado.nota = resultado.notaOriginalPortal;
-        delete resultado.notaOriginalPortal;
-        delete resultado.ultimaModificacion;
+        // Restaurar la nota original del alumno en ambos registros.
+resultado.nota = resultado.notaOriginalPortal;
+
+state.grades[code][asgId] = resultado.notaOriginalPortal;
+inp.value = resultado.notaOriginalPortal;
+
+delete resultado.notaOriginalPortal;
+delete resultado.ultimaModificacion;
       } else if (resultado.origen === 'docente_manual') {
         delete resultado.nota;
         delete resultado.fecha;
@@ -27201,9 +27313,10 @@ state.examResults[exam.id][code] = {
 
   // Conservar la nota original del alumno para auditoría
   ...(resultadoAnterior.origen === 'portal_alumno' &&
-      resultadoAnterior.nota !== undefined
-      ? { notaOriginalPortal: resultadoAnterior.nota }
-      : {}),
+    resultadoAnterior.nota !== undefined &&
+    resultadoAnterior.notaOriginalPortal === undefined
+    ? { notaOriginalPortal: resultadoAnterior.nota }
+    : {}),
 
   nota: n,
   fecha: new Date().toISOString().slice(0, 10),
@@ -28815,9 +28928,36 @@ const resultadosCargados = await traerResultadosNube();
 };
 
     function leerBorrador(examId) {
-    const code = currentStudentCode;
-    return state.examDrafts?.[examId]?.[code] || null;
+  const code = currentStudentCode;
+
+  const borrador = state.examDrafts?.[examId]?.[code] || null;
+
+  if (!borrador) return null;
+
+  const resultado = state.examResults?.[examId]?.[code];
+
+  const siguienteIntento = resultado
+    ? (resultado.intentos || 1) + 1
+    : 1;
+
+  // Los borradores antiguos sin número de intento
+  // solo pueden recuperarse antes del primer envío.
+  if (
+    borrador.intento !== undefined &&
+    borrador.intento !== siguienteIntento
+  ) {
+    return null;
   }
+
+  if (
+    borrador.intento === undefined &&
+    siguienteIntento > 1
+  ) {
+    return null;
+  }
+
+  return borrador;
+}
 
   function recogerRespuestas() {
     const out = {};
@@ -28878,10 +29018,25 @@ if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
 
     if (!testActual || !currentStudentCode) return;
 
-    const d = { answers: recogerRespuestas(), updatedAt: Date.now() };
-    if (!state.examDrafts) state.examDrafts = {};
-    if (!state.examDrafts[testActual.id]) state.examDrafts[testActual.id] = {};
-    state.examDrafts[testActual.id][currentStudentCode] = d;
+    const resultadoPrevio =
+  state.examResults?.[testActual.id]?.[currentStudentCode];
+
+const numeroIntento = resultadoPrevio
+  ? (resultadoPrevio.intentos || 1) + 1
+  : 1;
+
+const d = {
+  answers: recogerRespuestas(),
+  intento: numeroIntento,
+  updatedAt: Date.now()
+};
+
+if (!state.examDrafts) state.examDrafts = {};
+if (!state.examDrafts[testActual.id]) {
+  state.examDrafts[testActual.id] = {};
+}
+
+state.examDrafts[testActual.id][currentStudentCode] = d;
     clearTimeout(timerNube);
     timerNube = setTimeout(subirNube, 4000);
   }
