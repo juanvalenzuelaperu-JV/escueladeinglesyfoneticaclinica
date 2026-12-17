@@ -9770,11 +9770,22 @@ document.getElementById("modalEditarExamen")?.addEventListener("click", (e) => {
    ACTUALIZAR (un examen / toda la lista desde el servidor)
    ============================================================ */
 async function actualizarUnExamen(examId) {
-  const ex = (state.exams || []).find(e => e.id === examId);
-  if (!ex) { alert("Examen no encontrado."); return; }
   try {
     const fresh = await loadState();
-    if (fresh) state = fresh;
+
+    if (!fresh || !supabaseStateReady) {
+      throw new Error('No se confirmó la carga oficial de Supabase.');
+    }
+
+    state = fresh;
+
+    const ex = (state.exams || []).find(e => e.id === examId);
+
+    if (!ex) {
+      alert("Examen no encontrado en Supabase.");
+      return;
+    }
+
     renderAdminExams();
     alert(`✅ Examen "${ex.nombre}" actualizado desde el servidor.`);
   } catch (err) {
@@ -9785,11 +9796,19 @@ async function actualizarUnExamen(examId) {
 async function actualizarListaExamenes() {
   try {
     const fresh = await loadState();
-    if (fresh) state = fresh;
+
+    if (!fresh || !supabaseStateReady) {
+      throw new Error('No se confirmó la carga oficial de Supabase.');
+    }
+
+    state = fresh;
+
     renderAdminExams();
     alert("✅ Lista actualizada desde el servidor.");
   } catch (err) {
+    console.error('⛔ No se pudo actualizar la lista oficial de exámenes:', err);
     alert("Error al actualizar: " + err.message);
+    return;
   }
 }
 
@@ -10061,14 +10080,25 @@ if (!horarioInterpretado.valido) {
    ============================================================ */
 window.addEventListener("storage", async (e) => {
   if (e.key !== STORAGE_KEY) return;
+
   try {
     const fresh = await loadState();
-    if (!fresh) return;
+
+    if (!fresh || !supabaseStateReady) {
+      console.warn('⛔ Sincronización entre pestañas detenida: Supabase no confirmó los datos.');
+      return;
+    }
+
     state = fresh;
+
     if (currentStudentCode && state.students[currentStudentCode]) currentStudent = state.students[currentStudentCode];
     if (currentTeacherCode && state.teachers[currentTeacherCode]) currentTeacher = state.teachers[currentTeacherCode];
+
     refreshAll();
-  } catch (err) { console.warn(err); }
+  } catch (err) {
+    console.error('⛔ No se pudo sincronizar desde Supabase:', err);
+    return;
+  }
 });
 setInterval(() => {
   if (currentStudentCode) { const r = document.getElementById("relojA"); if (r) r.textContent = horaActual(); }
@@ -14049,8 +14079,18 @@ document.querySelectorAll('#dashboardDocente [data-dtab]').forEach(tab => {
 async function refrescarEstadosGrupos() {
   try {
     const fresh = await loadState();
-    if (fresh) state = fresh;
-  } catch (e) { console.warn('No se pudo actualizar desde Supabase:', e); }
+
+    if (!fresh || !supabaseStateReady) {
+      console.warn('⛔ No se mostrarán grupos sin confirmar Supabase.');
+      return;
+    }
+
+    state = fresh;
+  } catch (e) {
+    console.warn('⛔ No se pudo actualizar desde Supabase:', e);
+    return;
+  }
+
   renderAdminEstadosGrupos();
 }
 document.getElementById('btnActualizarEstadosGrupos')?.addEventListener('click', refrescarEstadosGrupos);
@@ -14202,7 +14242,20 @@ descargarReportCard(rc);
 document.getElementById('histRcTeacher')?.addEventListener('change', renderAdminHistorialRC);
 document.getElementById('histRcBuscar')?.addEventListener('input', renderAdminHistorialRC);
 document.getElementById('btnHistRcActualizar')?.addEventListener('click', async () => {
-  try { const fresh = await loadState(); if (fresh) state = fresh; } catch (e) { console.warn(e); }
+  try {
+    const fresh = await loadState();
+
+    if (!fresh || !supabaseStateReady) {
+      console.warn('⛔ No se actualizará el historial sin confirmar Supabase.');
+      return;
+    }
+
+    state = fresh;
+  } catch (e) {
+    console.warn('⛔ No se pudo actualizar el historial desde Supabase:', e);
+    return;
+  }
+
   renderAdminHistorialRC();
 });
 document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
@@ -27885,19 +27938,21 @@ window.loadState = async function () {
     }
 
     if (
-      !remote ||
-      typeof remote !== 'object' ||
-      Array.isArray(remote) ||
-      (
-        !remote.students &&
-        !remote.teachers &&
-        !remote.groups
-      )
-    ) {
-      throw new Error(
-        'El estado recibido de Supabase no tiene una estructura válida.'
-      );
-    }
+  !remote ||
+  typeof remote !== 'object' ||
+  Array.isArray(remote) ||
+  !remote.students ||
+  typeof remote.students !== 'object' ||
+  Array.isArray(remote.students) ||
+  !remote.teachers ||
+  typeof remote.teachers !== 'object' ||
+  Array.isArray(remote.teachers) ||
+  !Array.isArray(remote.groups)
+) {
+  throw new Error(
+    'El estado recibido de Supabase está incompleto o tiene una estructura inválida.'
+  );
+}
 
     // localStorage se conserva únicamente como copia auxiliar.
     try {
@@ -28721,15 +28776,25 @@ const resultadosCargados = await traerResultadosNube();
 (function () {
   'use strict';
 
-  // 1) Todo borrado legítimo pasa por confirm(); anotamos cuándo aceptaste uno
-  let ultimoConfirm = 0;
-  const _confirm = window.confirm;
-  window.confirm = function () {
-    const r = _confirm.apply(this, arguments);
-    if (r) ultimoConfirm = Date.now();
-    return r;
-  };
+  // 1) Autorizar únicamente confirmaciones de borrado del calendario
+let ultimoConfirm = 0;
+const _confirm = window.confirm;
 
+window.confirm = function () {
+  const mensaje = String(arguments[0] || '');
+
+  const esBorradoCalendario =
+    mensaje.includes('¿Eliminar este evento del calendario?') ||
+    mensaje.includes('¿Eliminar este evento?') ||
+    mensaje.includes('¿Eliminar TODOS los eventos de ');
+
+  const r = _confirm.apply(this, arguments);
+
+  // Una confirmación ajena al calendario invalida la autorización anterior.
+  ultimoConfirm = (r && esBorradoCalendario) ? Date.now() : 0;
+
+  return r;
+};
   function toast(msg, ok) {
     const t = document.createElement('div');
     t.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:50px;font-weight:700;z-index:999999;color:#fff;max-width:90%;text-align:center;background:' + (ok ? '#10b981' : '#dc2626');
@@ -28760,15 +28825,22 @@ window.saveStateRaw = async function (s) {
       // 2a) ¿Faltan eventos sin que hayas confirmado un borrado?
       if (ultimoBueno) {
         const actual = mapaEventos(s);
-        const perdidos = Object.keys(ultimoBueno).filter(id => !actual[id]);
-        const autorizado = (Date.now() - ultimoConfirm) < 15000;
-        if (perdidos.length && !autorizado) {
+        const perdidos = Object.keys(ultimoBueno).filter(id =>
+  !actual[id] && !(s._deletedEventIds && s._deletedEventIds[id])
+);
+        const autorizado =
+  ultimoConfirm > 0 &&
+  (Date.now() - ultimoConfirm) < 15000;
+
+// La autorización solo puede utilizarse una vez.
+ultimoConfirm = 0;
+
+if (perdidos.length && !autorizado) {
           perdidos.forEach(id => {
             const { fecha, ev } = ultimoBueno[id];
             if (!s.calendarEvents[fecha]) s.calendarEvents[fecha] = [];
             s.calendarEvents[fecha].push(ev);
-            if (s._deletedEventIds) delete s._deletedEventIds[id];
-          });
+            });
           console.warn('🛡️ Se restauraron', perdidos.length, 'evento(s) que se perdían sin confirmación.');
           toast('🛡️ Se evitó perder ' + perdidos.length + ' evento(s) del calendario.', true);
           try { if (typeof window.renderCalendarizacion === 'function') window.renderCalendarizacion(); } catch (e) {}
