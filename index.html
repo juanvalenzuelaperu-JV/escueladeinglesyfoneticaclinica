@@ -29968,9 +29968,18 @@ function reiniciarRango() {
         );
         if (!ok) { sel.value = grupoPrevio; return; }
       }
-      if (cambiaGrupo) { grupoPrevio = nuevoGrupo; reiniciarRango(); }
+            if (cambiaGrupo) {
+        grupoPrevio = nuevoGrupo;
+      }
 
-      const r = _load.apply(this, arguments);
+      // Primero cargar las evaluaciones del grupo seleccionado.
+      const r = await _load.apply(this, arguments);
+
+      // Después seleccionar automáticamente la semana actual.
+      if (cambiaGrupo) {
+        reiniciarRango();
+      }
+
       tomarSnapshot();
       aplicarRango();
       return r;
