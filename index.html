@@ -6020,7 +6020,12 @@ const grupoNombre = state.groups.find(g => g.id === ex.grupoId)?.nombre || "Todo
       accionesHtml = `
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
-          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+          <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">
+  NOTA OFICIAL VIGENTE
+</div>
+<div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
+  ${result.nota} / 20
+</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
 ${historialHtml}
           <button class="btn btn-mini btn-azul" data-retake-exam="${ex.id}">🔄 Reintentar</button>
@@ -6029,7 +6034,12 @@ ${historialHtml}
       accionesHtml = `
         <div style="text-align:right;">
           <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
-          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
+          <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">
+  NOTA OFICIAL VIGENTE
+</div>
+<div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
+  ${result.nota} / 20
+</div>
           <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
 ${historialHtml}
           <div style="font-size:.72rem;color:var(--rojo);font-weight:700;margin-top:4px;">🔒 Sin intentos restantes</div>
@@ -23706,24 +23716,32 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
   // ─── Helper: Encontrar el examen que corresponde a una columna de la libreta ───
   function getExamForColumn(gid, col) {
-    return (state.exams || []).find(ex => {
-      // 1. Coincidencia de Grupo
-      if (ex.grupoId && ex.grupoId !== gid) return false;
-      
-      // 2. Coincidencia de Tipo (Final Exam u Online Workbook)
-      let colType = col.tipo;
-      if (colType === 'online_homework') colType = 'online_workbook';
-      const exType = ex.tipoExamen || 'final_exam';
-      if (colType !== exType) return false;
+  if (!gid || !col || !col.id) return null;
 
-      // 3. Coincidencia de Nombre (Limpiando espacios y caracteres especiales)
-      const n1 = (ex.nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const n2 = (col.nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      
-      // Si el nombre del examen contiene el nombre del evento (o viceversa), son el mismo
-      return n1.includes(n2) || n2.includes(n1);
-    });
-  }
+  const examenes = (state.exams || []).filter(ex =>
+    ex.grupoId === gid
+  );
+
+  // 1. Coincidencia exacta del evento.
+  const porEvento = examenes.find(ex =>
+    ex.calendarEventId === col.id
+  );
+
+  if (porEvento) return porEvento;
+
+  // 2. Coincidencia exacta mediante la asignación.
+  const porAsignacion = examenes.find(ex => {
+    if (!ex.assignmentId) return false;
+
+    return (state.assignments || []).some(a =>
+      a.id === ex.assignmentId &&
+      a.grupoId === gid &&
+      a.calendarEventId === col.id
+    );
+  });
+
+  return porAsignacion || null;
+}
 
   // ══════════════════════════════════════════════════════════
   // FLUJO 1: ALUMNO ➔ DOCENTE (El docente ve la nota del alumno)
@@ -23771,53 +23789,8 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   // ══════════════════════════════════════════════════════════
   // FLUJO 2: DOCENTE ➔ ALUMNO (El docente modifica y se actualiza)
   // ══════════════════════════════════════════════════════════
-  const btnGuardar = document.getElementById('btnGuardarRegistroNotas');
-  if (btnGuardar) {
-    btnGuardar.addEventListener('click', function () {
-      const gid = document.getElementById('dNotasGrupo')?.value;
-      if (!gid) return;
-
-      // Esperamos 150ms a que la función original del botón "Guardar" termine su trabajo
-      setTimeout(() => {
-        let cambios = false;
-        
-        (typeof notasCalColumns !== 'undefined' ? notasCalColumns : []).forEach((col, i) => {
-          const idx = i + 1;
-          const exam = getExamForColumn(gid, col);
-          
-          if (exam) {
-            document.querySelectorAll(`[data-notas-cl="${idx}"]`).forEach(inp => {
-              const code = inp.dataset.notasSt;
-              const val = inp.value.trim();
-              
-              if (val !== '') {
-                const num = parseFloat(val);
-                if (!isNaN(num)) {
-                  // Actualizamos el resultado del examen para que el alumno lo vea
-                  if (!state.examResults[exam.id]) state.examResults[exam.id] = {};
-                  if (!state.examResults[exam.id][code]) state.examResults[exam.id][code] = { intentos: 1 };
-                  
-                  state.examResults[exam.id][code].nota = num;
-                  state.examResults[exam.id][code].fecha = new Date().toISOString().slice(0, 10);
-                  cambios = true;
-                }
-              }
-            });
-          }
-        });
-
-        if (cambios) {
-          if (typeof saveState === 'function') saveState();
-          console.log("✅ Sincronizado: Notas del docente guardadas en el portal del alumno.");
-          
-          // Recargar la libreta visualmente para consolidar los cambios
-          if (typeof buildNotasTableFromCalendar === 'function') {
-            buildNotasTableFromCalendar();
-          }
-        }
-      }, 150); 
-    });
-  }
+  // Guardado docente centralizado.
+// No modificar examResults desde este listener antiguo.
 
   // Forzar un primer renderizado si el docente ya está en la vista
   if (document.getElementById('dNotasGrupo')?.value) {
@@ -24219,30 +24192,57 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         });
       });
 
-      // B. Buscar las notas reales para esos eventos (Búsqueda Infalible)
-      evaluacionesCriterio.forEach(ev => {
-        // Traer TODAS las asignaciones posibles de este criterio en este grupo
-        const asgsCandidatas = (state.assignments || []).filter(a => 
-          a.grupoId === ev.grupoId && 
-          (a.criterio === ev.tipo || (ev.tipo === 'online_homework' && a.criterio === 'online_workbook'))
-        );
+      // B. Buscar las notas reales usando únicamente vínculos exactos.
+evaluacionesCriterio.forEach(ev => {
 
-        let notaFinal = null;
-        let asgIdFinal = null;
+  // 1. Encontrar la asignación vinculada a este evento.
+  const asignacion = (state.assignments || []).find(a =>
+    a.grupoId === ev.grupoId &&
+    a.calendarEventId === ev.id
+  );
 
-        // Recorrer las candidatas y quedarnos con la que REALMENTE tenga la nota
-        for (const a of asgsCandidatas) {
-          const n = grades[a.id];
-          const matchFecha = a.fechaInicio === ev.fecha;
-          const matchNombre = a.nombre === ev.nombre;
+  // 2. Leer la nota de esa asignación, si existe.
+  if (asignacion) {
+    const notaAsignacion = grades[asignacion.id];
 
-          if (n !== undefined && n !== null && n !== '') {
-            if (matchFecha || matchNombre || asgsCandidatas.length === 1) {
-              notaFinal = n;
-              asgIdFinal = a.id;
-              break; 
-            }
-          }
+    if (
+      notaAsignacion !== undefined &&
+      notaAsignacion !== null &&
+      notaAsignacion !== ''
+    ) {
+      ev.nota = notaAsignacion;
+      ev.asgId = asignacion.id;
+    }
+  }
+
+  // 3. Buscar el examen vinculado al mismo evento
+  // o a su asignación exacta.
+  const examen = (state.exams || []).find(ex =>
+    ex.grupoId === ev.grupoId &&
+    (
+      ex.calendarEventId === ev.id ||
+      (
+        asignacion &&
+        ex.assignmentId === asignacion.id
+      )
+    )
+  );
+
+  // 4. Si existe un resultado, utilizar su nota oficial.
+  if (examen) {
+    const resultado =
+      state.examResults?.[examen.id]?.[currentStudentCode];
+
+    if (
+      resultado &&
+      resultado.nota !== undefined &&
+      resultado.nota !== null
+    ) {
+      ev.nota = resultado.nota;
+      ev.examId = examen.id;
+    }
+  }
+});
         }
 
         if (notaFinal !== null) {
@@ -24364,23 +24364,32 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
   // ─── Helper 1: Encontrar el examen que corresponde a una columna del docente ───
   function getExamForColumn(gid, col) {
-    return (state.exams || []).find(ex => {
-      // 1. Mismo grupo o global
-      if (ex.grupoId && ex.grupoId !== gid) return false;
-      
-      // 2. Tipo compatible (normalizando online_workbook a online_homework)
-      let colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
-      let exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
-      if (colTipo !== exTipo) return false;
+  if (!gid || !col || !col.id) return null;
 
-      // 3. Nombre compatible (limpiando espacios y símbolos)
-      const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const nCol = norm(col.nombre);
-      const nEx = norm(ex.nombre);
-      
-      return nCol.includes(nEx) || nEx.includes(nCol) || nCol === nEx;
-    });
-  }
+  const examenes = (state.exams || []).filter(ex =>
+    ex.grupoId === gid
+  );
+
+  // 1. Vínculo directo con el evento.
+  const porEvento = examenes.find(ex =>
+    ex.calendarEventId === col.id
+  );
+
+  if (porEvento) return porEvento;
+
+  // 2. Vínculo mediante la asignación exacta.
+  const porAsignacion = examenes.find(ex => {
+    if (!ex.assignmentId) return false;
+
+    return (state.assignments || []).some(a =>
+      a.id === ex.assignmentId &&
+      a.grupoId === gid &&
+      a.calendarEventId === col.id
+    );
+  });
+
+  return porAsignacion || null;
+}
 
   // ─── FASE 1: Docente abre su Registro de Notas (Alumno ➔ Docente) ───
   // Interceptamos la función que dibuja la tabla para inyectar notas de exámenes.
@@ -24427,56 +24436,10 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     };
   }
 
-  // ─── FASE 2: Docente modifica/guarda (Docente ➔ Alumno) ───
-  // Interceptamos el botón de guardar para actualizar el examen del alumno.
-  const btnGuardar = document.getElementById('btnGuardarRegistroNotas');
-  if (btnGuardar) {
-    btnGuardar.addEventListener('click', function () {
-      const gid = document.getElementById('dNotasGrupo')?.value;
-      if (!gid) return;
-
-      // Esperamos 200ms a que el sistema original guarde las notas normales
-      setTimeout(() => {
-        let cambios = false;
-        
-        (typeof notasCalColumns !== 'undefined' ? notasCalColumns : []).forEach((col, i) => {
-          const idx = i + 1;
-          const exam = getExamForColumn(gid, col);
-          
-          if (exam) {
-            // Leemos el input del docente
-            document.querySelectorAll(`[data-notas-cl="${idx}"]`).forEach(inp => {
-              const code = inp.dataset.notasSt;
-              const val = inp.value.trim();
-              
-              if (val !== '') {
-                const num = parseFloat(val);
-                if (!isNaN(num)) {
-                  // Actualizamos el resultado del examen del alumno
-                  if (!state.examResults[exam.id]) state.examResults[exam.id] = {};
-                  if (!state.examResults[exam.id][code]) state.examResults[exam.id][code] = { intentos: 1 };
-                  
-                  state.examResults[exam.id][code].nota = num;
-                  state.examResults[exam.id][code].fecha = new Date().toISOString().slice(0, 10);
-                  cambios = true;
-                }
-              }
-            });
-          }
-        });
-
-        if (cambios) {
-          if (typeof saveState === 'function') saveState();
-          console.log("✅ Sincronizado: Notas del docente guardadas en el portal del alumno.");
-          
-          // Volvemos a dibujar la tabla para asegurar que los cambios se vean
-          if (typeof buildNotasTableFromCalendar === 'function') {
-            buildNotasTableFromCalendar();
-          }
-        }
-      }, 200); 
-    });
-  }
+  // ─── FASE 2: Guardado docente ───
+// Desactivado: la nota oficial y su historial
+// se gestionan mediante el guardado centralizado.
+// No modificar examResults desde este listener antiguo.
 
   // Si el docente ya está en la vista, forzamos un primer renderizado
   if (document.getElementById('dNotasGrupo')?.value) {
@@ -25672,46 +25635,35 @@ document.addEventListener('jv:examen-confirmado', function () {
   console.log('🌉 Estableciendo Puente de Sincronización Estricta...');
 
   function getExamForColumnStrict(gid, col) {
-    return (state.exams || []).find(ex => {
-      if (ex.grupoId && ex.grupoId !== gid) return false;
-      
-      // 1. La forma más segura: coincidencia del evento de calendario
-if (ex.calendarEventId && col.id && ex.calendarEventId === col.id) {
-  return true;
+  if (!gid || !col || !col.id) return null;
+
+  const examenes = (state.exams || []).filter(ex =>
+    ex.grupoId === gid
+  );
+
+  // 1. Coincidencia exacta del evento de calendario.
+  const porEvento = examenes.find(ex =>
+    ex.calendarEventId === col.id
+  );
+
+  if (porEvento) return porEvento;
+
+  // 2. Coincidencia exacta mediante la asignación vinculada.
+  const porAsignacion = examenes.find(ex => {
+    if (!ex.assignmentId) return false;
+
+    return (state.assignments || []).some(a =>
+      a.id === ex.assignmentId &&
+      a.grupoId === gid &&
+      a.calendarEventId === col.id
+    );
+  });
+
+  if (porAsignacion) return porAsignacion;
+
+  // 3. Sin identificador inequívoco, no asociar.
+  return null;
 }
-
-      // 2. Si el examen tiene una asignación vinculada
-     if (ex.assignmentId) {
-  const asg = (state.assignments || []).find(a => a.id === ex.assignmentId);
-
-  const colTipo = col.tipo === 'online_workbook'
-    ? 'online_homework'
-    : col.tipo;
-
-  const asgTipo = asg?.criterio === 'online_workbook'
-    ? 'online_homework'
-    : asg?.criterio;
-
-  if (
-    asg &&
-    asg.grupoId === gid &&
-    asg.fechaInicio === col.fecha &&
-    asgTipo === colTipo
-  ) {
-    return true;
-  }
-}
-
-      // 3. Si no tiene ID, validamos por tipo y FECHA EXACTA (no por nombre)
-      let colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
-      let exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
-      
-      if (colTipo !== exTipo) return false;
-      
-      // La fecha debe coincidir exactamente
-      return ex.fechaPublicacion === col.fecha;
-    });
-  }
 window.getExamForColumnStrict = getExamForColumnStrict;
   const _origBuildNotas = window.buildNotasTableFromCalendar;
   if (typeof _origBuildNotas === 'function') {
@@ -25754,6 +25706,21 @@ if (
     valorOriginal !== '';
 
   if (!state.grades[c]) state.grades[c] = {};
+
+// Si el docente modificó manualmente la nota,
+// su última calificación es la oficial vigente.
+if (res.ultimaModificacion === 'docente_manual') {
+  state.grades[c][asgId] = res.nota;
+  input.value = res.nota;
+
+  input.style.background = '#eff6ff';
+  input.style.borderColor = '#3b82f6';
+  input.style.color = '#1d4ed8';
+  input.style.fontWeight = 'bold';
+  input.title = 'Calificación oficial vigente';
+
+  return;
+}
 
 // Recuperar la nota anterior solo si la celda
 // y el estado oficial ya no contienen una calificación.
@@ -25825,15 +25792,28 @@ input.title = 'Calificación oficial';
     notasCalColumns.forEach((col, i) => {
       const idx = i + 1;
 
-      // Examen de ESTE grupo, mismo tipo y MISMA fecha
-      const exam = (state.exams || []).find(ex => {
-        if (ex.grupoId && ex.grupoId !== gid) return false;
-        const colTipo = col.tipo === 'online_workbook' ? 'online_homework' : col.tipo;
-        const exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
-        return colTipo === exTipo && ex.fechaPublicacion === col.fecha;
-      });
+      // Buscar únicamente un examen vinculado a este evento exacto.
+const examenes = (state.exams || []).filter(ex =>
+  ex.grupoId === gid
+);
 
-      if (!exam) return; // no tocar columnas sin examen
+const examPorEvento = examenes.find(ex =>
+  ex.calendarEventId === col.id
+);
+
+const examPorAsignacion = examenes.find(ex => {
+  if (!ex.assignmentId) return false;
+
+  return (state.assignments || []).some(a =>
+    a.id === ex.assignmentId &&
+    a.grupoId === gid &&
+    a.calendarEventId === col.id
+  );
+});
+
+const exam = examPorEvento || examPorAsignacion || null;
+
+if (!exam) return;
 
       codes.forEach(c => {
         const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
@@ -25841,7 +25821,9 @@ input.title = 'Calificación oficial';
 
         const res = state.examResults?.[exam.id]?.[c];
         if (res && res.nota !== undefined && res.nota !== null && res.nota !== '') {
-          input.value = res.nota;
+        // No sobrescribir una nota que ya está presente en la celda.
+if (input.value !== '') return;
+        input.value = res.nota;
         input.style.background = '#eff6ff';
         input.style.borderColor = '#3b82f6';
         input.style.color = '#1d4ed8';
@@ -26497,20 +26479,43 @@ exams = exams.filter(examEnCicloActual);
       }
     }
 
-    // 4) Fallback: examResults (para exámenes rendidos online)
-    const exam = (state.exams || []).find(ex => {
-      if (ex.grupoId && ex.grupoId !== gid) return false;
-      let exTipo = ex.tipoExamen === 'online_workbook' ? 'online_homework' : (ex.tipoExamen || 'final_exam');
-      if (exTipo !== crit) return false;
-      return (ex.calendarEventId && col.id && ex.calendarEventId === col.id)
-          || (ex.fechaPublicacion === col.fecha);
-    });
-    if (exam) {
-      const res = state.examResults?.[exam.id]?.[studentCode];
-      if (res && res.nota !== undefined && res.nota !== null) {
-        return { id: idCanonico, nota: parseFloat(res.nota), origen: 'examen' };
-      }
-    }
+    // 4) Fallback: examResults, solo con vínculo inequívoco.
+const examenesGrupo = (state.exams || []).filter(ex =>
+  ex.grupoId === gid &&
+  (ex.tipoExamen === 'online_workbook'
+    ? 'online_homework'
+    : (ex.tipoExamen || 'final_exam')) === crit
+);
+
+const examPorEvento = col.id
+  ? examenesGrupo.find(ex => ex.calendarEventId === col.id)
+  : null;
+
+const examPorAsignacion = col.id
+  ? examenesGrupo.find(ex => {
+      if (!ex.assignmentId) return false;
+
+      return (state.assignments || []).some(a =>
+        a.id === ex.assignmentId &&
+        a.grupoId === gid &&
+        a.calendarEventId === col.id
+      );
+    })
+  : null;
+
+const exam = examPorEvento || examPorAsignacion || null;
+
+if (exam) {
+  const res = state.examResults?.[exam.id]?.[studentCode];
+
+  if (res && res.nota !== undefined && res.nota !== null) {
+    return {
+      id: idCanonico,
+      nota: parseFloat(res.nota),
+      origen: 'examen'
+    };
+  }
+}
 
     return null;
   };
@@ -28826,16 +28831,39 @@ window.saveStateRaw = function (s) {
     .replace(/[\u0300-\u036f]/g, '').replace(/^📝\s*/, '').replace(/[^a-z0-9]/g, '');
 
   function examParaColumna(gid, col) {
-    const cands = (state.exams || []).filter(ex =>
-      ex.grupoId === gid && normT(ex.tipoExamen || 'final_exam') === normT(col.tipo));
-    return cands.find(ex => ex.calendarEventId && ex.calendarEventId === col.id)
-        || cands.find(ex => {
-             const a = (state.assignments || []).find(x => x.id === ex.assignmentId);
-             return a && a.calendarEventId && a.calendarEventId === col.id;
-           })
-        || cands.find(ex => normN(ex.nombre) === normN(col.nombre))
-        || cands.find(ex => ex.fechaPublicacion === col.fecha);
-  }
+  if (!gid || !col || !col.id) return null;
+
+  const examenes = (state.exams || []).filter(ex =>
+    ex.grupoId === gid &&
+    normT(ex.tipoExamen || 'final_exam') === normT(col.tipo)
+  );
+
+  // 1. Prioridad absoluta: ID exacto del evento.
+  const porEvento = examenes.find(ex =>
+    ex.calendarEventId &&
+    ex.calendarEventId === col.id
+  );
+
+  if (porEvento) return porEvento;
+
+  // 2. Segunda opción: asignación vinculada al evento exacto.
+  const porAsignacion = examenes.find(ex => {
+    if (!ex.assignmentId) return false;
+
+    const asignacion = (state.assignments || []).find(a =>
+      a.id === ex.assignmentId &&
+      a.grupoId === gid &&
+      a.calendarEventId === col.id
+    );
+
+    return !!asignacion;
+  });
+
+  if (porAsignacion) return porAsignacion;
+
+  // 3. Sin vínculo inequívoco, no asociar ninguna nota.
+  return null;
+}
 
   // 1) Traer resultados de alumnos desde la nube (solo añade los que faltan)
   async function traerResultadosNube() {
