@@ -13409,7 +13409,13 @@ ${col.fecha === fechaLocalISO() ? `
 }
 
 document.getElementById('dAsisGrupo')?.addEventListener('change', async () => {
-  await sincronizarCalendarioDesdeNube();
+  const sincronizado = await sincronizarCalendarioDesdeNube();
+
+  if (!sincronizado) {
+    alert('No se pudo cargar la calendarización oficial. Inténtalo nuevamente.');
+    return;
+  }
+
   loadAsisFromCalendar();
 });
 
@@ -13455,20 +13461,42 @@ let notasCalColumns = [];   // ← declaración que faltaba
 
 async function sincronizarCalendarioDesdeNube() {
   try {
-    const { data, error } = await supabase.from('app_state').select('data').eq('id', 'main').maybeSingle();
-    if (error || !data || !data.data) return;
-    const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+    const { data, error } = await supabase
+      .from('app_state')
+      .select('data')
+      .eq('id', 'main')
+      .maybeSingle();
 
-        // Supabase es la fuente oficial: reemplazar datos locales por los remotos.
+    if (error) throw error;
+
+    if (!data || !data.data) {
+      throw new Error('No existe el estado oficial del calendario en Supabase.');
+    }
+
+    const remoto = typeof data.data === 'string'
+      ? JSON.parse(data.data)
+      : data.data;
+
     state.calendarEvents = remoto.calendarEvents || {};
     state.clasesPorGrupo = remoto.clasesPorGrupo || {};
+
+    return true;
+
   } catch (e) {
-    console.warn('No se pudo sincronizar el calendario:', e);
+    console.error('⛔ No se pudo cargar el calendario oficial:', e);
+    return false;
   }
 }
 document.getElementById('dNotasGrupo')?.addEventListener('change', async () => {
   notasEditMode = false;
-  await sincronizarCalendarioDesdeNube();
+
+  const sincronizado = await sincronizarCalendarioDesdeNube();
+
+  if (!sincronizado) {
+    alert('No se pudo cargar la calendarización oficial. Inténtalo nuevamente.');
+    return;
+  }
+
   loadNotasFromCalendar();
 });
 
@@ -18540,9 +18568,15 @@ try {
      return false;
 }
       const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-      state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
+            state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
       state.cobros = remoto.cobros || {};
-    } catch (e) { console.warn('refreshRCs:', e); }
+
+      return true;
+
+    } catch (e) {
+      console.error('⛔ No se pudieron cargar los Report Cards y Cobros oficiales:', e);
+      return false;
+    }
   }
 
   function findStudentSunatSafe(code) {
@@ -18597,7 +18631,13 @@ try {
     }
     window._alumnoVerificado = code;
 
-    await refreshRCsFromCloud();
+    const datosRCcargados = await refreshRCsFromCloud();
+
+    if (!datosRCcargados) {
+      alert('No se pudieron verificar los datos oficiales de calificaciones y cobros. Inténtalo nuevamente.');
+      return;
+    }
+
     if (window._alumnoVerificado !== code) return;
 
     const groups = typeof getStudentGroups === 'function' ? getStudentGroups(code) : [];
@@ -23702,13 +23742,18 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     nuevoBtn.addEventListener("click", async () => {
       if (nuevoBtn) { nuevoBtn.disabled = true; nuevoBtn.textContent = "⏳ Sincronizando..."; }
       try {
-        // 1. Primero guardamos lo que tengamos en memoria
-        if (typeof saveStateRaw === 'function') await saveStateRaw(state);
-        // 2. Luego traemos los datos frescos
-        if (typeof loadState === 'function') {
-          const fresh = await loadState();
-          if (fresh) state = fresh;
+                // Primero cargar el estado oficial desde Supabase.
+        if (typeof loadState !== 'function') {
+          throw new Error('No está disponible la carga oficial de Supabase.');
         }
+
+        const fresh = await loadState();
+
+        if (!fresh || !supabaseStateReady) {
+          throw new Error('No se pudo confirmar el estado oficial de Supabase.');
+        }
+
+        state = fresh;
         if (typeof renderAdminExams === 'function') renderAdminExams();
         alert("✅ Lista actualizada y sincronizada con la nube.");
       } catch (err) {
@@ -27866,8 +27911,14 @@ window.loadState = async function () {
     );
 
     const estadoValidado = backfillState(remote);
-    supabaseStateReady = true;
-    return estadoValidado;
+
+if (window.__antiResurrection) {
+  window.__antiResurrection.applyTombstones(estadoValidado);
+  window.__antiResurrection.updateSnapshot(estadoValidado);
+}
+
+supabaseStateReady = true;
+return estadoValidado;
 
   } catch (e) {
     console.error(
@@ -28388,8 +28439,17 @@ if (!data || !data.data) {
   const _sync = window.sincronizarCalendarioDesdeNube;
   if (typeof _sync === 'function') {
     window.sincronizarCalendarioDesdeNube = async function () {
-      await _sync.apply(this, arguments);
-      await traerResultadosNube();
+  await _sync.apply(this, arguments);
+
+  const resultadosCargados = await traerResultadosNube();
+
+  if (!resultadosCargados) {
+    console.error('⛔ Sincronización detenida: no se confirmaron los resultados oficiales.');
+    return false;
+  }
+
+  return true;
+};
     };
   }
 
@@ -28453,8 +28513,14 @@ if (!data || !data.data) {
     }
   }
 
-  function guardarBorrador() {
+    function guardarBorrador() {
+    if (!supabaseStateReady) {
+      console.warn('⛔ Borrador no guardado: Supabase aún no está disponible.');
+      return;
+    }
+
     if (!testActual || !currentStudentCode) return;
+
     const d = { answers: recogerRespuestas(), updatedAt: Date.now() };
     if (!state.examDrafts) state.examDrafts = {};
     if (!state.examDrafts[testActual.id]) state.examDrafts[testActual.id] = {};
