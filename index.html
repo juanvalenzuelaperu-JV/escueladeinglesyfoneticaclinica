@@ -6792,9 +6792,24 @@ const conservaNotaDocente =
   anterior.nota !== null &&
   anterior.nota !== '';
 
-// Vincular el resultado con el Registro Docente.
-if (testActual.assignmentId) {
- 
+// Registrar el resultado del intento y conservar
+// la nota oficial vigente si el docente la modificó.
+if (testActual.assignmentId && !conservaNotaDocente) {
+  state.grades[studentCode][testActual.assignmentId] = nota;
+}
+
+state.examResults[examId][studentCode] = {
+  ...(anterior || {}),
+  nota: conservaNotaDocente ? anterior.nota : nota,
+  correctas,
+  total,
+  sinResp: sinRespuesta,
+  fecha: new Date().toISOString().slice(0, 10),
+  intentos,
+  historial,
+  origen: 'portal_alumno'
+};
+
 // Vincular el resultado con el Registro Docente.
 if (testActual.assignmentId) {
   if (!state.gradesMeta) state.gradesMeta = {};
@@ -6813,8 +6828,6 @@ if (testActual.assignmentId) {
     };
   }
 }
-
-    state.examResults[examId][studentCode].origen = 'portal_alumno';
 
     // Resultado y eliminación del borrador en la misma escritura.
     if (state.examDrafts?.[examId]) {
