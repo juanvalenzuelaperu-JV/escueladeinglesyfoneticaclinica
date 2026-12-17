@@ -27932,6 +27932,7 @@ state.examResults[exam.id][code] = {
   'use strict';
   
 window.loadState = async function () {
+  supabaseStateReady = false;
   const sb = window.supabase;
 
   if (!sb || typeof sb.from !== 'function') {
@@ -28016,13 +28017,33 @@ if (window.__antiResurrection) {
 supabaseStateReady = true;
 return estadoValidado;
 
-  } catch (e) {
+    } catch (e) {
+    supabaseStateReady = false;
+
     console.error(
       '❌ Falló la carga oficial desde Supabase:',
       e
     );
 
     throw e;
+  }
+};
+// Evita consultas simultáneas en la última función activa.
+const _loadStateFinalOriginal = window.loadState;
+let _loadStateFinalInFlight = null;
+
+window.loadState = async function (...args) {
+  if (_loadStateFinalInFlight) {
+    return _loadStateFinalInFlight;
+  }
+
+  _loadStateFinalInFlight =
+    _loadStateFinalOriginal.apply(this, args);
+
+  try {
+    return await _loadStateFinalInFlight;
+  } finally {
+    _loadStateFinalInFlight = null;
   }
 };
 
