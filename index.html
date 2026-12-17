@@ -4110,7 +4110,7 @@ function backfillState(parsed) {
   if (parsed.letterhead === undefined) parsed.letterhead = "";
   if (parsed.founderPhoto === undefined) parsed.founderPhoto = "";
   if (!parsed.marketingPhotos) parsed.marketingPhotos = [];
-  if (!parsed.courses) parsed.courses = JSON.parse(JSON.stringify(DEFAULT_STATE.courses));
+  if (!Array.isArray(parsed.courses)) parsed.courses = [];
   if (!parsed.iconos) parsed.iconos = {};
   if (!parsed.oficinaImagenes) parsed.oficinaImagenes = { marketing: { sello: "", membrete: "" }, contabilidad: { sello: "", membrete: "" }, direccion: { sello: "", membrete: "" } };
   else {
@@ -4263,9 +4263,16 @@ async function saveStateRaw(s) {
 }
 let _saveDebounce = null;
 function saveState() {
+  if (!supabaseStateReady) {
+    console.warn('Guardado omitido: Supabase todavía no ha terminado de cargar los datos oficiales.');
+    return;
+  }
+
   refreshAll();
   if (_saveDebounce) clearTimeout(_saveDebounce);
-  _saveDebounce = setTimeout(() => { saveStateRaw(state).catch(err => console.error(err)); }, 300);
+  _saveDebounce = setTimeout(() => {
+    saveStateRaw(state).catch(err => console.error(err));
+  }, 300);
 }
 
 /* ============================================================
@@ -4915,7 +4922,13 @@ document.querySelectorAll(".modal-overlay").forEach(overlay => overlay.addEventL
 }));
 
 document.getElementById("loginFormAlumno").addEventListener("submit", (e) => {
-  e.preventDefault();
+    e.preventDefault();
+
+  if (!supabaseStateReady) {
+    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    return;
+  }
+
   const user = document.getElementById("userAlumno").value.trim().toUpperCase();
   const pass = document.getElementById("passAlumno").value;
   const error = document.getElementById("errorAlumno"); error.classList.remove("visible");
@@ -4925,7 +4938,13 @@ document.getElementById("loginFormAlumno").addEventListener("submit", (e) => {
   document.getElementById("modalAlumno").classList.remove("visible"); document.getElementById("userAlumno").value = ""; document.getElementById("passAlumno").value = ""; loginStudent(user);
 });
 document.getElementById("loginFormDocente").addEventListener("submit", (e) => {
-  e.preventDefault();
+    e.preventDefault();
+
+  if (!supabaseStateReady) {
+    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    return;
+  }
+
   const user = document.getElementById("userDocente").value.trim().toUpperCase();
   const pass = document.getElementById("passDocente").value;
   const error = document.getElementById("errorDocente"); error.classList.remove("visible");
@@ -4950,9 +4969,14 @@ document.getElementById("loginFormDocente").addEventListener("submit", (e) => {
   loginTeacher(user); 
 });
 document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
-  e.preventDefault();
+    e.preventDefault();
+
+  if (!supabaseStateReady) {
+    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    return;
+  }
+
   const code = document.getElementById("codigoTalento").value;
-  const error = document.getElementById("errorTalento"); error.classList.remove("visible");
   if (code.toUpperCase() === "JESUS" || code === TALENTO_CODE || code === ADMIN_CODE) {
     document.getElementById("modalTalento").classList.remove("visible");
     document.getElementById("codigoTalento").value = "";
@@ -5112,6 +5136,10 @@ function renderTeacherLegajo() {
 }
 
 function loginTalento() {
+   if (!supabaseStateReady) {
+    alert('Los datos oficiales de Supabase todavía no están disponibles. Inténtalo nuevamente.');
+    return;
+  }
   if (
     !state ||
     typeof state !== 'object' ||
@@ -12136,6 +12164,12 @@ let padreHijosSel = [];
 
 document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
   e.preventDefault();
+
+  if (!supabaseStateReady) {
+    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    return;
+  }
+
   e.stopPropagation();
   const userRaw = (document.getElementById('userPadre').value || '').trim();
   const user = userRaw.toUpperCase();
@@ -27978,6 +28012,12 @@ async function run() {
 
 window.saveStateRaw = function (s) {
   return new Promise((resolve, reject) => {
+
+    if (!supabaseStateReady) {
+      reject(new Error('Guardado bloqueado: Supabase todavía no ha terminado de cargar los datos oficiales.'));
+      return;
+    }
+
     const source = s && typeof s === 'object' ? s : state;
 
     let snapshot;
@@ -28629,8 +28669,12 @@ window.saveStateRaw = function (s) {
 
   // 2) Envolver el guardado
   const _save = window.saveStateRaw;
-  window.saveStateRaw = async function (s) {
-    if (s && typeof s === 'object') {
+window.saveStateRaw = async function (s) {
+  if (!supabaseStateReady) {
+    throw new Error('Guardado bloqueado: Supabase todavía no ha cargado los datos oficiales.');
+  }
+
+  if (s && typeof s === 'object') {
       if (!s.calendarEvents) s.calendarEvents = {};
 
       // 2a) ¿Faltan eventos sin que hayas confirmado un borrado?
