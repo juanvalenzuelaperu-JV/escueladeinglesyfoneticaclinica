@@ -30042,6 +30042,7 @@ while (!state && intentosCargaEstado < 600) {
   intentosCargaEstado++;
 }
 
+
 if (!state) {
   console.error(
     '❌ Control de desbloqueos no iniciado: el estado oficial no está disponible.'
@@ -30049,8 +30050,74 @@ if (!state) {
   return;
 }
 
+// ============================================================
+// RELOJ OFICIAL INSTITUCIONAL — SUPABASE
+// Zona horaria institucional: America/Lima
+// ============================================================
+
+let relojOficialBaseMs = null;
+let relojOficialBaseMono = null;
+
+async function sincronizarRelojOficial() {
+  try {
+    const { data, error } = await window.supabase.rpc(
+      'jv_hora_oficial'
+    );
+
+    if (error) throw error;
+
+    const instante = Date.parse(data);
+
+    if (!Number.isFinite(instante)) {
+      throw new Error('La hora recibida no es válida.');
+    }
+
+    relojOficialBaseMs = instante;
+    relojOficialBaseMono = performance.now();
+
+    console.log(
+      '🕒 Reloj institucional sincronizado:',
+      new Date(instante).toLocaleString('es-PE', {
+        timeZone: 'America/Lima',
+        dateStyle: 'short',
+        timeStyle: 'medium',
+        hour12: false
+      })
+    );
+
+    return true;
+
+  } catch (error) {
+    relojOficialBaseMs = null;
+    relojOficialBaseMono = null;
+
+    console.error(
+      '❌ No se pudo sincronizar el reloj institucional:',
+      error
+    );
+
+    return false;
+  }
+}
+
+function obtenerAhoraOficialMs() {
+  if (
+    relojOficialBaseMs === null ||
+    relojOficialBaseMono === null
+  ) {
+    return null;
+  }
+
+  return relojOficialBaseMs +
+    (performance.now() - relojOficialBaseMono);
+}
+
+// Sincronizar antes de activar el módulo.
+await sincronizarRelojOficial();
+
 // Activar el módulo solamente después de disponer del estado.
 window.__controlEventosExtemporaneosActivo = true;
+
 
 const TIPOS_EVALUACION = [
   'class_participation',
@@ -30082,14 +30149,42 @@ if (!Array.isArray(state.eventUnlockViolations)) {
   state.eventUnlockViolations = [];
 }
  
-  function fechaLocalISO() {
-    const d = new Date();
-    return [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, '0'),
-      String(d.getDate()).padStart(2, '0')
-    ].join('-');
-  }
+  
+function obtenerPartesHoraPeru() {
+  const ahora = obtenerAhoraOficialMs();
+
+  if (ahora === null) return null;
+
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date(ahora));
+
+  const valores = {};
+
+  partes.forEach(parte => {
+    if (parte.type !== 'literal') {
+      valores[parte.type] = parte.value;
+    }
+  });
+
+  return valores;
+}
+
+function fechaLocalISO() {
+  const p = obtenerPartesHoraPeru();
+
+  if (!p) return '';
+
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 
   window.fechaLocalISO = fechaLocalISO;
 
@@ -30517,15 +30612,41 @@ const autorizacionesDocente = Array.isArray(registrosNotificacion)
   };
 }
 
-  function obtenerMinutosActuales() {
-    const d = new Date();
-    return d.getHours() * 60 + d.getMinutes();
-  }
+function obtenerMinutosActuales() {
+  const p = obtenerPartesHoraPeru();
+
+  if (!p) return null;
+
+  return Number(p.hour) * 60 + Number(p.minute);
+}
 
 function buscarDesbloqueo(gid, fecha, tipo, eventId) {
-  const ahora = Date.now();
+  const ahora = obtenerAhoraOficialMs();
+
+  // Si no hay reloj oficial, no conceder autorizaciones.
+  if (ahora === null) return null;
 
   return (state.eventUnlocks || []).find(u => {
+    if (
+      u.grupoId !== gid ||
+      u.fecha !== fecha ||
+      u.tipo !== tipo
+    ) {
+      return false;
+    }
+
+    // Las evaluaciones deben coincidir con su ID exacto.
+    // La asistencia utiliza eventId vacío.
+    if ((u.eventId || '') !== (eventId || '')) {
+      return false;
+    }
+
+    const vencimiento = new Date(u.expiresAt).getTime();
+
+    return Number.isFinite(vencimiento) && vencimiento > ahora;
+  });
+}
+
     if (
       u.grupoId !== gid ||
       u.fecha !== fecha ||
@@ -30600,7 +30721,15 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
 
     const actual = obtenerMinutosActuales();
 
-    if (actual < horario.inicio) {
+// Sin reloj institucional, nunca permitir modificaciones.
+if (actual === null) {
+  return {
+    permitido: false,
+    motivo: 'No se pudo consultar el reloj institucional.'
+  };
+}
+
+if (actual < horario.inicio) {
       return {
         permitido: false,
         motivo: 'El horario de la clase todavía no ha comenzado.'
@@ -30647,7 +30776,8 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: true
+        hour12: true,
+timeZone: 'America/Lima'
       });
 
       aviso.style.whiteSpace = 'pre-line';
@@ -30686,7 +30816,8 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: true
+        hour12: true,
+timeZone: 'America/Lima'
       });
 
       aviso.style.whiteSpace = 'pre-line';
@@ -30764,8 +30895,67 @@ function formatearCuentaRegresiva(ms) {
     .join(':');
 }
 
+ 
+function convertirHorarioPeruAInstante(fecha, hora) {
+  if (!fecha || !hora) return null;
+
+  const partesFecha = String(fecha).match(
+    /^(\d{4})-(\d{2})-(\d{2})$/
+  );
+
+  const partesHora = String(hora).match(
+    /^(\d{1,2}):(\d{2})$/
+  );
+
+  if (!partesFecha || !partesHora) return null;
+
+  const anio = Number(partesFecha[1]);
+  const mes = Number(partesFecha[2]);
+  const dia = Number(partesFecha[3]);
+  const horas = Number(partesHora[1]);
+  const minutos = Number(partesHora[2]);
+
+  if (
+    mes < 1 || mes > 12 ||
+    dia < 1 || dia > 31 ||
+    horas < 0 || horas > 23 ||
+    minutos < 0 || minutos > 59
+  ) {
+    return null;
+  }
+
+  // Perú utiliza UTC-5.
+  const instante = Date.UTC(
+    anio,
+    mes - 1,
+    dia,
+    horas + 5,
+    minutos
+  );
+
+  const comprobacion = new Date(instante);
+
+  if (
+    comprobacion.getUTCFullYear() !== anio ||
+    comprobacion.getUTCMonth() !== mes - 1 ||
+    comprobacion.getUTCDate() !== dia
+  ) {
+    return null;
+  }
+
+  return instante;
+}
+
+
 function obtenerEstadoContador(gid, fecha, tipo, eventId) {
-  const ahora = Date.now();
+  const ahora = obtenerAhoraOficialMs();
+
+  if (ahora === null) {
+    return {
+      estado: 'bloqueado',
+      texto: 'Esperando sincronización del reloj institucional'
+    };
+  }
 
   // 1. Prioridad: desbloqueo administrativo.
   const desbloqueo = buscarDesbloqueo(
@@ -30801,17 +30991,26 @@ function obtenerEstadoContador(gid, fecha, tipo, eventId) {
     return { estado: 'bloqueado', texto: 'Horario no válido' };
   }
 
-  // 3. Construir inicio y fin usando la fecha calendarizada.
-  const inicio = new Date(
-    `${fecha}T${horario.horaInicio}:00`
-  ).getTime();
+  // 3. Convertir inicio y fin desde la hora institucional peruana.
+  const inicio = convertirHorarioPeruAInstante(
+    fecha,
+    horario.horaInicio
+  );
 
-  const fin = new Date(
-    `${fecha}T${horario.horaFin}:00`
-  ).getTime();
+  const fin = convertirHorarioPeruAInstante(
+    fecha,
+    horario.horaFin
+  );
 
-  if (!Number.isFinite(inicio) || !Number.isFinite(fin)) {
-    return { estado: 'bloqueado', texto: 'Fecha u horario no válido' };
+  if (
+    inicio === null ||
+    fin === null ||
+    fin <= inicio
+  ) {
+    return {
+      estado: 'bloqueado',
+      texto: 'Fecha u horario no válido'
+    };
   }
 
   // 4. Antes del inicio.
@@ -30838,6 +31037,7 @@ function obtenerEstadoContador(gid, fecha, tipo, eventId) {
     texto: 'Plazo terminado'
   };
 }
+
 
 function actualizarContadoresHorario() {
   const gidNotas = document.getElementById('dNotasGrupo')?.value;
@@ -30952,21 +31152,24 @@ function actualizarContadoresHorario() {
   }
 
   
+
 function obtenerLimitePresente(gid, fecha) {
   const grupo = obtenerGrupo(gid);
   const horario = obtenerHorario(grupo);
 
   if (!horario) return null;
 
-  const inicio = new Date(
-    `${fecha}T${horario.horaInicio}:00`
-  ).getTime();
+  const inicio = convertirHorarioPeruAInstante(
+    fecha,
+    horario.horaInicio
+  );
 
-  if (!Number.isFinite(inicio)) return null;
+  if (inicio === null) return null;
 
   // Presente solo durante los primeros 5 minutos.
   return inicio + (5 * 60 * 1000);
 }
+
 function alumnoTieneNotaEnColumna(gid, col, indice, codigo) {
   const asgId = notasAsgId(gid, col, indice);
   const valor = state.grades?.[codigo]?.[asgId];
@@ -30995,9 +31198,17 @@ function aplicarBloqueosAsistencia() {
 
   asisCalColumns.forEach((col, i) => {
     const estado = comprobarAsistencia(gid, col.fecha);
-    const limitePresente = obtenerLimitePresente(gid, col.fecha);
-    const plazoVencido = limitePresente !== null &&
-      Date.now() >= limitePresente;
+    
+const limitePresente = obtenerLimitePresente(gid, col.fecha);
+const ahoraOficial = obtenerAhoraOficialMs();
+
+const plazoVencido =
+  ahoraOficial === null ||
+  (
+    limitePresente !== null &&
+    ahoraOficial >= limitePresente
+  );
+
 
     document.querySelectorAll(
       `[data-asis-cl="${i + 1}"]`
@@ -32804,26 +33015,42 @@ function actualizarSeleccionDesbloqueo() {
     });
   }
 
-  function obtenerEstadoAutorizacion(registro) {
-    const vencimiento = new Date(registro.expiresAt).getTime();
-    const completado = autorizacionTieneCambiosGuardados(registro);
+ function obtenerEstadoAutorizacion(registro) {
+  const ahora = obtenerAhoraOficialMs();
 
-    if (completado) {
-      return {
-        clave: Number.isFinite(vencimiento) && vencimiento < Date.now()
-          ? 'vencido_completado'
-          : 'completado',
-        completado: true
-      };
-    }
-
+  if (ahora === null) {
     return {
-      clave: Number.isFinite(vencimiento) && vencimiento > Date.now()
-        ? 'plazo_vigente'
-        : 'pendiente_vencido',
+      clave: 'reloj_no_disponible',
       completado: false
     };
   }
+
+  const vencimiento = new Date(registro.expiresAt).getTime();
+  const completado = autorizacionTieneCambiosGuardados(registro);
+
+  if (!Number.isFinite(vencimiento)) {
+    return {
+      clave: 'fecha_invalida',
+      completado
+    };
+  }
+
+  if (completado) {
+    return {
+      clave: vencimiento < ahora
+        ? 'vencido_completado'
+        : 'completado',
+      completado: true
+    };
+  }
+
+  return {
+    clave: vencimiento > ahora
+      ? 'plazo_vigente'
+      : 'pendiente_vencido',
+    completado: false
+  };
+}
    function obtenerUltimasAutorizacionesPorEvento() {
     const ultimas = new Map();
 
@@ -32855,6 +33082,14 @@ function actualizarSeleccionDesbloqueo() {
     return [...ultimas.values()];
     }
     async function registrarIncumplimientosAutorizaciones() {
+     const ahora = obtenerAhoraOficialMs();
+
+if (ahora === null) {
+  console.warn(
+    '⏳ No se revisarán vencimientos: reloj institucional no disponible.'
+  );
+  return;
+}
     if (!Array.isArray(state.eventUnlockViolations)) {
       state.eventUnlockViolations = [];
     }
@@ -32872,7 +33107,7 @@ function actualizarSeleccionDesbloqueo() {
       // No registrar fechas inválidas ni plazos todavía vigentes.
       if (
         !Number.isFinite(vencimiento) ||
-        vencimiento > Date.now()
+        vencimiento > ahora
       ) return;
 
       // No generar incumplimientos de eventos que ya no existen.
@@ -32902,7 +33137,7 @@ function actualizarSeleccionDesbloqueo() {
           datos.grupo?.teacherName ||
           'Docente responsable',
         vencioEn: registro.expiresAt,
-        detectadoEn: new Date().toISOString(),
+        detectadoEn: new Date(ahora).toISOString(),
         estado: 'pendiente'
       });
     });
