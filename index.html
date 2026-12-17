@@ -6620,8 +6620,8 @@ if (exam.tipoExamen === "readers") {
   // Se activa al pulsar "Show questions"
   destinoPreguntas.addEventListener("readerShow", () => { idx = 0; mostrarPregunta(); });
 
-  // Al enviar, mostrar todas para que el alumno vea sus aciertos y errores
-  document.getElementById("runnerFormA").addEventListener("submit", () => {
+    // Mostrar todas las preguntas únicamente después de confirmar el envío.
+  document.getElementById("runnerFormA").addEventListener("jv:examen-confirmado", () => {
     items.forEach(el => { el.style.display = ""; });
     nav.style.display = "none";
   }, { once: true });
@@ -6740,7 +6740,9 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
       : `❌ <strong>Desaprobado</strong>`;
 
     document.getElementById("testResultadoA").classList.add("visible");
-
+    document.getElementById("runnerFormA").dispatchEvent(
+  new Event('jv:examen-confirmado', { bubbles: true })
+);
     console.log('✅ Examen y eliminación del borrador confirmados en Supabase.');
 
   } catch (error) {
@@ -6755,6 +6757,7 @@ document.getElementById("runnerFormA").addEventListener("submit", async (e) => {
     form.dataset.enviando = '0';
 
     console.error('⛔ No se pudo confirmar el envío del examen:', error);
+   form.dispatchEvent(new Event('jv:examen-error'));
 
     alert(
       'No se pudo confirmar el envío en Supabase. ' +
@@ -24561,7 +24564,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     if (form.dataset.portalMarkerAttached === '1') return;
     form.dataset.portalMarkerAttached = '1';
 
-    form.addEventListener('submit', function () {
+    form.addEventListener('jv:examen-confirmado', function () {
       // El handler original corre primero (bubble). Esperamos 150ms extra por seguridad.
       setTimeout(function () {
         if (typeof testActual === 'undefined' || !testActual) return;
@@ -24921,12 +24924,14 @@ aplicados++;
   };
 
   // ─── Re-render automático cuando el alumno envía un examen ───
-  document.addEventListener('submit', function (e) {
-    if (!e.target || e.target.id !== 'runnerFormA') return;
-    setTimeout(function () {
-      try { renderStudentCalificaciones(); } catch (err) { console.warn(err); }
-    }, 400);
-  }, true);
+  // ─── Re-render solo después de confirmar el examen en Supabase ───
+document.addEventListener('jv:examen-confirmado', function () {
+  try {
+    renderStudentCalificaciones();
+  } catch (err) {
+    console.warn('No se pudo actualizar la Ruta de Aprendizaje:', err);
+  }
+});
 
   // ─── Botón "Volver a la lista" → re-render ───
   document.addEventListener('click', function (e) {
@@ -29061,10 +29066,13 @@ const resultadosCargados = await traerResultadosNube();
     };
   }
 
-  // Al enviar, ocultar la barra
-  document.getElementById('runnerFormA')?.addEventListener('submit', () => {
-    document.getElementById('barraAutoguardado')?.remove();
-  });
+  // Ocultar la barra únicamente después de confirmar el envío en Supabase.
+document.getElementById('runnerFormA')?.addEventListener('jv:examen-confirmado', () => {
+  document.getElementById('barraAutoguardado')?.remove();
+}, { once: true });
+ document.getElementById('runnerFormA')?.addEventListener('jv:examen-error', () => {
+  mostrar('⚠️ No se pudo confirmar el envío en Supabase. Tus respuestas se conservan.', '#dc2626');
+});
 
   console.log('✅ Indicador de autoguardado activo.');
 })();
