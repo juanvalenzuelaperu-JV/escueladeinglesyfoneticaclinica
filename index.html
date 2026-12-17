@@ -24889,11 +24889,16 @@ aplicados++;
   const _origSync = window.sincronizarCalendarioDesdeNube;
   if (typeof _origSync === 'function') {
     window.sincronizarCalendarioDesdeNube = async function () {
-      const tombEv = state._deletedEventIds || {};
+            const tombEv = state._deletedEventIds || {};
       const tombAsg = state._deletedAsgIds || {};
 
-      // Ejecutamos el UNION original
-      await _origSync.apply(this, arguments);
+      // Ejecutamos la sincronización oficial y comprobamos su resultado.
+      const sincronizado = await _origSync.apply(this, arguments);
+
+      if (!sincronizado) {
+        console.error('⛔ La sincronización del calendario no fue confirmada.');
+        return false;
+      }
 
       // Purga de fantasmas que el UNION pudo traer
       let purged = 0;
@@ -24910,6 +24915,7 @@ aplicados++;
         purged += antes - state.assignments.length;
       }
       if (purged) console.log(`🛡️ Sync bloqueó ${purged} fantasma(s)`);
+      return true;
     };
     console.log('✅ sincronizarCalendarioDesdeNube envuelto');
   }
@@ -28439,9 +28445,14 @@ if (!data || !data.data) {
   const _sync = window.sincronizarCalendarioDesdeNube;
   if (typeof _sync === 'function') {
     window.sincronizarCalendarioDesdeNube = async function () {
-  await _sync.apply(this, arguments);
+  const calendarioSincronizado = await _sync.apply(this, arguments);
 
-  const resultadosCargados = await traerResultadosNube();
+if (!calendarioSincronizado) {
+  console.error('⛔ Sincronización detenida: no se confirmó la carga del calendario.');
+  return false;
+}
+
+const resultadosCargados = await traerResultadosNube();
 
   if (!resultadosCargados) {
     console.error('⛔ Sincronización detenida: no se confirmaron los resultados oficiales.');
