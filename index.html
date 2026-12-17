@@ -24583,63 +24583,9 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   'use strict';
   console.log('🔗 Conectando envío de examen → Registro Docente...');
 
-  // ─── 1. Inicializar meta en el estado ───
-  function ensureMeta() {
-    if (typeof state === 'undefined' || !state) return null;
-    if (!state.gradesMeta) state.gradesMeta = {};
-    return state.gradesMeta;
-  }
-
-  // ─── 2. Escuchar el submit del alumno ───
-  function setupSubmitListener() {
-    const form = document.getElementById('runnerFormA');
-    if (!form) { setTimeout(setupSubmitListener, 500); return; }
-    if (form.dataset.portalMarkerAttached === '1') return;
-    form.dataset.portalMarkerAttached = '1';
-
-    form.addEventListener('jv:examen-confirmado', function () {
-      // El handler original corre primero (bubble). Esperamos 150ms extra por seguridad.
-      setTimeout(function () {
-        if (typeof testActual === 'undefined' || !testActual) return;
-        if (typeof currentStudentCode === 'undefined' || !currentStudentCode) return;
-        if (!testActual.assignmentId) {
-          console.warn('⚠️ Examen sin assignmentId: no se puede vincular al registro docente.');
-          return;
-        }
-
-        const meta = ensureMeta();
-        if (!meta) return;
-        if (!meta[currentStudentCode]) meta[currentStudentCode] = {};
-
-        const notaGuardada = state.grades &&
-          state.grades[currentStudentCode] &&
-          state.grades[currentStudentCode][testActual.assignmentId];
-
-        meta[currentStudentCode][testActual.assignmentId] = {
-          origen: 'portal_alumno',
-          valorOriginal: notaGuardada,
-          fecha: new Date().toISOString(),
-          examenNombre: testActual.nombre || 'Examen',
-          examenId: testActual.id
-        };
-
-        // Marcar también en examResults
-        if (state.examResults && state.examResults[testActual.id] && state.examResults[testActual.id][currentStudentCode]) {
-          state.examResults[testActual.id][currentStudentCode].origen = 'portal_alumno';
-        }
-
-        if (typeof saveState === 'function') saveState();
-
-        console.log('✅ Nota marcada como subida desde el Portal del Alumno:', {
-          asignacion: testActual.assignmentId,
-          nota: notaGuardada,
-          examen: testActual.nombre
-        });
-      }, 150);
-    });
-  }
-  setupSubmitListener();
-
+    // La vinculación con el Registro Docente y el origen
+  // del examen se guardan en el envío atómico de runnerFormA.
+ 
   // ─── 3. Patch del registro de notas del docente ───
   function patchTeacherTable() {
     const orig = window.buildNotasTableFromCalendar;
