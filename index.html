@@ -32752,12 +32752,33 @@ function actualizarSeleccionDesbloqueo() {
       return;
     }
 
-    const vence = new Date(vencimiento);
+    // Obtener la hora oficial del servidor Supabase.
+const ahoraOficial = obtenerAhoraOficialMs();
 
-    if (isNaN(vence.getTime()) || vence.getTime() <= Date.now()) {
-      alert('El nuevo límite debe ser una fecha y hora futura.');
-      return;
-    }
+if (ahoraOficial === null) {
+  alert(
+    'No se puede conceder el desbloqueo: ' +
+    'el reloj institucional no está disponible.'
+  );
+  return;
+}
+
+// Interpretar el vencimiento exclusivamente en hora de Perú.
+const instanteVencimiento = convertirHorarioPeruAInstante(
+  vencimiento.slice(0, 10),
+  vencimiento.slice(11, 16)
+);
+
+if (
+  instanteVencimiento === null ||
+  instanteVencimiento <= ahoraOficial
+) {
+  alert('El nuevo límite debe ser una fecha y hora futura.');
+  return;
+}
+
+// Mantener el objeto Date para guardar expiresAt en formato ISO.
+const vence = new Date(instanteVencimiento);
 
     if (!motivo) {
       alert('Escribe el motivo del desbloqueo.');
@@ -32769,7 +32790,7 @@ function actualizarSeleccionDesbloqueo() {
       window.currentUserCode ||
       'Coordinación Académica';
 
-    const ahora = new Date().toISOString();
+    const ahora = new Date(ahoraOficial).toISOString();
 
    
     // Crear una autorización independiente por cada evento.
