@@ -29017,10 +29017,13 @@ if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
   'use strict';
 
   let timerNube = null;
- };
 
   function hora() {
-    return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date().toLocaleTimeString('es-PE',  { 
+   hour: '2-digit',
+   minute: '2-digit',
+   second: '2-digit'
+   });
   }
 
   function crearBarra() {
