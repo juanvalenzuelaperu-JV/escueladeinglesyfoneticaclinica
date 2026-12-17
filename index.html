@@ -4245,12 +4245,32 @@ supabaseStateReady = true;
 return estadoValidado;
 
 
-    } catch (e) {
+      } catch (e) {
     supabaseStateReady = false;
     console.error('❌ No se pudo cargar el estado oficial desde Supabase:', e);
     throw e;
   }
 }
+
+// Evita consultas simultáneas duplicadas a Supabase.
+const _loadStateOriginalSingleFlight = loadState;
+let _loadStateInFlight = null;
+
+loadState = async function (...args) {
+  if (_loadStateInFlight) {
+    return _loadStateInFlight;
+  }
+
+  _loadStateInFlight = _loadStateOriginalSingleFlight.apply(this, args);
+
+  try {
+    return await _loadStateInFlight;
+  } finally {
+    _loadStateInFlight = null;
+  }
+};
+
+window.loadState = loadState;
 
 async function saveStateRaw(s) {
   if (!s || typeof s !== 'object') {
