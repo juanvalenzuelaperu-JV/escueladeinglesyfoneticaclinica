@@ -4165,6 +4165,8 @@ function backfillState(parsed) {
 }
 
 async function loadState() {
+  supabaseStateReady = false;
+
   const sb = window.supabase;
 
   if (!sb || typeof sb.from !== 'function') {
@@ -4243,7 +4245,8 @@ supabaseStateReady = true;
 return estadoValidado;
 
 
-  } catch (e) {
+    } catch (e) {
+    supabaseStateReady = false;
     console.error('❌ No se pudo cargar el estado oficial desde Supabase:', e);
     throw e;
   }
