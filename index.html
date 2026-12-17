@@ -6780,27 +6780,24 @@ if (testActual.assignmentId) {
       intentos,
       historial
     };
-       // Vincular el resultado con el Registro Docente
-    if (testActual.assignmentId) {
-      if (!state.gradesMeta) state.gradesMeta = {};
-      if (!state.gradesMeta[studentCode]) {
-        state.gradesMeta[studentCode] = {};
-      }
+       // Vincular el resultado con el Registro Docente.
+if (testActual.assignmentId) {
+  if (!state.gradesMeta) state.gradesMeta = {};
+  if (!state.gradesMeta[studentCode]) {
+    state.gradesMeta[studentCode] = {};
+  }
 
-      if (!state.gradesMeta[studentCode][testActual.assignmentId]) {
-  state.gradesMeta[studentCode][testActual.assignmentId] = {
-    origen: 'portal_alumno',
-    valorOriginal: valorPrevioRegistro,
-    fecha: new Date().toISOString(),
-    examenNombre: testActual.nombre || 'Examen',
-    examenId: examId
-  };
+  // Conservar los metadatos originales si ya existen.
+  if (!state.gradesMeta[studentCode][testActual.assignmentId]) {
+    state.gradesMeta[studentCode][testActual.assignmentId] = {
+      origen: 'portal_alumno',
+      valorOriginal: valorPrevioRegistro,
+      fecha: new Date().toISOString(),
+      examenNombre: testActual.nombre || 'Examen',
+      examenId: examId
+    };
+  }
 }
-        fecha: new Date().toISOString(),
-        examenNombre: testActual.nombre || 'Examen',
-        examenId: examId
-      };
-    }
 
     state.examResults[examId][studentCode].origen = 'portal_alumno';
 
