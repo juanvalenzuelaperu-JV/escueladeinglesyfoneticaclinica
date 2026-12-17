@@ -28846,6 +28846,10 @@ const resultadosCargados = await traerResultadosNube();
 
   const KEY = (code, examId) => `jv_draft_${code}_${examId}`;
   let timerNube = null;
+ window.cancelarBorradorPendiente = function () {
+  clearTimeout(timerNube);
+  timerNube = null;
+};
 
     function leerBorrador(examId) {
     const code = currentStudentCode;
@@ -29013,10 +29017,7 @@ if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
   'use strict';
 
   let timerNube = null;
- window.cancelarBorradorPendiente = function () {
-  clearTimeout(timerNube);
-  timerNube = null;
-};
+ };
 
   function hora() {
     return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
