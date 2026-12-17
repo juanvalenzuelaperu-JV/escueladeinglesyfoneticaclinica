@@ -6880,6 +6880,10 @@ if (testActual.assignmentId) {
   }
 });
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
+
+  // Liberar el formulario para un posible segundo intento.
+  document.getElementById("runnerFormA").dataset.enviando = '0';
+
   const eraReader = testActual && testActual.tipoExamen === "readers";
 
   document.getElementById("studentExamRunner").classList.remove("visible");
@@ -29095,9 +29099,12 @@ function subirNube() {
     }
   })();
 
-  return subidaBorradorEnCurso.finally(() => {
+    const tareaFinalizada = subidaBorradorEnCurso.finally(() => {
     subidaBorradorEnCurso = null;
   });
+
+  subidaBorradorEnCurso = tareaFinalizada;
+  return tareaFinalizada;
 }
 
     function guardarBorrador() {
