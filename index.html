@@ -6700,11 +6700,13 @@ if (!resultadoPrevio && testActual.assignmentId) {
     state.grades?.[currentStudentCode]?.[testActual.assignmentId];
 
   if (notaAnterior !== undefined && notaAnterior !== null && notaAnterior !== '') {
-    resultadoPrevio = {
-      nota: notaAnterior,
-      intentos: 1,
-      historial: []
-    };
+   resultadoPrevio = {
+  nota: notaAnterior,
+  intentos: 1,
+  historial: [
+    { nota: notaAnterior }
+  ]
+};
   }
 }
 
