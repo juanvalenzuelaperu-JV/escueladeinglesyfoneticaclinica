@@ -30159,11 +30159,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Activar el módulo solamente después de disponer del estado.
-window.__controlEventosExtemporaneosActivo = true;
- delete window.__controlEventosExtemporaneosInicializando;
-
-
 const TIPOS_EVALUACION = [
   'class_participation',
   'speaking',
@@ -35310,6 +35305,9 @@ document.addEventListener('visibilitychange', async () => {
   }, 1200);
 
   console.log('✅ Control de horarios y desbloqueos extemporáneos activado.');
+ // Confirmar que la inicialización terminó correctamente.
+  window.__controlEventosExtemporaneosActivo = true;
+  delete window.__controlEventosExtemporaneosInicializando;
 
 })().catch(error => {
   delete window.__controlEventosExtemporaneosInicializando;
