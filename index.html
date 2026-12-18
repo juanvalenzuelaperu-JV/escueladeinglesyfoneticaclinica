@@ -29908,7 +29908,6 @@ if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
     if (typeof notasSyncBotones === 'function' && nuevo !== 'ninguna') notasSyncBotones();
   }
 
-
 function reiniciarRango() {
   const sel = $('dNotasRango');
   const gid = $('dNotasGrupo')?.value || '';
@@ -29920,24 +29919,35 @@ function reiniciarRango() {
     return;
   }
 
-  // Obtener el inicio del ciclo del grupo
+  // Consultar la fecha institucional de Perú.
+  const fechaOficial =
+    typeof window.fechaLocalISO === 'function'
+      ? window.fechaLocalISO()
+      : '';
+
+  // Sin reloj institucional, no seleccionar una semana incorrecta.
+  if (!fechaOficial) {
+    sel.value = 'ninguna';
+    rangoPrevio = 'ninguna';
+    aplicarRango();
+
+    console.warn(
+      'No se pudo determinar la semana actual: reloj institucional no disponible.'
+    );
+    return;
+  }
+
+  // Obtener el inicio del ciclo del grupo.
   const { ini } = inicioCiclo(gid, []);
 
-  // Determinar la semana actual del ciclo
+  // Determinar la semana actual según la fecha de Perú.
   let semanaActual = ini
-    ? semanaDe(
-    (() => {
-      const h = new Date();
-      return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
-    })(),
-    ini
-  )
+    ? semanaDe(fechaOficial, ini)
     : 1;
 
-  // Mantener la selección dentro de las semanas disponibles
+  // Mantener la selección dentro de las semanas disponibles.
   semanaActual = Math.max(1, Math.min(4, semanaActual || 1));
 
-  // Seleccionar automáticamente la semana actual
   sel.value = String(semanaActual);
   rangoPrevio = String(semanaActual);
 
@@ -30655,26 +30665,6 @@ function buscarDesbloqueo(gid, fecha, tipo, eventId) {
   if (ahora === null) return null;
 
   return (state.eventUnlocks || []).find(u => {
-    if (
-      u.grupoId !== gid ||
-      u.fecha !== fecha ||
-      u.tipo !== tipo
-    ) {
-      return false;
-    }
-
-    // Las evaluaciones deben coincidir con su ID exacto.
-    // La asistencia utiliza eventId vacío.
-    if ((u.eventId || '') !== (eventId || '')) {
-      return false;
-    }
-
-    const vencimiento = new Date(u.expiresAt).getTime();
-
-    return Number.isFinite(vencimiento) && vencimiento > ahora;
-  });
-}
-
     if (
       u.grupoId !== gid ||
       u.fecha !== fecha ||
@@ -33783,12 +33773,16 @@ cont.appendChild(tarjeta);
     const fechaEvento =
       formatearFechaEventoAutorizacion(registro.fecha);
 
-    const fechaEmision =
-      new Date().toLocaleDateString('es-PE', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric'
-      });
+    const ahoraOficial = obtenerAhoraOficialMs();
+
+const fechaEmision = ahoraOficial === null
+  ? 'Fecha institucional no disponible'
+  : new Date(ahoraOficial).toLocaleDateString('es-PE', {
+      timeZone: 'America/Lima',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
 
     return [
       'ESCUELA DE INGLÉS Y FONÉTICA CLÍNICA JOTAVALENZUELA',
@@ -34125,11 +34119,27 @@ async function registrarMemoAutorizacion(registro) {
     return null;
   }
 
-  const ahora = new Date();
-  const anio = ahora.getFullYear();
+  // Utilizar exclusivamente el reloj institucional de Supabase.
+const ahoraOficial = obtenerAhoraOficialMs();
 
-  const numero = generarNumeroMemoAcademico(anio);
-  const contenido = construirTextoMemoAutorizacion(registro);
+if (ahoraOficial === null) {
+  alert(
+    'No se puede emitir el memorando: ' +
+    'el reloj institucional no está disponible.'
+  );
+  return null;
+}
+
+const ahora = new Date(ahoraOficial);
+const anio = Number(
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric'
+  }).format(ahora)
+);
+
+const numero = generarNumeroMemoAcademico(anio);
+const contenido = construirTextoMemoAutorizacion(registro);
 
   const memo = {
     id: 'memo_' + registro.autorizacionId,
