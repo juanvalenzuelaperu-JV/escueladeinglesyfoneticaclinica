@@ -30057,8 +30057,15 @@ if (!state) {
 
 let relojOficialBaseMs = null;
 let relojOficialBaseMono = null;
+let sincronizacionRelojEnCurso = false;
 
 async function sincronizarRelojOficial() {
+
+  // Evitar consultas simultáneas.
+  if (sincronizacionRelojEnCurso) return false;
+
+  sincronizacionRelojEnCurso = true;
+
   try {
     const { data, error } = await window.supabase.rpc(
       'jv_hora_oficial'
@@ -30097,9 +30104,11 @@ async function sincronizarRelojOficial() {
     );
 
     return false;
+
+  } finally {
+    sincronizacionRelojEnCurso = false;
   }
 }
-
 function obtenerAhoraOficialMs() {
   if (
     relojOficialBaseMs === null ||
@@ -30113,7 +30122,21 @@ function obtenerAhoraOficialMs() {
 }
 
 // Sincronizar antes de activar el módulo.
+
+ // Sincronizar antes de activar el módulo.
 await sincronizarRelojOficial();
+
+// Recalibrar el reloj institucional cada 5 minutos.
+setInterval(() => {
+  sincronizarRelojOficial();
+}, 5 * 60 * 1000);
+
+// Recalibrar al regresar a la pestaña.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    sincronizarRelojOficial();
+  }
+});
 
 // Activar el módulo solamente después de disponer del estado.
 window.__controlEventosExtemporaneosActivo = true;
@@ -30237,34 +30260,39 @@ function fechaLocalISO() {
   }
 
   function formatearFechaEventoAutorizacion(fecha) {
-    if (!fecha) return '—';
+  if (!fecha) return '—';
 
-    const valor = String(fecha);
-    const fechaLocal = new Date(
-      /^\d{4}-\d{2}-\d{2}$/.test(valor)
-        ? valor + 'T00:00:00'
-        : valor
-    );
+  const valor = String(fecha);
 
-    return Number.isNaN(fechaLocal.getTime())
-      ? valor
-      : fechaLocal.toLocaleDateString('es-PE');
+  // Las fechas sin hora representan un día calendario de Perú.
+  const fechaInterpretada = /^\d{4}-\d{2}-\d{2}$/.test(valor)
+    ? new Date(valor + 'T12:00:00Z')
+    : new Date(valor);
+
+  if (Number.isNaN(fechaInterpretada.getTime())) {
+    return valor;
   }
+
+  return fechaInterpretada.toLocaleDateString('es-PE', {
+    timeZone: 'America/Lima'
+  });
+}
 
   function formatearVencimientoAutorizacion(fecha) {
-    const vencimiento = new Date(fecha);
+  const vencimiento = new Date(fecha);
 
-    if (Number.isNaN(vencimiento.getTime())) return '—';
+  if (Number.isNaN(vencimiento.getTime())) return '—';
 
-    return vencimiento.toLocaleString('es-PE', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    });
-  }
+  return vencimiento.toLocaleString('es-PE', {
+    timeZone: 'America/Lima',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
 
 
 function mostrarConfirmacionDesbloqueo(registros) {
@@ -35222,6 +35250,25 @@ function refrescarControles() {
 
   // El vencimiento se verifica continuamente.
   setInterval(refrescarControles, 30000);
+ // Resincronizar con Supabase cada 5 minutos.
+setInterval(async () => {
+  const sincronizado = await sincronizarRelojOficial();
+
+  if (sincronizado) {
+    refrescarControles();
+  }
+}, 5 * 60 * 1000);
+
+// Resincronizar cuando el docente regrese a la pestaña.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+
+  const sincronizado = await sincronizarRelojOficial();
+
+  if (sincronizado) {
+    refrescarControles();
+  }
+});
  
   // Actualización en tiempo real de contadores y bloqueos.
   // No reconstruye el historial administrativo cada segundo.
