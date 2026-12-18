@@ -2753,7 +2753,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div style="display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff;border:1.5px solid var(--borde);border-radius:10px;">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--azul);">
             <input type="radio" name="docTipoExamen" value="final_exam" checked style="width:17px;height:17px;accent-color:var(--azul-medio);">
-            🎯 Examen Final
+            🎯 Final exam
           </label>
            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--morado);">
             <input type="radio" name="docTipoExamen" value="online_workbook" style="width:17px;height:17px;accent-color:var(--morado);">
@@ -30182,7 +30182,7 @@ const TIPOS_EVALUACION = [
   const ETIQUETAS = {
     class_participation: 'Class participation',
     speaking: 'Speaking',
-    final_exam: 'Final exam',
+    final_exam: 'Final Exam',
     attendance: 'Asistencia diaria'
   };
 
@@ -32447,8 +32447,8 @@ function actualizarSeleccionDesbloqueo() {
           const tieneNota = notasAlumno &&
             [...ids].some(id =>
               notasAlumno[id] !== undefined &&
-              notasAlumno[id] !== null &&
-              notasAlumno[id] !== ''
+             notasAlumno[id] !== null &&
+             String(notasAlumno[id]).trim() !== ''
             );
 
           return !tieneNota;
