@@ -14256,7 +14256,20 @@ document.getElementById('dAsisGrupo')?.addEventListener('change', () => {
 document.querySelectorAll('#dashboardDocente [data-dtab]').forEach(tab => {
   tab.addEventListener('click', () => {
     if (tab.dataset.dtab === 'asistencia') setTimeout(() => { fillTeacherGroupSelects(); loadAsisFromCalendar(); }, 60);
-    if (tab.dataset.dtab === 'evaluaciones') setTimeout(() => { fillTeacherGroupSelects(); loadNotasFromCalendar(); }, 60);
+    if (tab.dataset.dtab === 'evaluaciones') {
+  setTimeout(async () => {
+    fillTeacherGroupSelects();
+
+    const sincronizado = await sincronizarCalendarioDesdeNube();
+
+    if (!sincronizado) {
+      alert('No se pudo actualizar la calendarización. Inténtalo nuevamente.');
+      return;
+    }
+
+    loadNotasFromCalendar();
+  }, 60);
+}
   });
 });
 /* ===== Calendario del docente (solo lectura) ===== */
