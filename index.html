@@ -30042,7 +30042,12 @@ function reiniciarRango() {
 (async function () {
   'use strict';
 
-  if (window.__controlEventosExtemporaneosActivo) return;
+    if (
+    window.__controlEventosExtemporaneosActivo ||
+    window.__controlEventosExtemporaneosInicializando
+  ) return;
+
+  window.__controlEventosExtemporaneosInicializando = true;
 
 // Esperar a que el estado oficial de Supabase esté disponible.
 let intentosCargaEstado = 0;
@@ -30057,6 +30062,8 @@ if (!state) {
   console.error(
     '❌ Control de desbloqueos no iniciado: el estado oficial no está disponible.'
   );
+
+  delete window.__controlEventosExtemporaneosInicializando;
   return;
 }
 
@@ -30104,12 +30111,9 @@ async function sincronizarRelojOficial() {
 
     return true;
 
-  } catch (error) {
-    relojOficialBaseMs = null;
-    relojOficialBaseMono = null;
-
+    } catch (error) {
     console.error(
-      '❌ No se pudo sincronizar el reloj institucional:',
+      '❌ No se pudo sincronizar el reloj institucional. Se conserva la última sincronización válida:',
       error
     );
 
@@ -30127,8 +30131,15 @@ function obtenerAhoraOficialMs() {
     return null;
   }
 
-  return relojOficialBaseMs +
-    (performance.now() - relojOficialBaseMono);
+  const tiempoTranscurrido =
+    performance.now() - relojOficialBaseMono;
+
+  // No utilizar una sincronización con más de 10 minutos.
+  if (tiempoTranscurrido > 10 * 60 * 1000) {
+    return null;
+  }
+
+  return relojOficialBaseMs + tiempoTranscurrido;
 }
 
 // Sincronizar antes de activar el módulo.
@@ -30150,6 +30161,7 @@ document.addEventListener('visibilitychange', () => {
 
 // Activar el módulo solamente después de disponer del estado.
 window.__controlEventosExtemporaneosActivo = true;
+ delete window.__controlEventosExtemporaneosInicializando;
 
 
 const TIPOS_EVALUACION = [
@@ -35299,7 +35311,14 @@ document.addEventListener('visibilitychange', async () => {
 
   console.log('✅ Control de horarios y desbloqueos extemporáneos activado.');
 
-})();
+})().catch(error => {
+  delete window.__controlEventosExtemporaneosInicializando;
+
+  console.error(
+    '❌ Error inesperado al inicializar el control de desbloqueos:',
+    error
+  );
+});
 </script>
 <!-- ============================================================
      SLIDER PRINCIPAL DEL ALUMNO
