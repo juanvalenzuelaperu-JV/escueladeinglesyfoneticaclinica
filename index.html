@@ -30949,28 +30949,30 @@ function convertirHorarioPeruAInstante(fecha, hora) {
     return null;
   }
 
-  // Perú utiliza UTC-5.
-  const instante = Date.UTC(
+  // Validar primero la fecha del calendario,
+  // sin aplicar todavía la conversión horaria.
+  const fechaComprobacion = new Date(
+    Date.UTC(anio, mes - 1, dia)
+  );
+
+  if (
+    fechaComprobacion.getUTCFullYear() !== anio ||
+    fechaComprobacion.getUTCMonth() !== mes - 1 ||
+    fechaComprobacion.getUTCDate() !== dia
+  ) {
+    return null;
+  }
+
+  // Convertir la hora de Perú (UTC-5) a UTC.
+  // El cambio de día en UTC es válido.
+  return Date.UTC(
     anio,
     mes - 1,
     dia,
     horas + 5,
     minutos
   );
-
-  const comprobacion = new Date(instante);
-
-  if (
-    comprobacion.getUTCFullYear() !== anio ||
-    comprobacion.getUTCMonth() !== mes - 1 ||
-    comprobacion.getUTCDate() !== dia
-  ) {
-    return null;
-  }
-
-  return instante;
 }
-
 
 function obtenerEstadoContador(gid, fecha, tipo, eventId) {
   const ahora = obtenerAhoraOficialMs();
