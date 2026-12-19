@@ -5705,8 +5705,8 @@ function renderStudentCalificaciones() {
     });
   });
 
-  // Juntar criterios base + personalizados
-  const todosLosCriterios = [...CRITERIOS, ...(state.customCriterios || [])];
+  // Usar únicamente los criterios estándar del portal.
+  const todosLosCriterios = [...CRITERIOS];
 
   let sumaProyeccion = 0;
   let criteriosEvaluados = 0;
@@ -7086,10 +7086,7 @@ function obtenerNotasRC(studentCode, groupId) {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (String(ev.grupoId) !== String(groupId)) return;
 
-      const personalizado = (state.customCriterios || [])
-        .some(c => c.id === ev.tipo);
-
-      if (!tipos.includes(ev.tipo) && !personalizado) return;
+      if (!tipos.includes(ev.tipo)) return;
 
       eventos.push({
         fecha,
@@ -7104,10 +7101,7 @@ function obtenerNotasRC(studentCode, groupId) {
     a.fecha.localeCompare(b.fecha)
   );
 
-  const criterios = [
-    ...(CRITERIOS || []),
-    ...(state.customCriterios || [])
-  ];
+  const criterios = [...(CRITERIOS || [])];
 
   const resultado = {};
 
@@ -14144,8 +14138,7 @@ function loadNotasFromCalendar() {
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
-      const isCustom = (state.customCriterios || []).some(c => c.id === ev.tipo);
-      if (evalTypes.includes(ev.tipo) || isCustom) {
+      if (evalTypes.includes(ev.tipo)) {
         events.push({ fecha, tipo: ev.tipo, nombre: ev.nombre || ev.tipo, id: ev.id });
       }
     });
@@ -14941,8 +14934,7 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (ev.grupoId !== gid) return;
-      const isCustom = (state.customCriterios || []).some(c => c.id === ev.tipo);
-      if (evalTypes.includes(ev.tipo) || isCustom) {
+      if (evalTypes.includes(ev.tipo)) {
         events.push({ fecha, tipo: ev.tipo, nombre: ev.nombre || ev.tipo, id: ev.id });
       }
     });
@@ -24188,7 +24180,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     if (!timeline) return;
     timeline.innerHTML = '';
 
-    const todosLosCriterios = [...CRITERIOS, ...(state.customCriterios || [])];
+    const todosLosCriterios = [...CRITERIOS];
     const grades = state.grades[currentStudentCode] || {};
     
     let sumaProyeccion = 0;
@@ -24203,8 +24195,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         (state.calendarEvents[fecha] || []).forEach(ev => {
           if (ev.grupoId && !myGroupIds.includes(ev.grupoId)) return;
           
-          const isCustom = (state.customCriterios || []).some(cust => cust.id === ev.tipo);
-          if (!evalTypes.includes(ev.tipo) && !isCustom) return;
+          if (!evalTypes.includes(ev.tipo)) return;
 
           const critNorm = ev.tipo === 'online_workbook' ? 'online_homework' : ev.tipo;
           if (critNorm === c.id) {
@@ -24532,7 +24523,7 @@ evaluacionesCriterio.forEach(ev => {
     if (!timeline) return;
     timeline.innerHTML = '';
 
-    const todosLosCriterios = [...CRITERIOS, ...(state.customCriterios || [])];
+    const todosLosCriterios = [...CRITERIOS];
     const grades = state.grades[currentStudentCode] || {};
     const examResults = state.examResults || {};
 
@@ -24825,7 +24816,7 @@ if (parent) {
 
     timeline.innerHTML = '';
 
-    const todosLosCriterios = [...CRITERIOS, ...(state.customCriterios || [])];
+    const todosLosCriterios = [...CRITERIOS];
     const grades       = state.grades[currentStudentCode] || {};
     const examResults  = state.examResults || {};
     const exams        = state.exams || [];
@@ -26622,8 +26613,7 @@ if (exam) {
     Object.keys(state.calendarEvents || {}).forEach(fecha => {
       (state.calendarEvents[fecha] || []).forEach(ev => {
         if (ev.grupoId && !myGroupIds.includes(ev.grupoId)) return;
-        const isCustom = (state.customCriterios || []).some(c => c.id === ev.tipo);
-        if (!evalTypes.includes(ev.tipo) && !isCustom) return;
+        if (!evalTypes.includes(ev.tipo)) return;
 
         const crit = window.notasCritNormalizado(ev.tipo);
         if (!evaluacionesPorCriterio[crit]) evaluacionesPorCriterio[crit] = [];
@@ -26649,7 +26639,7 @@ if (exam) {
 
     // ── Timeline ──
     timeline.innerHTML = '';
-    const todos = [...CRITERIOS, ...(state.customCriterios || [])];
+    const todos = [...CRITERIOS];
     let suma = 0, criteriosEvaluados = 0;
 
     todos.forEach(c => {
@@ -30868,11 +30858,7 @@ function esEvaluacionControlada(col) {
   const tiposBase = ['class_participation', 'speaking'];
   if (tiposBase.includes(tipo)) return true;
 
-  // Los criterios personalizados también usan el control horario,
-  // siempre que no sean uno de los tipos especiales excluidos.
-  return (state.customCriterios || []).some(c =>
-    c && c.id === col.tipo
-  );
+  return false;
 }
 
 function esEvaluacionEspecialProtegida(col) {
@@ -31445,7 +31431,7 @@ function aplicarBloqueosEvaluaciones() {
       info.appendChild(resumen);
     }
     resumen.innerHTML =
-      '🔐 Class Participation, Speaking y los criterios personalizados ' +
+      '🔐 Class Participation y Speaking ' +
       'requieren estar dentro del horario del grupo o contar con autorización ' +
       'de Coordinación. Final Exam, Readers y Online Workbook permiten ' +
       'completar celdas vacías, pero protegen permanentemente las calificaciones ' +
@@ -32448,7 +32434,7 @@ function actualizarSeleccionDesbloqueo() {
 
       const eventos = [];
 
-      // 1. Evaluaciones calendarizadas y criterios personalizados.
+      // 1. Evaluaciones estándar calendarizadas.
       Object.keys(state.calendarEvents || {}).forEach(fecha => {
         (state.calendarEvents[fecha] || []).forEach(ev => {
 
