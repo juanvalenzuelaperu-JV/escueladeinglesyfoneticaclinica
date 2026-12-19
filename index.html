@@ -27192,7 +27192,6 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 }
 
 s._savedAt = new Date().toISOString();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
 
     const jsonStr = JSON.stringify(s);
     const sizeMB  = jsonStr.length / (1024 * 1024);
@@ -27208,6 +27207,12 @@ s._savedAt = new Date().toISOString();
     if (window.__antiResurrection) {
   window.__antiResurrection.updateSnapshot(s);
 }
+    // Copia auxiliar: solo se actualiza después de confirmar el guardado remoto.
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    } catch (e) {
+      console.warn('Supabase guardó correctamente, pero no se pudo actualizar la copia local:', e);
+    }
     console.log(`☁️ Guardado OK (${sizeMB.toFixed(2)} MB)`);
     return true;
   };
