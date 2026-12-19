@@ -31211,14 +31211,53 @@ function obtenerLimitePresente(gid, fecha) {
 }
 
 function alumnoTieneNotaEnColumna(gid, col, indice, codigo) {
-  const asgId = notasAsgId(gid, col, indice);
-  const valor = state.grades?.[codigo]?.[asgId];
+  if (!gid || !col || !codigo) return false;
 
-  return (
+  const esNotaValida = valor =>
     valor !== undefined &&
     valor !== null &&
-    valor !== ''
+    String(valor).trim() !== '';
+
+  // 1. Nota guardada con el identificador de Registro Docente.
+  const asgId = notasAsgId(gid, col, indice);
+  const notaDocente = state.grades?.[codigo]?.[asgId];
+
+  if (esNotaValida(notaDocente)) return true;
+
+  // 2. Buscar la asignación exacta vinculada al evento.
+  const asignacion = (state.assignments || []).find(a =>
+    a.grupoId === gid &&
+    a.calendarEventId === col.id
   );
+
+  // 3. Comprobar la nota usando el ID real de esa asignación.
+  if (asignacion) {
+    const notaAsignacion =
+      state.grades?.[codigo]?.[asignacion.id];
+
+    if (esNotaValida(notaAsignacion)) return true;
+  }
+
+  // 4. Comprobar si existe un examen vinculado al evento.
+  const exam = typeof window.getExamForColumnStrict === 'function'
+    ? window.getExamForColumnStrict(gid, col)
+    : null;
+
+  if (exam) {
+    // Resultado oficial del Portal del Alumno.
+    const resultado = state.examResults?.[exam.id]?.[codigo];
+
+    if (esNotaValida(resultado?.nota)) return true;
+
+    // Nota vinculada directamente a la asignación del examen.
+    const notaExamen = exam.assignmentId
+      ? state.grades?.[codigo]?.[exam.assignmentId]
+      : undefined;
+
+    if (esNotaValida(notaExamen)) return true;
+  }
+
+  return false;
 }
 
 function alumnoTieneAsistenciaRegistrada(gid, fecha, codigo) {
@@ -32380,9 +32419,10 @@ function actualizarSeleccionDesbloqueo() {
             .some(c => c.id === ev.tipo);
 
           if (
-            ev.grupoId === gid &&
-            (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
-          ) {
+  ev.grupoId === gid &&
+  !['writing', 'final_exam', 'readers', 'online_workbook'].includes(ev.tipo) &&
+  (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
+) {
             eventos.push({
               grupoId: gid,
               grupoNombre,
