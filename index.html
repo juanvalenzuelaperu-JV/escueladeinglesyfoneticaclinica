@@ -29871,12 +29871,37 @@ if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
 
   function sincronizarBotones() {
     const sel = $('dNotasRango');
-    const sinVista = !$('dNotasGrupo')?.value || (sel && sel.value === 'ninguna');
+    const gid = $('dNotasGrupo')?.value || '';
+    const sinVista = !gid || (sel && sel.value === 'ninguna');
+    const guardar = $('btnGuardarRegistroNotas');
+    const editar = $('btnEditarNotas');
+
     if (sinVista) {
-      const g = $('btnGuardarRegistroNotas'), e = $('btnEditarNotas');
-      if (g) g.disabled = true;
-      if (e) e.disabled = true;
+      if (guardar) guardar.disabled = true;
+      if (editar) editar.disabled = true;
+      return;
     }
+
+    // Una autorización administrativa vigente en la semana visible
+    // debe mantener disponible el acceso al modo de edición.
+    const cols = (typeof notasCalColumns !== 'undefined' && notasCalColumns)
+      ? notasCalColumns
+      : [];
+    const rango = sel?.value || 'completo';
+    const { ini } = inicioCiclo(gid, cols);
+
+    const tieneAutorizacionVisible = cols.some(col => {
+      const visible = rango === 'completo' ||
+        (ini && semanaDe(col.fecha, ini) === Number(rango));
+      if (!visible || typeof window.esEvaluacionControlada !== 'function' ||
+          typeof window.comprobarEvaluacion !== 'function' ||
+          !window.esEvaluacionControlada(col)) return false;
+
+      const estado = window.comprobarEvaluacion(gid, col);
+      return Boolean(estado?.permitido && estado?.desbloqueo);
+    });
+
+    if (editar && tieneAutorizacionVisible) editar.disabled = false;
   }
 
   async function alCambiarRango() {
@@ -30892,6 +30917,9 @@ window.alumnoTieneNotaEnColumna = alumnoTieneNotaEnColumna;
     );
   }
 
+  // Exponer la misma comprobación para sincronizar el botón del rango semanal.
+  window.comprobarEvaluacion = comprobarEvaluacion;
+
   // ------------------------------------------------------------
   // 2. ASISTENCIA: UTILIZAR LOS DÍAS DE CLASE CALENDARIZADOS
   // ------------------------------------------------------------
@@ -31469,6 +31497,13 @@ const construirNotasOriginal = window.buildNotasTableFromCalendar;
     'click',
     () => setTimeout(aplicarBloqueosEvaluaciones, 0)
   );
+
+  // Al cambiar la semana, recalcular los permisos de las celdas visibles.
+  document.addEventListener('change', ev => {
+    if (ev.target?.id === 'dNotasRango') {
+      setTimeout(aplicarBloqueosEvaluaciones, 0);
+    }
+  });
 
   document.getElementById('btnEditarAsistencia')?.addEventListener(
     'click',
