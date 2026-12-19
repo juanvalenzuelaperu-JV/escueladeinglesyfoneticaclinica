@@ -32488,14 +32488,10 @@ function actualizarSeleccionDesbloqueo() {
       Object.keys(state.calendarEvents || {}).forEach(fecha => {
         (state.calendarEvents[fecha] || []).forEach(ev => {
 
-          const esPersonalizado = (state.customCriterios || [])
-            .some(c => c.id === ev.tipo);
-
           if (
-  ev.grupoId === gid &&
-  !['writing', 'final_exam', 'readers', 'online_workbook'].includes(ev.tipo) &&
-  (TIPOS_EVALUACION.includes(ev.tipo) || esPersonalizado)
-) {
+            ev.grupoId === gid &&
+            esEvaluacionControlada(ev)
+          ) {
             eventos.push({
               grupoId: gid,
               grupoNombre,
