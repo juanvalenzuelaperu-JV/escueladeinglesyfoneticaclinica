@@ -31280,21 +31280,33 @@ function alumnoTieneNotaEnColumna(gid, col, indice, codigo) {
 
   if (esNotaValida(notaDocente)) return true;
 
-  // 2. Buscar la asignación exacta vinculada al evento.
-  const asignacion = (state.assignments || []).find(a =>
+  // 2. Buscar todas las asignaciones exactas vinculadas al evento.
+  const asignaciones = (state.assignments || []).filter(a =>
     a.grupoId === gid &&
     a.calendarEventId === col.id
   );
 
-  // 3. Comprobar la nota usando el ID real de esa asignación.
-  if (asignacion) {
-    const notaAsignacion =
-      state.grades?.[codigo]?.[asignacion.id];
+  // 3. Comprobar notas guardadas con cualquiera de esos IDs reales.
+  if (asignaciones.some(a =>
+    esNotaValida(state.grades?.[codigo]?.[a.id])
+  )) return true;
 
-    if (esNotaValida(notaAsignacion)) return true;
+  // 4. Compatibilidad con IDs canónicos e históricos.
+  // No depender de que la asignación antigua siga presente en state.assignments.
+  const criterio = notasCritNormalizado(col.tipo);
+  const idsCompatibles = [
+    `asg_${gid}_${col.fecha}_${criterio}`
+  ];
+
+  for (let n = 1; n <= 20; n++) {
+    idsCompatibles.push(`asg_${gid}_${col.fecha}_${criterio}_${n}`);
   }
 
-  // 4. Comprobar si existe un examen vinculado al evento.
+  if (idsCompatibles.some(id =>
+    esNotaValida(state.grades?.[codigo]?.[id])
+  )) return true;
+
+  // 5. Comprobar si existe un examen vinculado al evento.
   const exam = typeof window.getExamForColumnStrict === 'function'
     ? window.getExamForColumnStrict(gid, col)
     : null;
