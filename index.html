@@ -30875,13 +30875,22 @@ timeZone: 'America/Lima'
 function esEvaluacionControlada(col) {
   if (!col) return false;
 
+  // Solo estos eventos dependen del horario o del desbloqueo administrativo.
   return [
     'class_participation',
-    'speaking',
-    'final_exam',
-   ].includes(col.tipo);
+    'speaking'
+  ].includes(col.tipo);
 }
 
+function esEvaluacionEspecialProtegida(col) {
+  if (!col) return false;
+
+  const tipo = notasCritNormalizado(col.tipo);
+
+  // Sus resultados se rigen por sus propios registros oficiales,
+  // no por el mecanismo general de desbloqueos extemporáneos.
+  return ['final_exam', 'readers', 'online_homework'].includes(tipo);
+}
 
 window.esEvaluacionControlada = esEvaluacionControlada;
 
@@ -31384,77 +31393,62 @@ const plazoVencido =
  
 function aplicarBloqueosEvaluaciones() {
   const gid = document.getElementById('dNotasGrupo')?.value;
-
   if (!gid || !Array.isArray(notasCalColumns)) return;
 
   notasCalColumns.forEach((col, i) => {
-
-    // Determinar si es una evaluación con control horario.
     const controlada = esEvaluacionControlada(col);
-
-    // Las evaluaciones controladas deben cumplir las reglas
-    // de horario o autorización administrativa.
+    const especial = esEvaluacionEspecialProtegida(col);
     const estado = controlada
       ? comprobarEvaluacion(gid, col)
       : { permitido: true, motivo: 'Edición normal habilitada.' };
 
-    document.querySelectorAll(
-      `[data-notas-cl="${i + 1}"]`
-    ).forEach(inp => {
+    document.querySelectorAll(`[data-notas-cl="${i + 1}"]`).forEach(inp => {
       const codigo = inp.dataset.notasSt;
-
-      const tieneRegistro = controlada
-        ? alumnoTieneNotaEnColumna(
-            gid,
-            col,
-            i + 1,
-            codigo
-          )
+      const tieneRegistro = (controlada || especial)
+        ? alumnoTieneNotaEnColumna(gid, col, i + 1, codigo)
         : false;
 
+      const protegerRegistroEspecial = especial && tieneRegistro;
+      const protegerRegistroDesbloqueo =
+        controlada && Boolean(estado.desbloqueo && tieneRegistro);
       const protegerRegistro =
-        Boolean(estado.desbloqueo && tieneRegistro);
+        protegerRegistroEspecial || protegerRegistroDesbloqueo;
 
-      if (controlada) {
-        inp.disabled =
-          !(notasEditMode && estado.permitido) ||
-          protegerRegistro;
-      } else {
-        inp.disabled = !notasEditMode;
-      }
+      inp.disabled =
+        !notasEditMode ||
+        (controlada && !estado.permitido) ||
+        protegerRegistro;
 
-      inp.title = protegerRegistro
-        ? 'Este alumno ya tiene una nota registrada. No se puede modificar durante un desbloqueo parcial.'
-        : controlada
-          ? estado.motivo
-          : 'Edición permitida mediante el botón Editar Notas.';
+      inp.title = protegerRegistroEspecial
+        ? 'Esta calificación oficial ya está registrada y está protegida permanentemente contra cambios manuales.'
+        : protegerRegistroDesbloqueo
+          ? 'Este alumno ya tiene una nota registrada. No se puede modificar durante un desbloqueo parcial.'
+          : controlada
+            ? estado.motivo
+            : 'Edición permitida mediante el botón Editar Notas.';
     });
   });
 
   const info = document.getElementById('dNotasCalInfo');
-
   if (info) {
     let resumen = info.querySelector('#resumenBloqueoNotas');
-
     if (!resumen) {
       info.innerHTML = '';
       resumen = document.createElement('div');
       resumen.id = 'resumenBloqueoNotas';
       info.appendChild(resumen);
     }
-
     resumen.innerHTML =
-      '🔐 Class Participation, Speaking y Final Exam requieren ' +
-      'estar dentro del horario del grupo o contar con autorización ' +
-      'de Coordinación. Online Workbook, Readers y Writing ' +
-      'se editan normalmente.';
+      '🔐 Class Participation y Speaking requieren estar dentro del horario ' +
+      'del grupo o contar con autorización de Coordinación. Final Exam, ' +
+      'Readers y Online Workbook permiten completar celdas vacías, pero ' +
+      'protegen permanentemente las calificaciones ya registradas. Writing ' +
+      'permanece fuera del control de desbloqueos extemporáneos.';
   }
-
   actualizarAvisosDesbloqueo();
 }
 
-
-  const construirNotasOriginal = window.buildNotasTableFromCalendar;
+const construirNotasOriginal = window.buildNotasTableFromCalendar;
   if (typeof construirNotasOriginal === 'function') {
     window.buildNotasTableFromCalendar = function () {
       const resultado = construirNotasOriginal.apply(this, arguments);
@@ -31486,7 +31480,7 @@ function aplicarBloqueosEvaluaciones() {
 
   // ------------------------------------------------------------
   // 4. GUARDADO REAL DE NOTAS
-  //    Solo guarda las columnas permitidas.
+  //    Control horario + protección permanente + sincronización de exámenes.
   // ------------------------------------------------------------
 
   document.addEventListener('click', async function (ev) {
@@ -31498,20 +31492,15 @@ function aplicarBloqueosEvaluaciones() {
     ev.stopImmediatePropagation();
 
     const gid = document.getElementById('dNotasGrupo')?.value;
-
     if (!gid || !Array.isArray(notasCalColumns) || !notasCalColumns.length) {
       alert('Selecciona un grupo con evaluaciones calendarizadas.');
       return;
     }
 
     const columnasPermitidas = [];
-
     notasCalColumns.forEach((col, i) => {
       const estado = comprobarEvaluacion(gid, col);
-
-      if (estado.permitido) {
-        columnasPermitidas.push({ col, indice: i + 1 });
-      }
+      if (estado.permitido) columnasPermitidas.push({ col, indice: i + 1 });
     });
 
     if (!columnasPermitidas.length) {
@@ -31524,11 +31513,15 @@ function aplicarBloqueosEvaluaciones() {
 
     if (!state.assignments) state.assignments = [];
     if (!state.grades) state.grades = {};
+    if (!state.examResults) state.examResults = {};
 
     columnasPermitidas.forEach(({ col, indice }) => {
       const fecha = col.fecha;
       const criterio = notasCritNormalizado(col.tipo);
       const asgId = notasAsgId(gid, col, indice);
+      const exam = typeof window.getExamForColumnStrict === 'function'
+        ? window.getExamForColumnStrict(gid, col)
+        : null;
 
       if (!state.assignments.find(a => a.id === asgId)) {
         state.assignments.push({
@@ -31544,36 +31537,76 @@ function aplicarBloqueosEvaluaciones() {
       }
 
       const estadoColumna = comprobarEvaluacion(gid, col);
+      const especial = esEvaluacionEspecialProtegida(col);
 
-      document.querySelectorAll(
-        `[data-notas-cl="${indice}"]`
-      ).forEach(inp => {
+      document.querySelectorAll(`[data-notas-cl="${indice}"]`).forEach(inp => {
         const code = inp.dataset.notasSt;
+        if (!code) return;
+        if (!state.grades[code]) state.grades[code] = {};
 
-        if (!state.grades[code]) {
-          state.grades[code] = {};
-        }
+        const tieneRegistro = alumnoTieneNotaEnColumna(
+          gid, col, indice, code
+        );
 
-        // Durante un desbloqueo parcial, conservar las notas
-        // que el alumno ya tenía registradas.
-        const protegerNota =
-          estadoColumna.desbloqueo &&
-          alumnoTieneNotaEnColumna(
-            gid,
-            col,
-            indice,
-            code
-          );
+        // Resultados oficiales especiales: protección permanente.
+        const protegerNotaEspecial = especial && tieneRegistro;
 
-        if (protegerNota) return;
+        // Eventos ordinarios: conservar notas durante desbloqueos parciales.
+        const protegerNotaDesbloqueada =
+          !especial && estadoColumna.desbloqueo && tieneRegistro;
+
+        if (protegerNotaEspecial || protegerNotaDesbloqueada) return;
 
         if (inp.value.trim() === '') {
           delete state.grades[code][asgId];
+
+          // Al borrar una edición docente, restaurar el resultado original
+          // del Portal Alumno cuando el examen está asociado a esta columna.
+          if (exam) {
+            const resultado = state.examResults?.[exam.id]?.[code];
+            if (resultado?.ultimaModificacion === 'docente_manual') {
+              if (
+                resultado.origen === 'portal_alumno' &&
+                resultado.notaOriginalPortal !== undefined
+              ) {
+                resultado.nota = resultado.notaOriginalPortal;
+                state.grades[code][asgId] = resultado.notaOriginalPortal;
+                inp.value = resultado.notaOriginalPortal;
+                delete resultado.notaOriginalPortal;
+                delete resultado.ultimaModificacion;
+              } else if (resultado.origen === 'docente_manual') {
+                delete resultado.nota;
+                delete resultado.fecha;
+                delete resultado.ultimaModificacion;
+              }
+            }
+          }
         } else {
           const n = parseFloat(inp.value);
-
           if (!isNaN(n) && n >= 0 && n <= 20) {
             state.grades[code][asgId] = n;
+
+            // Sincronizar únicamente exámenes asociados estrictamente.
+            if (exam) {
+              if (!state.examResults[exam.id]) {
+                state.examResults[exam.id] = {};
+              }
+              const resultadoAnterior =
+                state.examResults[exam.id][code] || {};
+
+              state.examResults[exam.id][code] = {
+                ...resultadoAnterior,
+                ...(resultadoAnterior.origen === 'portal_alumno' &&
+                  resultadoAnterior.nota !== undefined &&
+                  resultadoAnterior.notaOriginalPortal === undefined
+                  ? { notaOriginalPortal: resultadoAnterior.nota }
+                  : {}),
+                nota: n,
+                fecha: new Date().toISOString().slice(0, 10),
+                origen: resultadoAnterior.origen || 'docente_manual',
+                ultimaModificacion: 'docente_manual'
+              };
+            }
           }
         }
       });
@@ -31584,37 +31617,30 @@ function aplicarBloqueosEvaluaciones() {
     btn.textContent = 'Guardando...';
 
     try {
-  const resultado = await window.saveStateRaw(state);
+      const resultado = await window.saveStateRaw(state);
+      if (resultado !== true) {
+        throw new Error('Supabase no confirmó el guardado de las notas.');
+      }
 
-  if (resultado !== true) {
-    throw new Error('Supabase no confirmó el guardado de las notas.');
-  }
-
-  notasEditMode = false;
-
+      notasEditMode = false;
       if (typeof buildNotasTableFromCalendar === 'function') {
         buildNotasTableFromCalendar();
       }
-
       if (typeof notasSyncBotones === 'function') {
         notasSyncBotones();
       }
-
       alert(
         '✅ Notas guardadas correctamente. ' +
         'Las evaluaciones fuera del horario no fueron modificadas.'
       );
-
     } catch (error) {
       console.error('Error guardando notas:', error);
       alert('❌ No se pudieron guardar las notas: ' + error.message);
-
     } finally {
       btn.textContent = textoOriginal;
       btn.disabled = false;
       aplicarBloqueosEvaluaciones();
     }
-
   }, true);
 
   // ------------------------------------------------------------
