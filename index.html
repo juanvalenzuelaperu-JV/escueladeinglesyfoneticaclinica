@@ -27117,6 +27117,11 @@ window.migrarNotasAntiguas = function () { /* desactivada: dañaba los IDs */ };
 
   // 2. Interceptar el botón de guardar del docente (en fase de captura para anular el anterior)
   document.addEventListener('click', async function (e) {
+    // DESACTIVADO: interceptor antiguo que guardaba todas las columnas.
+    // Podía sobrescribir notas protegidas antes del controlador vigente.
+    // El guardado autorizado se centralizará en el módulo de desbloqueos.
+    return;
+
     if (!e.target || e.target.id !== 'btnGuardarRegistroNotas') return;
     
     // Evitar el guardado por defecto (el que tiene el retraso de 300ms)
