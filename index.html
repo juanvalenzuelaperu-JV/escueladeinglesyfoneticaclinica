@@ -33068,6 +33068,7 @@ const vence = new Date(instanteVencimiento);
 
     if (!alumnos.length) return false;
 
+    // La asistencia conserva su comprobación independiente.
     if (registro.tipo === 'attendance') {
       const registros =
         state.asistenciaDiaria?.[gid + '_' + registro.fecha]?.registros || {};
@@ -33083,26 +33084,49 @@ const vence = new Date(instanteVencimiento);
       });
     }
 
-    const asignaciones = obtenerAsignacionesAutorizacion(registro);
-    const ids = new Set(asignaciones.map(a => a.id));
+    // Reconstruir exactamente las columnas y el orden de Registro de Notas.
+    const evento = obtenerEventoAutorizacion(registro);
+    if (!evento) return false;
 
-    if (!ids.size) return false;
+    const evalTypes = [
+      'class_participation',
+      'online_workbook',
+      'online_homework',
+      'readers',
+      'writing',
+      'speaking',
+      'final_exam'
+    ];
 
-    const grades = state.grades || {};
+    const columnas = [];
+    Object.keys(state.calendarEvents || {}).forEach(fecha => {
+      (state.calendarEvents[fecha] || []).forEach(ev => {
+        if (ev.grupoId !== gid || !evalTypes.includes(ev.tipo)) return;
 
-    return alumnos.some(codigo => {
-      const notas = grades[codigo] || {};
-
-      return [...ids].some(id => {
-        const valor = notas[id];
-
-        return (
-          valor !== undefined &&
-          valor !== null &&
-          valor !== ''
-        );
+        columnas.push({
+          fecha,
+          tipo: ev.tipo,
+          nombre: ev.nombre || ev.tipo,
+          id: ev.id,
+          _eventoOriginal: ev
+        });
       });
     });
+
+    columnas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+    const indice = columnas.findIndex(col =>
+      col._eventoOriginal === evento
+    );
+
+    if (indice < 0) return false;
+
+    const columna = columnas[indice];
+
+    // Mantener la regla vigente: basta con que un alumno tenga nota válida.
+    return alumnos.some(codigo =>
+      alumnoTieneNotaEnColumna(gid, columna, indice + 1, codigo)
+    );
   }
 
  function obtenerEstadoAutorizacion(registro) {
