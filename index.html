@@ -10954,18 +10954,14 @@ function cargarEventosReapertura(gid) {
 
   const eventos = [];
 
-  // 1. Evaluaciones calendarizadas controladas.
-  const tiposControlados = [
-    'class_participation',
-    'speaking',
-    'final_exam'
-    ];
-
+  // 1. Evaluaciones calendarizadas sujetas al desbloqueo general.
+  // La misma regla del Registro Docente determina qué puede solicitarse.
   Object.keys(state.calendarEvents || {}).forEach(fecha => {
     (state.calendarEvents[fecha] || []).forEach(ev => {
       if (
         ev.grupoId !== gid ||
-        !tiposControlados.includes(ev.tipo)
+        typeof window.esEvaluacionControlada !== 'function' ||
+        !window.esEvaluacionControlada(ev)
       ) return;
 
       eventos.push({
