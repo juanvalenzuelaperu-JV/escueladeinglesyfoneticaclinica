@@ -11031,70 +11031,21 @@ function cargarEventosReapertura(gid) {
   // 4. Comprobar si todavía faltan notas.
   // Reconocer IDs actuales, IDs históricos y resultados oficiales vinculados.
   function tieneNotasPendientes(ev) {
-    const criterio = typeof window.notasCritNormalizado === 'function'
-      ? window.notasCritNormalizado(ev.tipo)
-      : ev.tipo;
-
-    const asignaciones = (state.assignments || []).filter(a => {
-      if (a.grupoId !== gid) return false;
-
-      if (
-        ev.eventId &&
-        (
-          a.calendarEventId === ev.eventId ||
-          a.id === `asg_${gid}_${ev.eventId}`
-        )
-      ) return true;
-
-      return (
-        a.fechaInicio === ev.fecha &&
-        a.criterio === criterio &&
-        (!a.nombre || a.nombre === ev.nombre)
-      );
-    });
-
-    const ids = new Set(asignaciones.map(a => a.id));
-
-    if (ev.eventId) {
-      ids.add(`asg_${gid}_${ev.eventId}`);
-    }
-    ids.add(`asg_${gid}_${ev.fecha}_${criterio}`);
-
-    // Compatibilidad con IDs antiguos que incluían índice de columna.
-    for (let n = 1; n <= 20; n++) {
-      ids.add(`asg_${gid}_${ev.fecha}_${criterio}_${n}`);
-    }
-
-    const examenesVinculados = (state.exams || []).filter(ex =>
-      ex.grupoId === gid &&
-      (
-        (ev.eventId && ex.calendarEventId === ev.eventId) ||
-        (ex.assignmentId && asignaciones.some(a => a.id === ex.assignmentId))
+    // Usar exactamente la misma detección del Registro Docente:
+    // IDs actuales e históricos, asignaciones reales y resultados oficiales.
+    return codigosAlumnos.some(codigo =>
+      !window.alumnoTieneNotaEnColumna(
+        gid,
+        {
+          id: ev.eventId || '',
+          fecha: ev.fecha,
+          tipo: ev.tipo,
+          nombre: ev.nombre || ev.tipo
+        },
+        1,
+        codigo
       )
     );
-
-    examenesVinculados.forEach(ex => {
-      if (ex.assignmentId) ids.add(ex.assignmentId);
-    });
-
-    const esNotaValida = valor =>
-      valor !== undefined &&
-      valor !== null &&
-      String(valor).trim() !== '';
-
-    return codigosAlumnos.some(codigo => {
-      const notas = state.grades?.[codigo] || {};
-
-      const tieneNotaEnGrades = [...ids].some(id =>
-        esNotaValida(notas[id])
-      );
-
-      const tieneResultadoOficial = examenesVinculados.some(ex =>
-        esNotaValida(state.examResults?.[ex.id]?.[codigo]?.nota)
-      );
-
-      return !tieneNotaEnGrades && !tieneResultadoOficial;
-    });
   }
 
   // 5. Clasificar eventos pendientes y eventos con plazo vencido.
@@ -30935,6 +30886,7 @@ function esEvaluacionEspecialProtegida(col) {
 }
 
 window.esEvaluacionControlada = esEvaluacionControlada;
+window.alumnoTieneNotaEnColumna = alumnoTieneNotaEnColumna;
 
   function comprobarEvaluacion(gid, col) {
     if (!esEvaluacionControlada(col)) {
