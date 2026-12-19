@@ -32530,50 +32530,20 @@ function actualizarSeleccionDesbloqueo() {
 
       // 3. Determinar si una evaluación tiene alumnos pendientes.
       function tieneNotaRegistrada(ev) {
-        const criterio = ev.tipo === 'online_workbook'
-          ? 'online_homework'
-          : ev.tipo;
+        // Reutilizar la detección completa del Registro Docente:
+        // notas actuales, asignaciones exactas, IDs históricos y resultados oficiales.
+        const columna = {
+          id: ev.eventId || '',
+          fecha: ev.fecha,
+          tipo: ev.tipo,
+          nombre: ev.nombre || ev.tipo
+        };
 
-        const asignaciones = (state.assignments || []).filter(a => {
-          if (a.grupoId !== gid) return false;
-
-          if (
-            ev.eventId &&
-            (
-              a.calendarEventId === ev.eventId ||
-              a.id === `asg_${gid}_${ev.eventId}`
-            )
-          ) {
-            return true;
-          }
-
-          return (
-            a.fechaInicio === ev.fecha &&
-            a.criterio === criterio &&
-            (!a.nombre || a.nombre === ev.nombre)
-          );
-        });
-
-        const ids = new Set(asignaciones.map(a => a.id));
-
-        if (ev.eventId) {
-          ids.add(`asg_${gid}_${ev.eventId}`);
-        }
-
-        const grades = state.grades || {};
-
-        return codigosAlumnos.some(codigo => {
-          const notasAlumno = grades[codigo];
-
-          const tieneNota = notasAlumno &&
-            [...ids].some(id =>
-              notasAlumno[id] !== undefined &&
-             notasAlumno[id] !== null &&
-             String(notasAlumno[id]).trim() !== ''
-            );
-
-          return !tieneNota;
-        });
+        // El evento sigue pendiente si al menos un alumno no tiene
+        // ninguna calificación reconocida para esta columna.
+        return codigosAlumnos.some(codigo =>
+          !alumnoTieneNotaEnColumna(gid, columna, 1, codigo)
+        );
       }
 
       // 4. Conservar únicamente eventos pasados y pendientes.
