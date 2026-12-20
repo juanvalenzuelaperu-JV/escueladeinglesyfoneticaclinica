@@ -13932,12 +13932,10 @@ function getBirthdayList() {
   Object.keys(state.teachers || {}).forEach(c => {
     const t = state.teachers[c]; if (!t) return;
     if (t.birthDate) add(t.nombre,'Docente',t.birthDate,c);
-    else if (t.month&&t.day) add(t.nombre,'Docente',`2000-${String(t.month).padStart(2,'0')}-${String(t.day).padStart(2,'0')}`,c);
   });
   Object.keys(state.students || {}).forEach(c => {
     const s = state.students[c]; if (!s) return;
     if (s.birthDate) add(s.nombre,'Alumno',s.birthDate,c);
-    else if (s.month&&s.day) add(s.nombre,'Alumno',`2000-${String(s.month).padStart(2,'0')}-${String(s.day).padStart(2,'0')}`,c);
   });
   return list.sort((a,b)=>a.diff-b.diff);
 }
@@ -35615,8 +35613,7 @@ document.addEventListener('visibilitychange', async () => {
     sources.forEach(source => Object.keys(source.records).forEach(code => {
       const person = source.records[code];
       if (!person) return;
-      let birth = person[source.birthField];
-      if (!birth && person.month && person.day) birth = '2000-' + String(person.month).padStart(2, '0') + '-' + String(person.day).padStart(2, '0');
+      const birth = person[source.birthField];
       if (!birth) return;
       const d = new Date(birth + (String(birth).length === 10 ? 'T12:00:00' : ''));
       if (isNaN(d) || d.getMonth() + 1 !== month || d.getDate() !== day) return;
