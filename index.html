@@ -14196,10 +14196,12 @@ function notasSyncBotones() {
   const gid = document.getElementById('dNotasGrupo')?.value;
   const btnSave = document.getElementById('btnGuardarRegistroNotas');
   const btnEdit = document.getElementById('btnEditarNotas');
+  const btnBack = document.getElementById('btnVolverNotas');
   const hayCols = !!(gid && notasCalColumns && notasCalColumns.length);
   const bloqueado = hayCols && !notasEditMode && notasGrupoTieneGuardado(gid);
   if (btnSave) btnSave.disabled = !hayCols || bloqueado;
   if (btnEdit) btnEdit.disabled = !hayCols;
+  if (btnBack) btnBack.disabled = !gid;
 }
 
 function loadNotasFromCalendar() {
@@ -14249,6 +14251,9 @@ function actualizarBotonDescargaNotasExcel() {
   const gid = document.getElementById('dNotasGrupo')?.value;
   btn.disabled = !(gid && Array.isArray(notasCalColumns) && notasCalColumns.length &&
     (state.groups || []).some(g => g.id === gid));
+  btn.style.opacity = btn.disabled ? '.48' : '1';
+  btn.style.filter = btn.disabled ? 'grayscale(.65)' : 'none';
+  btn.style.cursor = btn.disabled ? 'not-allowed' : 'pointer';
 }
 
 async function descargarRegistroNotasExcel() {
