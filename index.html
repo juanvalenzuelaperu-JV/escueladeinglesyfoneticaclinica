@@ -2324,6 +2324,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       </select>
     </div>
     <div class="campo"><label>Día de ingreso <span class="req">*</span></label><input type="number" id="admAlumnoDay" placeholder="Ej: 15" min="1" max="31" required></div>
+     <div class="campo"><label>Fecha de nacimiento</label><input type="date" id="admAlumnoBirthDate"><small style="color:var(--gris);">Opcional · Se usará para el calendario de cumpleaños.</small></div>
     <div class="campo"><label>Número de DNI <span class="req">*</span></label><input type="text" id="admAlumnoDni" placeholder="Ej: 45513532" maxlength="8" required></div>
     <div class="campo"><label>Número de teléfono / WhatsApp <span class="req">*</span></label><input type="tel" id="admAlumnoTelefono" placeholder="Ej: 51999111222" required></div>
     <div class="campo"><label>👨‍👩‍👧 Nombre del padre/madre</label>
@@ -2376,6 +2377,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
                   </select>
                 </div>
                 <div class="campo"><label>Día de ingreso <span class="req">*</span></label><input type="number" id="admDocenteDay" placeholder="Ej: 15" min="1" max="31" required></div>
+                 <div class="campo"><label>Fecha de nacimiento</label><input type="date" id="admDocenteBirthDate"><small style="color:var(--gris);">Opcional · Se usará para el calendario de cumpleaños.</small></div>
                 <div class="campo"><label>Número de DNI <span class="req">*</span></label><input type="text" id="admDocenteDni" placeholder="Ej: 45513532" maxlength="8" required></div>
                 <div class="campo"><label>Número de teléfono / WhatsApp <span class="req">*</span></label><input type="tel" id="admDocenteTelefono" placeholder="Ej: 51915900797" required></div>
                 <div class="campo completo"><label>Foto del DNI (Evidencia obligatoria) <span class="req">*</span></label><input type="file" id="admDocenteDniFile" accept="image/*" required></div>
@@ -3966,6 +3968,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         </select>
       </div>
       <div class="campo"><label>Día de ingreso</label><input type="number" id="editDay" min="1" max="31"></div>
+       <div class="campo"><label>Fecha de nacimiento</label><input type="date" id="editBirthDate"><small style="color:var(--gris);">Opcional · Déjalo vacío si no deseas registrar este dato.</small></div>
       <div class="campo"><label>DNI</label><input type="text" id="editDni" maxlength="8"></div>
       <div id="editCamposExtra"></div>
       <div class="campo"><label>Nueva contraseña <small style="color:var(--gris); font-weight:400;">(dejar vacío para no cambiar)</small></label><input type="text" id="editPassword" placeholder="••••••••"></div>
@@ -10198,7 +10201,7 @@ document.getElementById("admNewAlumnoForm").addEventListener("submit", async (e)
   const nombre = document.getElementById("admAlumnoNombre").value.trim(); const email = document.getElementById("admAlumnoEmail").value.trim();
   const programa = document.getElementById("admAlumnoPrograma").value.trim(); const groupId = document.getElementById("admAlumnoGrupo").value;
   const year = document.getElementById("admAlumnoYear").value; const month = document.getElementById("admAlumnoMonth").value;
-  const day = document.getElementById("admAlumnoDay").value; const dni = document.getElementById("admAlumnoDni").value.trim();
+  const day = document.getElementById("admAlumnoDay").value; const birthDate = document.getElementById("admAlumnoBirthDate").value; const dni = document.getElementById("admAlumnoDni").value.trim();
   const telefono = (document.getElementById("admAlumnoTelefono")?.value || "").trim();
   const user = document.getElementById("admAlumnoUser").value.trim().toUpperCase(); const pass = document.getElementById("admAlumnoPass").value;
   const dniFileInput = document.getElementById("admAlumnoDniFile");
@@ -10209,7 +10212,7 @@ document.getElementById("admNewAlumnoForm").addEventListener("submit", async (e)
     const dniPhotoUrl = await procesarImagen(dniFileInput.files[0], "dni-alumnos");
 if (!validateCustomFields("admAlumnoCamposExtra", "alumno")) return;
     const extrasA = collectCustomFields("admAlumnoCamposExtra");
-state.students[user] = { password: pass, nombre, email: email || "—", programa: programa || "—", year: parseInt(year), month: parseInt(month), day: parseInt(day), dni, telefono, dniPhoto: dniPhotoUrl, custom: extrasA };
+state.students[user] = { password: pass, nombre, email: email || "—", programa: programa || "—", year: parseInt(year), month: parseInt(month), day: parseInt(day), birthDate: birthDate || "", dni, telefono, dniPhoto: dniPhotoUrl, custom: extrasA };
     state.grades[user] = {};
     if (groupId) { const g = state.groups.find(x => x.id === groupId); if (g && !g.studentCodes.includes(user)) g.studentCodes.push(user); }
 
@@ -10231,7 +10234,7 @@ document.getElementById("admNewDocenteForm").addEventListener("submit", async (e
   const nombre = document.getElementById("admDocenteNombre").value.trim(); const email = document.getElementById("admDocenteEmail").value.trim();
   const area = document.getElementById("admDocenteArea").value.trim(); const pagoHora = parseFloat(document.getElementById("admDocentePagoHora").value) || 0;
   const year = document.getElementById("admDocenteYear").value; const month = document.getElementById("admDocenteMonth").value;
-  const day = document.getElementById("admDocenteDay").value; const dni = document.getElementById("admDocenteDni").value.trim();
+  const day = document.getElementById("admDocenteDay").value; const birthDate = document.getElementById("admDocenteBirthDate").value; const dni = document.getElementById("admDocenteDni").value.trim();
   const telefono = (document.getElementById("admDocenteTelefono")?.value || "").trim();
   const user = document.getElementById("admDocenteUser").value.trim().toUpperCase(); const pass = document.getElementById("admDocentePass").value;
   const dniFileInput = document.getElementById("admDocenteDniFile");
@@ -10242,7 +10245,7 @@ document.getElementById("admNewDocenteForm").addEventListener("submit", async (e
     const dniPhotoUrl = await procesarImagen(dniFileInput.files[0], "dni-docentes");
 if (!validateCustomFields("admDocenteCamposExtra", "docente")) return;
     const extrasD = collectCustomFields("admDocenteCamposExtra");
-state.teachers[user] = { password: pass, nombre, email: email || "—", area: area || "—", pagoHora, year: parseInt(year), month: parseInt(month), day: parseInt(day), dni, telefono, dniPhoto: dniPhotoUrl, formalPhoto: null, custom: extrasD };
+state.teachers[user] = { password: pass, nombre, email: email || "—", area: area || "—", pagoHora, year: parseInt(year), month: parseInt(month), day: parseInt(day), birthDate: birthDate || "", dni, telefono, dniPhoto: dniPhotoUrl, formalPhoto: null, custom: extrasD };
     saveState();
     document.getElementById("credUserDocente").textContent = user; document.getElementById("credPassDocente").textContent = pass;
     document.getElementById("credDocente").classList.add("visible"); e.target.reset();
@@ -10259,7 +10262,7 @@ function abrirEditar(code, tipo) {
   document.getElementById("editNombre").value = obj.nombre || "";
   document.getElementById("editEmail").value = (obj.email && obj.email !== "—") ? obj.email : "";
   document.getElementById("editYear").value = obj.year || ""; document.getElementById("editMonth").value = obj.month || 1;
-  document.getElementById("editDay").value = obj.day || ""; document.getElementById("editDni").value = obj.dni || "";
+  document.getElementById("editDay").value = obj.day || ""; document.getElementById("editBirthDate").value = obj.birthDate || ""; document.getElementById("editDni").value = obj.dni || "";
   document.getElementById("editPassword").value = "";
   const telWrap = document.getElementById("editTelefonoWrap");
   if (tipo === "alumno") {
@@ -10301,6 +10304,7 @@ document.getElementById("formEditar").addEventListener("submit", (e) => {
     year: parseInt(document.getElementById("editYear").value, 10) || bag[code].year,
     month: parseInt(document.getElementById("editMonth").value, 10) || bag[code].month,
     day: parseInt(document.getElementById("editDay").value, 10) || bag[code].day,
+    birthDate: document.getElementById("editBirthDate").value || "",
     dni: (document.getElementById("editDni").value || "").trim() || bag[code].dni
   });
   if (tipo === "alumno") {
