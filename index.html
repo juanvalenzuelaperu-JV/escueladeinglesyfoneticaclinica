@@ -35665,6 +35665,29 @@ document.addEventListener('visibilitychange', async () => {
     return overlays;
   }
 
+  // Capas institucionales visibles por defecto en calendarios de alumnos y docentes.
+  function getProfileOverlayEvents(fecha) {
+    const birthdays = getBirthdayOverlays(fecha)
+      .filter(ev => !String(ev.id || '').startsWith('birthday-Padre de familia-'));
+    const year = Number(fecha.slice(0, 4));
+    const holidays = getNationalHolidays(year).filter(ev => ev._date === fecha);
+    return birthdays.concat(holidays);
+  }
+
+  const originalStudentEvents = window.getStudentRelevantCalEvents;
+  if (typeof originalStudentEvents === 'function') {
+    window.getStudentRelevantCalEvents = function (fecha) {
+      return (originalStudentEvents.apply(this, arguments) || []).concat(getProfileOverlayEvents(fecha));
+    };
+  }
+
+  const originalTeacherEvents = window.dCalEventosDe;
+  if (typeof originalTeacherEvents === 'function') {
+    window.dCalEventosDe = function (fecha) {
+      return (originalTeacherEvents.apply(this, arguments) || []).concat(getProfileOverlayEvents(fecha));
+    };
+  }
+
   function ensureControls() {
     const legend = document.getElementById('calLegend');
     if (!legend || document.getElementById('calOverlayControls')) return;
