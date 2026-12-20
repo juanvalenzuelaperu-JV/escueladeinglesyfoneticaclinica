@@ -35603,7 +35603,8 @@ document.addEventListener('visibilitychange', async () => {
   }
 
   function getBirthdayOverlays(fecha) {
-    if (!window.state) return [];
+    // `state` está declarado como let global; no necesariamente existe como window.state.
+    if (typeof state === 'undefined' || !state) return [];
     const list = [];
     const [year, month, day] = fecha.split('-').map(Number);
     const sources = [
