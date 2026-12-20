@@ -5870,7 +5870,9 @@ function renderStudentCalendario() {
       ['#6366f1', 'Evaluaciones'],
       ['#10b981', 'Inicio de curso'],
       ['#ef4444', 'Fin de curso'],
-      ['#f59e0b', 'Otros eventos']
+      ['#f59e0b', 'Otros eventos'],
+      ['#dc2626', 'Feriados nacionales'],
+      ['#B7791F', 'Cumpleaños y aniversario']
     ];
     leyenda.innerHTML = items.map(([c, t]) =>
       `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:${c};display:inline-block;"></span>${t}</span>`
@@ -12749,10 +12751,14 @@ function calTipoLabel(tipo, nombre) {
 }
 function calTipoColor(tipo) {
   if (CAL_TIPO_META[tipo]) return CAL_TIPO_META[tipo].color;
+  if (tipo === 'overlay_holiday') return '#dc2626';
+  if (tipo === 'overlay_birthday') return '#B7791F';
   return '#6366f1';
 }
 function calTipoEmoji(tipo) {
   if (CAL_TIPO_META[tipo]) return CAL_TIPO_META[tipo].emoji;
+  if (tipo === 'overlay_holiday') return '🇵🇪';
+  if (tipo === 'overlay_birthday') return '🎂';
   return '📌';
 }
 function formatearFechaCal(iso) {
@@ -14349,7 +14355,7 @@ function renderTeacherCalendario() {
   const todayIso = new Date().toISOString().slice(0, 10);
 
   if (leyenda) {
-    const items = [['#6366f1', 'Evaluaciones'], ['#16a34a', 'Inicio de curso'], ['#dc2626', 'Fin de curso'], ['#f59e0b', 'Otros eventos']];
+    const items = [['#6366f1', 'Evaluaciones'], ['#16a34a', 'Inicio de curso'], ['#dc2626', 'Fin de curso'], ['#f59e0b', 'Otros eventos'], ['#dc2626', 'Feriados nacionales'], ['#B7791F', 'Cumpleaños y aniversario']];
     leyenda.innerHTML = items.map(([c, t]) =>
       `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:${c};display:inline-block;"></span>${t}</span>`
     ).join('');
@@ -35696,7 +35702,7 @@ document.addEventListener('visibilitychange', async () => {
     wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--borde);border-radius:10px;background:#f8fafc;';
     wrap.innerHTML =
       '<label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:.86rem;font-weight:600;">' +
-      '<input type="checkbox" id="calCheckCumpleanos" style="width:16px;height:16px;accent-color:#db2777;"> 🎂 Cumpleaños y aniversario institucional</label>' +
+      '<input type="checkbox" id="calCheckCumpleanos" style="width:16px;height:16px;accent-color:#B7791F;"> 🎂 Cumpleaños y aniversario institucional</label>' +
       '<label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:.86rem;font-weight:600;">' +
       '<input type="checkbox" id="calCheckFeriados" style="width:16px;height:16px;accent-color:#dc2626;"> 🇵🇪 Feriados nacionales</label>';
     legend.parentNode.insertBefore(wrap, legend);
@@ -35732,7 +35738,7 @@ document.addEventListener('visibilitychange', async () => {
     if (empty) empty.remove();
     overlays.forEach(ev => {
       const card = document.createElement('div');
-      const color = ev.tipo === 'overlay_birthday' ? '#db2777' : '#dc2626';
+      const color = ev.tipo === 'overlay_birthday' ? '#B7791F' : '#dc2626';
       card.className = 'libro-card';
       card.style.cssText = 'border-left:4px solid ' + color + ';';
       const info = document.createElement('div');
