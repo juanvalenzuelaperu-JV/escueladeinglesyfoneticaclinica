@@ -3582,7 +3582,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <div class="subpanel activo" id="mkt-subpanel-galeria">
             <div class="aviso-tiempo-real" style="background:#fdf2f8;color:#9d174d;"><span class="punto-live" style="background:#ec4899;"></span> Las fotos se mostrarán automáticamente en la página principal de la escuela.</div>
             <div class="tform">
-              <h4>➕ Subir nuevas fotos (máx. 3 a la vez)</h4>
+              <h4>➕ Subir nuevas fotos (sin límite por operación)</h4>
               <div class="campo"><label>Título / Descripción (opcional)</label><input type="text" id="mktPhotoTitle" placeholder="Ej: Clases de fonética"></div>
               <div class="campo"><label>Seleccionar imágenes (JPG/PNG, máx. 2MB c/u)</label><input type="file" id="mktPhotoFile" accept="image/*" multiple></div>
               <div class="tform-acciones"><button class="btn btn-rosa btn-mini" id="btnUploadPhoto">Subir Fotos</button></div>
@@ -3627,9 +3627,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <div id="mktCumplesLista"></div>
           </div>
         </div>
-          <div class="subpanel" id="mkt-subpanel-cumples">
-            ...
-          </div>
         </div>
 
         <!-- SUBPORTAL COMUNIDAD LECTORA -->
@@ -10195,7 +10192,7 @@ document.getElementById("btnUploadPhoto").addEventListener("click", async () => 
   const titleInput = document.getElementById("mktPhotoTitle"); const fileInput = document.getElementById("mktPhotoFile"); const files = fileInput.files;
   if (!files || !files.length) { alert("Selecciona imágenes."); return; }
   let count = 0; const title = titleInput.value.trim();
-  for (let i = 0; i < files.length && i < 3; i++) { const file = files[i]; if (file.size > MAX_IMG_SIZE) { alert(`${file.name} muy grande.`); continue; } try { const url = await procesarImagen(file, "galeria"); state.marketingPhotos.push({ id: "photo_" + Date.now() + "_" + i, title, src: url }); count++; } catch (e) {} }
+  for (let i = 0; i < files.length; i++) { const file = files[i]; if (file.size > MAX_IMG_SIZE) { alert(`${file.name} muy grande.`); continue; } try { const url = await procesarImagen(file, "galeria"); state.marketingPhotos.push({ id: "photo_" + Date.now() + "_" + i, title, src: url }); count++; } catch (e) {} }
   if (count > 0) { saveState(); renderMarketingGallery(); renderPublicGallery(); titleInput.value = ""; fileInput.value = ""; alert(`✅ ${count} foto(s) subida(s).`); }
 });
 
