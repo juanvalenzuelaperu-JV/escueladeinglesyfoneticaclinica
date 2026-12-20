@@ -14865,8 +14865,12 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
     if (calSelectedDate && calSelectedDate.startsWith(mesInp.value)) {
       openCalDay(calSelectedDate);
     } else {
-      const panel = document.getElementById('calEventPanel');
-      if (panel) panel.style.display = 'none';
+      // Mantener visible el panel lateral al entrar o cambiar de mes.
+      // Seleccionar hoy si pertenece al mes mostrado; de lo contrario, el día 1.
+      const hoy = new Date();
+      const hoyISO = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+      const fechaInicial = hoyISO.startsWith(mesInp.value) ? hoyISO : (mesInp.value + '-01');
+      openCalDay(fechaInicial);
     }
     renderCalMesResumen();
   };
