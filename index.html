@@ -35607,13 +35607,14 @@ document.addEventListener('visibilitychange', async () => {
     const list = [];
     const [year, month, day] = fecha.split('-').map(Number);
     const sources = [
-      { records: state.teachers || {}, role: 'Docente' },
-      { records: state.students || {}, role: 'Alumno' }
+      { records: state.teachers || {}, role: 'Docente', birthField: 'birthDate' },
+      { records: state.students || {}, role: 'Alumno', birthField: 'birthDate' },
+      { records: state.padres || {}, role: 'Padre de familia', birthField: 'fechaNac' }
     ];
     sources.forEach(source => Object.keys(source.records).forEach(code => {
       const person = source.records[code];
       if (!person) return;
-      let birth = person.birthDate;
+      let birth = person[source.birthField];
       if (!birth && person.month && person.day) birth = '2000-' + String(person.month).padStart(2, '0') + '-' + String(person.day).padStart(2, '0');
       if (!birth) return;
       const d = new Date(birth + (String(birth).length === 10 ? 'T12:00:00' : ''));
