@@ -1996,11 +1996,19 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
               <tbody id="dNotasBody"></tbody>
             </table>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <button class="btn btn-verde btn-mini" id="btnGuardarRegistroNotas" disabled>💾 Guardar</button>
-            <button type="button" class="btn btn-azul btn-mini" id="btnEditarNotas" disabled>✏️ Editar Notas</button>
-            <button type="button" class="btn btn-verde btn-mini" id="btnDescargarNotasExcel" disabled>📥 Descargar Excel</button>
-            <button type="button" class="btn btn-slate btn-mini" id="btnVolverNotas">← Volver</button>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-top:4px;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <button class="btn btn-verde btn-mini" id="btnGuardarRegistroNotas" disabled>💾 Guardar</button>
+              <button type="button" class="btn btn-azul btn-mini" id="btnEditarNotas" disabled>✏️ Editar Notas</button>
+              <button type="button" class="btn btn-slate btn-mini" id="btnVolverNotas">← Volver</button>
+            </div>
+            <button type="button" id="btnDescargarNotasExcel" disabled
+              title="Descargar registro de notas en Excel"
+              style="width:190px;min-width:190px;height:42px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 12px;border:1px solid #D5A84B;border-radius:9px;background:linear-gradient(135deg,#102D50 0%,#1B4772 100%);color:#fff;font-size:13px;font-weight:800;letter-spacing:.15px;box-shadow:0 3px 10px rgba(16,45,80,.22);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;opacity:1;">
+              <span aria-hidden="true" style="font-size:17px;line-height:1;">▦</span>
+              <span>Descargar Excel</span>
+              <span aria-hidden="true" style="font-size:16px;color:#E8C56A;line-height:1;">↓</span>
+            </button>
           </div>
         </div>
         <div class="panel" id="dpanel-asistencia">
