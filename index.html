@@ -1606,16 +1606,14 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>
       </div>
       <div class="reading-featured-body">
-        <div class="reading-featured-overline">FEATURED READING</div>
-        <div class="reading-featured-book" id="readingFeaturedBook">A new story is coming soon</div>
+         <div class="reading-featured-book" id="readingFeaturedBook">A new story is coming soon</div>
         <div class="reading-featured-genre" id="readingFeaturedGenre">OUR READING COMMUNITY</div>
         <div class="reading-featured-actions">
           <a class="reading-featured-btn primary" id="readingFeaturedRead" href="#" aria-disabled="true">READ THIS BOOK ↗</a>
           <a class="reading-featured-btn secondary" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/" target="_blank" rel="noopener noreferrer">READ ALL OUR BOOKS ↗</a>
         </div>
       </div>
-      <div class="reading-featured-foot">A WORLD OF STORIES IS WAITING FOR YOU</div>
-    </aside>
+     </aside>
   </div>
 </section>
 
@@ -10278,8 +10276,8 @@ function renderPublicReadingBanner() {
 
   if (!publication) {
     imageWrap.innerHTML = '<div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>';
-    book.textContent = 'A new story is coming soon';
-    genre.textContent = 'OUR READING COMMUNITY';
+    book.textContent = '';
+    genre.textContent = '';
     read.href = '#';
     read.setAttribute('aria-disabled','true');
     return;
