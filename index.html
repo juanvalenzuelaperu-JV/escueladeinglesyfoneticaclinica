@@ -35557,7 +35557,7 @@ document.addEventListener('visibilitychange', async () => {
   }
 
   function shortInstitutionName(fullName) {
-    const parts = String(fullName || '').trim().split(/\\s+/).filter(Boolean);
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
     return parts.length > 1 ? parts[0] + ' ' + parts[1] : (parts[0] || 'Integrante');
   }
 
