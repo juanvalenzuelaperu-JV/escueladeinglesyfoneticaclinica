@@ -89,19 +89,51 @@
   }
   .menu-btn { display: none; background: none; border: none; font-size: 1.6rem; cursor: pointer; color: var(--azul); line-height: 1; }
 
-  .hero { background: linear-gradient(135deg, #004A8F 0%, #0066CC 55%, #3388DD 100%); color: #fff; padding: 90px 0 100px; position: relative; overflow: hidden; }
+  .hero { background: linear-gradient(135deg, #004A8F 0%, #0066CC 55%, #3388DD 100%); color: #fff; padding: 68px 0 76px; position: relative; overflow: hidden; }
+  .hero > .contenedor { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr); gap:42px; align-items:center; }
+  .hero-columna-izquierda { min-width:0; position:relative; z-index:2; }
   .hero::after { content: ""; position: absolute; width: 520px; height: 520px; background: rgba(255,255,255,.07); border-radius: 50%; top: -180px; right: -140px; }
   .hero::before { content: ""; position: absolute; width: 320px; height: 320px; background: rgba(253,185,19,.15); border-radius: 50%; bottom: -140px; left: -100px; }
-  .hero-contenido { position: relative; z-index: 2; max-width: 760px; }
+  .hero-contenido { position: relative; z-index: 2; max-width: 680px; }
   .etiqueta { display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); padding: 6px 16px; border-radius: 50px; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 22px; }
   .hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.15; font-weight: 800; margin-bottom: 20px; }
   .hero h1 span { color: var(--acento); }
   .hero p { font-size: 1.08rem; color: rgba(255,255,255,.9); margin-bottom: 20px; max-width: 620px; }
   .hero-slogan { font-size: 1rem; font-weight: 700; color: var(--acento); margin-bottom: 30px; letter-spacing: .05em; text-transform: uppercase; }
   .hero-botones { display: flex; flex-wrap: wrap; gap: 14px; }
-  .hero-stats { display: flex; flex-wrap: wrap; gap: 46px; margin-top: 60px; position: relative; z-index: 2; }
+  .hero-stats { display: flex; flex-wrap: wrap; gap: 30px; margin-top: 42px; position: relative; z-index: 2; }
   .stat strong { display: block; font-size: 1.9rem; font-weight: 800; color: var(--acento); line-height: 1.2; }
   .stat span { font-size: .9rem; color: rgba(255,255,255,.85); }
+ 
+  /* =========================================================
+     READING COMMUNITY · FEATURED EDITORIAL CARD
+     ========================================================= */
+  .reading-featured { position:relative; z-index:3; width:100%; max-width:410px; justify-self:end; padding:12px; border-radius:24px; background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(238,244,251,.96)); color:#173451; border:1px solid rgba(255,255,255,.78); box-shadow:0 24px 55px rgba(0,24,58,.28),0 0 0 1px rgba(255,255,255,.12); overflow:hidden; animation:readingCardIn .75s ease both; transition:transform .28s ease,box-shadow .28s ease; }
+  .reading-featured:hover { transform:translateY(-5px); box-shadow:0 30px 65px rgba(0,24,58,.34),0 0 0 1px rgba(255,255,255,.2); }
+  @keyframes readingCardIn { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+  .reading-featured-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 5px 12px; }
+  .reading-featured-brand { color:#173b60; font-size:.68rem; font-weight:900; letter-spacing:.13em; }
+  .reading-featured-kicker { color:#775819; background:#f7e9bf; border:1px solid #ead49a; border-radius:30px; padding:5px 9px; font-size:.58rem; line-height:1.2; font-weight:900; letter-spacing:.08em; white-space:nowrap; }
+  .reading-featured-title { color:#173b60; font-size:1.45rem; line-height:1.1; font-weight:900; letter-spacing:.015em; padding:0 5px 12px; }
+  .reading-featured-image-wrap { position:relative; width:100%; aspect-ratio:16/10; border-radius:15px; overflow:hidden; background:linear-gradient(135deg,#173b60,#0b2340); }
+  .reading-featured-image { width:100%; height:100%; object-fit:cover; display:block; transition:transform .55s ease; }
+  .reading-featured:hover .reading-featured-image { transform:scale(1.035); }
+  .reading-featured-image-placeholder { width:100%; height:100%; display:grid; place-items:center; color:#d6b45d; font-size:3rem; }
+  .reading-featured-body { padding:14px 5px 4px; }
+  .reading-featured-overline { display:flex; align-items:center; gap:9px; color:#a37a27; font-size:.63rem; font-weight:900; letter-spacing:.15em; margin-bottom:7px; }
+  .reading-featured-overline::before { content:""; width:25px; height:3px; background:#d5a52d; border-radius:3px; }
+  .reading-featured-book { color:#173b60; font-size:1.05rem; line-height:1.25; font-weight:850; margin-bottom:5px; overflow-wrap:anywhere; }
+  .reading-featured-genre { color:#64748b; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; margin-bottom:13px; }
+  .reading-featured-actions { display:grid; grid-template-columns:1fr; gap:8px; }
+  .reading-featured-btn { display:flex; align-items:center; justify-content:center; gap:9px; min-height:43px; border-radius:11px; padding:10px 13px; font-size:.72rem; font-weight:900; letter-spacing:.055em; text-align:center; transition:transform .2s ease,background .2s ease,box-shadow .2s ease; }
+  .reading-featured-btn:hover { transform:translateY(-2px); }
+  .reading-featured-btn.primary { background:#d9ad3e; color:#172f48; box-shadow:0 5px 13px rgba(185,139,34,.2); }
+  .reading-featured-btn.primary:hover { background:#e9c45e; }
+  .reading-featured-btn.secondary { background:#173b60; color:#fff; border:1px solid #315779; }
+  .reading-featured-btn.secondary:hover { background:#0d2b49; }
+  .reading-featured-btn[aria-disabled="true"] { opacity:.48; pointer-events:none; }
+  .reading-featured-foot { color:#718096; font-size:.56rem; font-weight:800; letter-spacing:.13em; text-align:center; padding:11px 4px 2px; }
+  @media (prefers-reduced-motion: reduce) { .reading-featured,.reading-featured * { animation:none !important; transition:none !important; } }
 
   .seccion { padding: 84px 0; }
   .seccion-blanca { background: var(--blanco); }
@@ -920,8 +952,11 @@
   .nav-links li:last-child { margin-left: 0; }
   .nav-links a:last-child { border-bottom: none; }
   
-  .hero { padding: 64px 0 70px; }
-  .hero-stats { gap: 28px; margin-top: 44px; }
+  .hero { padding: 54px 0 62px; }
+  .hero > .contenedor { grid-template-columns:1fr; gap:34px; }
+  .hero-columna-izquierda { width:100%; }
+  .reading-featured { justify-self:center; max-width:440px; }
+  .hero-stats { gap: 22px; margin-top: 36px; }
   .stat strong { font-size: 1.5rem; }
   .seccion { padding: 60px 0; }
   .tform-grid, .opciones-inputs { grid-template-columns: 1fr; }
@@ -1541,22 +1576,44 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
 <section id="inicio" class="hero">
   <div class="contenedor">
-    <div class="hero-contenido">
-      <span class="etiqueta">Inscripciones abiertas · Ciclo 2026</span>
-      <h1>Escuela de Inglés y <span>Fonética Clínica</span></h1>
-      <p>Formación integral en inglés y fonética clínica aplicada. Exámenes online integrados con calificación automática y registro inmediato de notas.</p>
-      <p class="hero-slogan">Por el Prof. Juan Valenzuela M. · Desarrollando tecnologías</p>
-      <div class="hero-botones">
-        <a href="#portal" class="btn btn-primario">Ingresar al portal</a>
-        <a href="#horarios" class="btn btn-secundario">Ver Horarios y Matricularse</a>
+    <div class="hero-columna-izquierda">
+      <div class="hero-contenido">
+        <span class="etiqueta">Inscripciones abiertas · Ciclo 2026</span>
+        <h1>Escuela de Inglés y <span>Fonética Clínica</span></h1>
+        <p>Formación integral en inglés y fonética clínica aplicada. Exámenes online integrados con calificación automática y registro inmediato de notas.</p>
+        <p class="hero-slogan">Por el Prof. Juan Valenzuela M. · Desarrollando tecnologías</p>
+        <div class="hero-botones">
+          <a href="#portal" class="btn btn-primario">Ingresar al portal</a>
+          <a href="#horarios" class="btn btn-secundario">Ver Horarios y Matricularse</a>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><strong>+850</strong><span>Alumnos formados</span></div>
+        <div class="stat"><strong>98%</strong><span>Aprobación en exámenes</span></div>
+        <div class="stat"><strong>A1–C2</strong><span>Inglés + Fonética</span></div>
+        <div class="stat"><strong>16</strong><span>Años de experiencia</span></div>
       </div>
     </div>
-    <div class="hero-stats">
-      <div class="stat"><strong>+850</strong><span>Alumnos formados</span></div>
-      <div class="stat"><strong>98%</strong><span>Aprobación en exámenes</span></div>
-      <div class="stat"><strong>A1–C2</strong><span>Inglés + Fonética</span></div>
-      <div class="stat"><strong>16</strong><span>Años de experiencia</span></div>
-    </div>
+    <aside class="reading-featured" id="readingFeaturedCard" aria-label="Reading Community">
+      <div class="reading-featured-head">
+        <span class="reading-featured-brand">JOTAVALENZUELA</span>
+        <span class="reading-featured-kicker">BOOK OF THE MONTH</span>
+      </div>
+      <h2 class="reading-featured-title">READING COMMUNITY</h2>
+      <div class="reading-featured-image-wrap" id="readingFeaturedImageWrap">
+        <div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>
+      </div>
+      <div class="reading-featured-body">
+        <div class="reading-featured-overline">FEATURED READING</div>
+        <div class="reading-featured-book" id="readingFeaturedBook">A new story is coming soon</div>
+        <div class="reading-featured-genre" id="readingFeaturedGenre">OUR READING COMMUNITY</div>
+        <div class="reading-featured-actions">
+          <a class="reading-featured-btn primary" id="readingFeaturedRead" href="#" aria-disabled="true">READ THIS BOOK ↗</a>
+          <a class="reading-featured-btn secondary" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/" target="_blank" rel="noopener noreferrer">READ ALL OUR BOOKS ↗</a>
+        </div>
+      </div>
+      <div class="reading-featured-foot">A WORLD OF STORIES IS WAITING FOR YOU</div>
+    </aside>
   </div>
 </section>
 
@@ -4087,6 +4144,8 @@ const DEFAULT_STATE = {
   letterhead: "",
   founderPhoto: "",
   marketingPhotos: [],
+  readingPublications: [],
+  readingCurrentId: null,
   iconos: {},
     historialCursos: [],
   oficinaImagenes: {
@@ -4121,6 +4180,8 @@ function backfillState(parsed) {
   if (parsed.letterhead === undefined) parsed.letterhead = "";
   if (parsed.founderPhoto === undefined) parsed.founderPhoto = "";
   if (!parsed.marketingPhotos) parsed.marketingPhotos = [];
+  if (!Array.isArray(parsed.readingPublications)) parsed.readingPublications = [];
+  if (parsed.readingCurrentId === undefined) parsed.readingCurrentId = null;
   if (!Array.isArray(parsed.courses)) parsed.courses = [];
   if (!parsed.iconos) parsed.iconos = {};
   if (!parsed.oficinaImagenes) parsed.oficinaImagenes = { marketing: { sello: "", membrete: "" }, contabilidad: { sello: "", membrete: "" }, direccion: { sello: "", membrete: "" } };
@@ -5347,6 +5408,11 @@ document.querySelectorAll("[data-taltab]").forEach(tab => tab.addEventListener("
     const sub = document.getElementById("mkt-subpanel-galeria");
     if (btn) btn.classList.add("activo");
     if (sub) sub.classList.add("activo");
+  }
+  if (portal === "lectura") {
+    setTimeout(() => {
+      try { renderReadingAdminPanel(); } catch (error) { console.error('Comunidad Lectora:', error); }
+    }, 30);
   }
 }));
 document.querySelectorAll("#tal-panel-admin [data-admtab]").forEach(tab => tab.addEventListener("click", () => {
@@ -10181,6 +10247,200 @@ function renderAdminResumen() {
 /* ============================================================
    MARKETING
    ============================================================ */
+
+/* ============================================================
+   COMUNIDAD LECTORA · PUBLICACIONES Y PORTADA
+   ============================================================ */
+function escapeReadingHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[ch]);
+}
+
+function getCurrentReadingPublication() {
+  const list = Array.isArray(state?.readingPublications) ? state.readingPublications : [];
+  return list.find(p => p.id === state.readingCurrentId && p.status === 'published')
+    || list.filter(p => p.status === 'published').sort((a,b) => new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0))[0]
+    || null;
+}
+
+function renderPublicReadingBanner() {
+  const card = document.getElementById('readingFeaturedCard');
+  if (!card || !state) return;
+  const publication = getCurrentReadingPublication();
+  const imageWrap = document.getElementById('readingFeaturedImageWrap');
+  const book = document.getElementById('readingFeaturedBook');
+  const genre = document.getElementById('readingFeaturedGenre');
+  const read = document.getElementById('readingFeaturedRead');
+  if (!imageWrap || !book || !genre || !read) return;
+
+  if (!publication) {
+    imageWrap.innerHTML = '<div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>';
+    book.textContent = 'A new story is coming soon';
+    genre.textContent = 'OUR READING COMMUNITY';
+    read.href = '#';
+    read.setAttribute('aria-disabled','true');
+    return;
+  }
+
+  const img = document.createElement('img');
+  img.className = 'reading-featured-image';
+  img.src = publication.imageUrl;
+  img.alt = publication.bookTitle || 'Book of the month';
+  imageWrap.replaceChildren(img);
+  book.textContent = publication.bookTitle || 'Discover this month’s book';
+  genre.textContent = publication.genre || 'FEATURED BOOK';
+  read.href = publication.bookUrl;
+  read.target = '_blank';
+  read.rel = 'noopener noreferrer';
+  read.removeAttribute('aria-disabled');
+}
+
+function renderReadingAdminPanel() {
+  const cont = document.getElementById('lecturaPanelContenido');
+  if (!cont || !state) return;
+  if (!Array.isArray(state.readingPublications)) state.readingPublications = [];
+
+  const current = getCurrentReadingPublication();
+  cont.innerHTML = `
+    <div class="tform admin-form" style="margin-top:18px;">
+      <h4 style="color:#173b60;">＋ Create a reading publication</h4>
+      <p style="color:var(--gris);font-size:.84rem;margin-bottom:14px;">Create a draft first, preview its details, then publish it to the homepage when ready.</p>
+      <div class="tform-grid">
+        <div class="campo"><label>Book title *</label><input id="readingAdminBookTitle" type="text" maxlength="120" placeholder="Enter the book title"></div>
+        <div class="campo"><label>Literary genre *</label><input id="readingAdminGenre" type="text" maxlength="70" placeholder="e.g. Mystery, Fiction, Adventure"></div>
+        <div class="campo completo"><label>Book link *</label><input id="readingAdminBookUrl" type="url" placeholder="https://..." inputmode="url"></div>
+        <div class="campo completo"><label>Reading community photo (JPG/PNG, max. 2 MB) *</label><input id="readingAdminImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+      </div>
+      <div class="tform-acciones" style="display:flex;gap:9px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-slate btn-mini" id="readingSaveDraft">Save draft</button>
+        <button type="button" class="btn btn-talento btn-mini" id="readingPublishNow">Save and publish</button>
+      </div>
+      <div id="readingAdminMessage" style="font-size:.84rem;margin-top:10px;" aria-live="polite"></div>
+    </div>
+    <div style="margin-top:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <h4 style="color:#173b60;">Publication archive</h4>
+        <span style="font-size:.76rem;color:var(--gris);">${state.readingPublications.length} publication(s)</span>
+      </div>
+      <div id="readingPublicationArchive"></div>
+    </div>`;
+  const message = document.getElementById('readingAdminMessage');
+
+  async function createPublication(publish) {
+    if (!supabaseStateReady) {
+      message.textContent = 'Official data is still loading. Please try again.';
+      return;
+    }
+    const title = document.getElementById('readingAdminBookTitle').value.trim();
+    const genreValue = document.getElementById('readingAdminGenre').value.trim();
+    const rawUrl = document.getElementById('readingAdminBookUrl').value.trim();
+    const file = document.getElementById('readingAdminImage').files[0];
+    if (!title || !genreValue || !rawUrl || !file) {
+      message.textContent = 'Complete all fields and select a photo.';
+      return;
+    }
+    let parsedUrl;
+    try { parsedUrl = new URL(rawUrl); } catch (e) {
+      message.textContent = 'Enter a valid book URL.';
+      return;
+    }
+    if (parsedUrl.protocol !== 'https:') {
+      message.textContent = 'For security, the book link must begin with https://.';
+      return;
+    }
+    if (file.size > MAX_IMG_SIZE) {
+      message.textContent = 'The photo exceeds the 2 MB limit.';
+      return;
+    }
+    const draftBtn = document.getElementById('readingSaveDraft');
+    const publishBtn = document.getElementById('readingPublishNow');
+    draftBtn.disabled = publishBtn.disabled = true;
+    message.textContent = 'Uploading photo…';
+    try {
+      const imageUrl = await procesarImagen(file, 'comunidad-lectora');
+      const now = new Date().toISOString();
+      const publication = {
+        id: 'reading_' + Date.now(),
+        bookTitle: title,
+        genre: genreValue,
+        bookUrl: parsedUrl.href,
+        imageUrl,
+        status: publish ? 'published' : 'draft',
+        createdAt: now,
+        publishedAt: publish ? now : null
+      };
+      state.readingPublications.unshift(publication);
+      if (publish) state.readingCurrentId = publication.id;
+      saveState();
+      renderPublicReadingBanner();
+      renderReadingAdminPanel();
+      alert(publish ? 'Reading publication is now live on the homepage.' : 'Draft saved to the publication archive.');
+    } catch (error) {
+      console.error('Reading Community: photo upload failed:', error);
+      message.textContent = 'Could not save the photo. Please try again.';
+      draftBtn.disabled = publishBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('readingSaveDraft').addEventListener('click', () => createPublication(false));
+  document.getElementById('readingPublishNow').addEventListener('click', () => createPublication(true));
+  renderReadingPublicationArchive();
+}
+
+function renderReadingPublicationArchive() {
+  const archive = document.getElementById('readingPublicationArchive');
+  if (!archive || !state) return;
+  const list = Array.isArray(state.readingPublications) ? state.readingPublications : [];
+  if (!list.length) {
+    archive.innerHTML = '<div class="empty-state">No reading publications yet.</div>';
+    return;
+  }
+  archive.innerHTML = list.slice().sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).map(p => {
+    const isCurrent = p.id === state.readingCurrentId;
+    const status = isCurrent ? 'CURRENT BOOK OF THE MONTH' : (p.status === 'published' ? 'PUBLISHED · ARCHIVE' : 'DRAFT');
+    return `
+      <div style="display:flex;align-items:center;gap:13px;padding:12px;border:1px solid var(--borde);border-radius:12px;margin-bottom:9px;background:#fff;flex-wrap:wrap;">
+        <img src="${escapeReadingHtml(p.imageUrl)}" alt="" style="width:76px;height:88px;object-fit:cover;border-radius:8px;background:#e2e8f0;">
+        <div style="flex:1;min-width:160px;">
+          <strong style="display:block;color:#173b60;">${escapeReadingHtml(p.bookTitle)}</strong>
+          <span style="display:block;color:#64748b;font-size:.78rem;">${escapeReadingHtml(p.genre)}</span>
+          <span style="display:block;color:${isCurrent ? '#15803d' : '#64748b'};font-size:.67rem;font-weight:850;letter-spacing:.06em;margin-top:4px;">${status}</span>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          ${p.status === 'published' && !isCurrent ? '<button type="button" class="btn btn-mini btn-azul" data-reading-restore="' + escapeReadingHtml(p.id) + '">Make current</button>' : ''}
+          ${p.status === 'draft' ? '<button type="button" class="btn btn-mini btn-talento" data-reading-publish="' + escapeReadingHtml(p.id) + '">Publish</button><button type="button" class="btn btn-mini btn-rojo" data-reading-delete="' + escapeReadingHtml(p.id) + '">Delete draft</button>' : ''}
+          <a class="btn btn-mini btn-slate" href="${escapeReadingHtml(p.bookUrl)}" target="_blank" rel="noopener noreferrer">Open book ↗</a>
+        </div>
+      </div>`;
+  }).join('');
+
+  archive.querySelectorAll('[data-reading-publish],[data-reading-restore]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.readingPublish || btn.dataset.readingRestore;
+      const publication = list.find(p => p.id === id);
+      if (!publication) return;
+      publication.status = 'published';
+      publication.publishedAt = new Date().toISOString();
+      state.readingCurrentId = publication.id;
+      saveState();
+      renderPublicReadingBanner();
+      renderReadingAdminPanel();
+    });
+  });
+  archive.querySelectorAll('[data-reading-delete]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.readingDelete;
+      const publication = list.find(p => p.id === id);
+      if (!publication || publication.status !== 'draft') return;
+      if (!confirm('Delete this draft?')) return;
+      state.readingPublications = list.filter(p => p.id !== id);
+      saveState();
+      renderReadingAdminPanel();
+    });
+  });
+}
+
 function renderMarketingGallery() {
   const cont = document.getElementById("mktGalleryGrid"); if (!cont) return;
   cont.innerHTML = "";
@@ -10469,6 +10729,7 @@ function refreshAll() {
   renderHorariosTable();
   renderFounderPhoto();
   renderPublicGallery();
+  renderPublicReadingBanner();
   if (currentStudentCode) refreshStudentView();
   if (currentTeacherCode) refreshTeacherView();
   if (adminLoggedIn) refreshAdminView();
