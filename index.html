@@ -35626,9 +35626,22 @@ document.addEventListener('visibilitychange', async () => {
   }
 
   function getBirthdayOverlays(fecha) {
-    if (typeof getBirthdayRecords !== 'function') return [];
     const [, month, day] = fecha.split('-').map(Number);
-    return getBirthdayRecords()
+    const overlays = [];
+
+    // Aniversario institucional fijo: 30 de noviembre de cada año.
+    if (month === 11 && day === 30) {
+      overlays.push({
+        id: 'anniversary-institution-' + fecha.slice(0, 4),
+        tipo: 'overlay_birthday',
+        nombre: 'Aniversario institucional · Escuela de Inglés y Fonética Clínica Jotavalenzuela',
+        grupoId: null, overlay: true
+      });
+    }
+
+    // Cumpleaños personales: solo fechas de nacimiento auténticas.
+    if (typeof getBirthdayRecords !== 'function') return overlays;
+    overlays.push(...getBirthdayRecords()
       .filter(person => {
         const [, birthMonth, birthDay] = person.fechaNac.split('-').map(Number);
         return birthMonth === month && birthDay === day;
@@ -35638,7 +35651,8 @@ document.addEventListener('visibilitychange', async () => {
         tipo: 'overlay_birthday',
         nombre: shortInstitutionName(person.nombre) + ' · ' + person.tipo,
         grupoId: null, overlay: true
-      }));
+      })));
+    return overlays;
   }
 
   function getOverlayEvents(fecha) {
@@ -35659,7 +35673,7 @@ document.addEventListener('visibilitychange', async () => {
     wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid var(--borde);border-radius:10px;background:#f8fafc;';
     wrap.innerHTML =
       '<label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:.86rem;font-weight:600;">' +
-      '<input type="checkbox" id="calCheckCumpleanos" style="width:16px;height:16px;accent-color:#db2777;"> 🎂 Cumpleaños</label>' +
+      '<input type="checkbox" id="calCheckCumpleanos" style="width:16px;height:16px;accent-color:#db2777;"> 🎂 Cumpleaños y aniversario institucional</label>' +
       '<label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:.86rem;font-weight:600;">' +
       '<input type="checkbox" id="calCheckFeriados" style="width:16px;height:16px;accent-color:#dc2626;"> 🇵🇪 Feriados nacionales</label>';
     legend.parentNode.insertBefore(wrap, legend);
