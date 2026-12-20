@@ -14272,13 +14272,13 @@ async function descargarRegistroNotasExcel() {
   });
   const totalCols = columnas.length + 1;
   const lastCol = ws.getColumn(totalCols).letter;
-  const navy = '123456';
-  const blue = '1F5F96';
-  const paleBlue = 'EAF2F8';
-  const gold = 'D5A84B';
-  const white = 'FFFFFF';
-  const slate = '334155';
-  const borderColor = 'D9E2EC';
+  const navy = 'FF123456';
+  const blue = 'FF1F5F96';
+  const paleBlue = 'FFEAF2F8';
+  const gold = 'FFD5A84B';
+  const white = 'FFFFFFFF';
+  const slate = 'FF334155';
+  const borderColor = 'FFD9E2EC';
 
   ws.mergeCells(1, 1, 1, totalCols);
   const title = ws.getCell('A1');
@@ -14292,7 +14292,7 @@ async function descargarRegistroNotasExcel() {
   const subtitle = ws.getCell('A2');
   subtitle.value = 'ESCUELA DE INGLÉS Y FONÉTICA CLÍNICA  ·  REPORTE DE CALIFICACIONES';
   subtitle.font = { name: 'Aptos', size: 10, bold: true, color: { argb: blue } };
-  subtitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F3F7FB' } };
+  subtitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F7FB' } };
   subtitle.alignment = { vertical: 'middle', indent: 1 };
   ws.getRow(2).height = 23;
 
@@ -14302,7 +14302,7 @@ async function descargarRegistroNotasExcel() {
     (ciclo ? '     |     CICLO: ' + ciclo : '') +
     '     |     EMISIÓN: ' + new Date().toLocaleDateString('es-PE');
   meta.font = { name: 'Aptos', size: 10, color: { argb: slate } };
-  meta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+  meta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
   meta.alignment = { vertical: 'middle', wrapText: true, indent: 1 };
   ws.getRow(3).height = 30;
 
@@ -14318,7 +14318,7 @@ async function descargarRegistroNotasExcel() {
   summary.value = 'ALUMNOS: ' + codigos.length + '     ·     EVALUACIONES: ' + columnas.length +
     '     ·     NOTAS REGISTRADAS: ' + registradas + '     ·     PENDIENTES: ' + pendientes;
   summary.font = { name: 'Aptos', size: 10, bold: true, color: { argb: navy } };
-  summary.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8E7' } };
+  summary.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF8E7' } };
   summary.alignment = { vertical: 'middle', indent: 1 };
   summary.border = { bottom: { style: 'medium', color: gold } };
   ws.getRow(4).height = 25;
@@ -14363,7 +14363,7 @@ async function descargarRegistroNotasExcel() {
       };
       cell.fill = {
         type: 'pattern', pattern: 'solid',
-        fgColor: { argb: isPending ? 'FFF4D6' : (index % 2 ? 'F3F7FB' : white) }
+        fgColor: { argb: isPending ? 'FFFFF4D6' : (index % 2 ? 'FFF3F7FB' : white) }
       };
       cell.alignment = { vertical: 'middle', horizontal: colNumber === 1 ? 'left' : 'center', indent: colNumber === 1 ? 1 : 0 };
       cell.border = {
