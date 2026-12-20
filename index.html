@@ -11,6 +11,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
  <!-- Biblioteca para efecto Flipbook en Readers -->
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<!-- Exportación Excel institucional con estilos, filtros y paneles inmovilizados -->
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <link rel="icon" id="dynamicFavicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23004aad'/><text x='50' y='68' font-size='50' fill='white' text-anchor='middle' font-weight='bold'>JV</text></svg>">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1997,6 +1999,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
             <button class="btn btn-verde btn-mini" id="btnGuardarRegistroNotas" disabled>💾 Guardar</button>
             <button type="button" class="btn btn-azul btn-mini" id="btnEditarNotas" disabled>✏️ Editar Notas</button>
+            <button type="button" class="btn btn-verde btn-mini" id="btnDescargarNotasExcel" disabled>📥 Descargar Excel</button>
             <button type="button" class="btn btn-slate btn-mini" id="btnVolverNotas">← Volver</button>
           </div>
         </div>
@@ -14201,6 +14204,7 @@ function loadNotasFromCalendar() {
     notasClaseCount = 0;
     buildNotasTable();
     notasSyncBotones();
+    actualizarBotonDescargaNotasExcel();
     return;
   }
   const events = [];
@@ -14220,6 +14224,7 @@ function loadNotasFromCalendar() {
     notasClaseCount = 0;
     buildNotasTable();
     notasSyncBotones();
+    actualizarBotonDescargaNotasExcel();
     return;
   }
   notasCalColumns = events;
@@ -14227,7 +14232,179 @@ function loadNotasFromCalendar() {
   if (info) info.innerHTML = `✅ ${events.length} evaluación(es) cargada(s) desde Calendarización. La fecha y el criterio están bloqueados.`;
   buildNotasTableFromCalendar();
   notasSyncBotones();
+  actualizarBotonDescargaNotasExcel();
 }
+
+function actualizarBotonDescargaNotasExcel() {
+  const btn = document.getElementById('btnDescargarNotasExcel');
+  if (!btn) return;
+  const gid = document.getElementById('dNotasGrupo')?.value;
+  btn.disabled = !(gid && Array.isArray(notasCalColumns) && notasCalColumns.length &&
+    (state.groups || []).some(g => g.id === gid));
+}
+
+async function descargarRegistroNotasExcel() {
+  const gid = document.getElementById('dNotasGrupo')?.value;
+  const grupo = (state.groups || []).find(g => g.id === gid);
+  const columnas = Array.isArray(notasCalColumns) ? notasCalColumns : [];
+  if (!gid || !grupo || !columnas.length) {
+    alert('Selecciona un grupo que tenga evaluaciones calendarizadas.');
+    return;
+  }
+  if (typeof ExcelJS === 'undefined') {
+    alert('No se pudo cargar el generador de Excel. Verifica tu conexión e inténtalo nuevamente.');
+    return;
+  }
+
+  const codigos = Array.isArray(grupo.studentCodes) ? grupo.studentCodes : [];
+  const docente = state.teachers?.[currentTeacherCode];
+  const nombreDocente = docente?.nombre || currentTeacherCode || 'Docente';
+  const nombreGrupo = grupo.nombre || grupo.programa || 'Grupo';
+  const ciclo = grupo.ciclo || grupo.cicloActual || grupo.periodo || '';
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Escuela de Inglés y Fonética Clínica Jotavalenzuela';
+  wb.subject = 'Registro de notas docentes';
+  wb.title = 'Registro de Notas - ' + nombreGrupo;
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('Registro de Notas', {
+    views: [{ state: 'frozen', xSplit: 1, ySplit: 5, topLeftCell: 'B6', showGridLines: false }]
+  });
+  const totalCols = columnas.length + 1;
+  const lastCol = ws.getColumn(totalCols).letter;
+  const navy = '123456';
+  const blue = '1F5F96';
+  const paleBlue = 'EAF2F8';
+  const gold = 'D5A84B';
+  const white = 'FFFFFF';
+  const slate = '334155';
+  const borderColor = 'D9E2EC';
+
+  ws.mergeCells(1, 1, 1, totalCols);
+  const title = ws.getCell('A1');
+  title.value = 'JOTAVALENZUELA  |  REGISTRO ACADÉMICO';
+  title.font = { name: 'Aptos Display', size: 17, bold: true, color: { argb: white } };
+  title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navy } };
+  title.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(1).height = 34;
+
+  ws.mergeCells(2, 1, 2, totalCols);
+  const subtitle = ws.getCell('A2');
+  subtitle.value = 'ESCUELA DE INGLÉS Y FONÉTICA CLÍNICA  ·  REPORTE DE CALIFICACIONES';
+  subtitle.font = { name: 'Aptos', size: 10, bold: true, color: { argb: blue } };
+  subtitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F3F7FB' } };
+  subtitle.alignment = { vertical: 'middle', indent: 1 };
+  ws.getRow(2).height = 23;
+
+  ws.mergeCells(3, 1, 3, totalCols);
+  const meta = ws.getCell('A3');
+  meta.value = 'DOCENTE: ' + nombreDocente + '     |     GRUPO: ' + nombreGrupo +
+    (ciclo ? '     |     CICLO: ' + ciclo : '') +
+    '     |     EMISIÓN: ' + new Date().toLocaleDateString('es-PE');
+  meta.font = { name: 'Aptos', size: 10, color: { argb: slate } };
+  meta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+  meta.alignment = { vertical: 'middle', wrapText: true, indent: 1 };
+  ws.getRow(3).height = 30;
+
+  let registradas = 0;
+  let pendientes = 0;
+  columnas.forEach((col, i) => codigos.forEach(code => {
+    const value = state.grades?.[code]?.[notasAsgId(gid, col, i + 1)];
+    if (value === undefined || value === null || value === '') pendientes++;
+    else registradas++;
+  }));
+  ws.mergeCells(4, 1, 4, totalCols);
+  const summary = ws.getCell('A4');
+  summary.value = 'ALUMNOS: ' + codigos.length + '     ·     EVALUACIONES: ' + columnas.length +
+    '     ·     NOTAS REGISTRADAS: ' + registradas + '     ·     PENDIENTES: ' + pendientes;
+  summary.font = { name: 'Aptos', size: 10, bold: true, color: { argb: navy } };
+  summary.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8E7' } };
+  summary.alignment = { vertical: 'middle', indent: 1 };
+  summary.border = { bottom: { style: 'medium', color: gold } };
+  ws.getRow(4).height = 25;
+
+  const headers = ['ESTUDIANTE'];
+  columnas.forEach(col => {
+    const label = (typeof calTipoLabel === 'function')
+      ? calTipoLabel(col.tipo, col.nombre)
+      : (col.nombre || col.tipo || 'Evaluación');
+    headers.push(String(label) + '\n' + (col.fecha ? formatearFecha(col.fecha) : ''));
+  });
+  const headerRow = ws.getRow(5);
+  headerRow.values = headers;
+  headerRow.height = 48;
+  headerRow.eachCell((cell, colNumber) => {
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: white } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 1 ? navy : blue } };
+    cell.alignment = { vertical: 'middle', horizontal: colNumber === 1 ? 'left' : 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: gold },
+      bottom: { style: 'medium', color: gold },
+      left: { style: 'thin', color: 'FFFFFF' },
+      right: { style: 'thin', color: 'FFFFFF' }
+    };
+  });
+
+  codigos.forEach((code, index) => {
+    const student = state.students?.[code];
+    const rowValues = [student?.nombre || code];
+    columnas.forEach((col, i) => {
+      const value = state.grades?.[code]?.[notasAsgId(gid, col, i + 1)];
+      rowValues.push(value === undefined || value === null || value === '' ? 'PENDIENTE' : Number(value));
+    });
+    const row = ws.addRow(rowValues);
+    row.height = 24;
+    row.eachCell((cell, colNumber) => {
+      const isPending = colNumber > 1 && cell.value === 'PENDIENTE';
+      cell.font = {
+        name: 'Aptos', size: 10,
+        bold: colNumber === 1 || !isPending,
+        color: { argb: isPending ? '9A6700' : (colNumber === 1 ? navy : slate) }
+      };
+      cell.fill = {
+        type: 'pattern', pattern: 'solid',
+        fgColor: { argb: isPending ? 'FFF4D6' : (index % 2 ? 'F3F7FB' : white) }
+      };
+      cell.alignment = { vertical: 'middle', horizontal: colNumber === 1 ? 'left' : 'center', indent: colNumber === 1 ? 1 : 0 };
+      cell.border = {
+        bottom: { style: 'hair', color: borderColor },
+        right: { style: 'hair', color: borderColor }
+      };
+      if (colNumber > 1 && !isPending) cell.numFmt = '0.##';
+    });
+  });
+
+  ws.getColumn(1).width = 34;
+  for (let c = 2; c <= totalCols; c++) ws.getColumn(c).width = 19;
+  if (codigos.length) ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + codigos.length, column: totalCols } };
+  ws.pageSetup = {
+    paperSize: 9, orientation: 'landscape', fitToPage: true,
+    fitToWidth: 1, fitToHeight: 0,
+    margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+  };
+  ws.headerFooter.oddFooter = '&L&"Aptos,Regular"Escuela Jotavalenzuela&C&Página &P de &N&RRegistro de Notas';
+  ws.views = [{ state: 'frozen', xSplit: 1, ySplit: 5, topLeftCell: 'B6', showGridLines: false }];
+
+  const safeName = (nombreGrupo + '_' + (ciclo || 'Registro')).normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'Jotavalenzuela_Registro_Notas_' + (safeName || 'Grupo') + '.xlsx';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+document.getElementById('btnDescargarNotasExcel')?.addEventListener('click', () => {
+  descargarRegistroNotasExcel().catch(error => {
+    console.error('Error al generar el Excel de Registro de Notas:', error);
+    alert('No se pudo generar el Excel. Revisa la consola para conocer el detalle.');
+  });
+});
 
 function buildNotasTableFromCalendar() {
   const gid = document.getElementById('dNotasGrupo')?.value;
