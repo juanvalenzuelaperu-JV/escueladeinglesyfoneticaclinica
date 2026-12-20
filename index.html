@@ -13923,25 +13923,46 @@ document.getElementById('btnEditarNotas')?.addEventListener('click', () => {
   alert('Modo edición activado. Corrige las notas y pulsa Guardar.');
 });
 
+// Fuente única de fechas de nacimiento para calendario y Marketing.
+function getBirthdayRecords() {
+  if (!state) return [];
+  const sources = [
+    { records: state.teachers || {}, tipo: 'Docente', field: 'birthDate' },
+    { records: state.students || {}, tipo: 'Alumno', field: 'birthDate' },
+    { records: state.padres || {}, tipo: 'Padre de familia', field: 'fechaNac' }
+  ];
+  const records = [];
+  sources.forEach(source => {
+    Object.keys(source.records).forEach(code => {
+      const person = source.records[code];
+      const fechaNac = person && person[source.field];
+      if (!fechaNac || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fechaNac))) return;
+      const parts = String(fechaNac).split('-').map(Number);
+      const valid = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (valid.getFullYear() !== parts[0] || valid.getMonth() !== parts[1] - 1 || valid.getDate() !== parts[2]) return;
+      records.push({ nombre: person.nombre || 'Integrante', tipo: source.tipo, fechaNac: String(fechaNac), code });
+    });
+  });
+  return records;
+}
+
 function getBirthdayList() {
-  const list = [], now = new Date();
-  if (!state) return list;
-  const add = (nombre, tipo, fechaNac, code) => {
-    if (!fechaNac) return;
-    const d = new Date(fechaNac); if (isNaN(d)) return;
-    let next = new Date(now.getFullYear(), d.getMonth(), d.getDate());
-    if (next < now) next = new Date(now.getFullYear()+1, d.getMonth(), d.getDate());
-    list.push({ nombre, tipo, next, diff: Math.ceil((next-now)/(1000*60*60*24)), code });
-  };
-  Object.keys(state.teachers || {}).forEach(c => {
-    const t = state.teachers[c]; if (!t) return;
-    if (t.birthDate) add(t.nombre,'Docente',t.birthDate,c);
-  });
-  Object.keys(state.students || {}).forEach(c => {
-    const s = state.students[c]; if (!s) return;
-    if (s.birthDate) add(s.nombre,'Alumno',s.birthDate,c);
-  });
-  return list.sort((a,b)=>a.diff-b.diff);
+  const now = new Date();
+  return getBirthdayRecords()
+    .filter(person => person.tipo !== 'Padre de familia')
+    .map(person => {
+      const [, month, day] = person.fechaNac.split('-').map(Number);
+      let next = new Date(now.getFullYear(), month - 1, day);
+      if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+        next = new Date(now.getFullYear() + 1, month - 1, day);
+      }
+      return {
+        nombre: person.nombre, tipo: person.tipo, code: person.code, next,
+        diff: Math.round((new Date(next.getFullYear(), next.getMonth(), next.getDate()) -
+          new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
+      };
+    })
+    .sort((a, b) => a.diff - b.diff);
 }
 function renderMktCumples() {
   const lista = document.getElementById('mktCumplesLista');
@@ -35605,30 +35626,19 @@ document.addEventListener('visibilitychange', async () => {
   }
 
   function getBirthdayOverlays(fecha) {
-    // `state` está declarado como let global; no necesariamente existe como window.state.
-    if (typeof state === 'undefined' || !state) return [];
-    const list = [];
-    const [year, month, day] = fecha.split('-').map(Number);
-    const sources = [
-      { records: state.teachers || {}, role: 'Docente', birthField: 'birthDate' },
-      { records: state.students || {}, role: 'Alumno', birthField: 'birthDate' },
-      { records: state.padres || {}, role: 'Padre de familia', birthField: 'fechaNac' }
-    ];
-    sources.forEach(source => Object.keys(source.records).forEach(code => {
-      const person = source.records[code];
-      if (!person) return;
-      const birth = person[source.birthField];
-      if (!birth) return;
-      const d = new Date(birth + (String(birth).length === 10 ? 'T12:00:00' : ''));
-      if (isNaN(d) || d.getMonth() + 1 !== month || d.getDate() !== day) return;
-      list.push({
-        id: 'birthday-' + source.role + '-' + code + '-' + fecha,
+    if (typeof getBirthdayRecords !== 'function') return [];
+    const [, month, day] = fecha.split('-').map(Number);
+    return getBirthdayRecords()
+      .filter(person => {
+        const [, birthMonth, birthDay] = person.fechaNac.split('-').map(Number);
+        return birthMonth === month && birthDay === day;
+      })
+      .map(person => ({
+        id: 'birthday-' + person.tipo + '-' + person.code + '-' + fecha,
         tipo: 'overlay_birthday',
-        nombre: shortInstitutionName(person.nombre) + ' · ' + source.role,
+        nombre: shortInstitutionName(person.nombre) + ' · ' + person.tipo,
         grupoId: null, overlay: true
-      });
-    }));
-    return list;
+      }));
   }
 
   function getOverlayEvents(fecha) {
