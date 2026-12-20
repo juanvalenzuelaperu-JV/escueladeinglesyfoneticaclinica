@@ -12739,8 +12739,9 @@ const CAL_TIPO_META = {
 };
 let calSelectedDate = null;
 
-function calTipoLabel(tipo) {
-  return CAL_TIPO_META[tipo]?.label || tipo;
+function calTipoLabel(tipo, nombre) {
+  // Priorizar el nombre específico guardado en el evento (p. ej. Speaking 1).
+  return (nombre || '').trim() || CAL_TIPO_META[tipo]?.label || tipo;
 }
 function calTipoColor(tipo) {
   if (CAL_TIPO_META[tipo]) return CAL_TIPO_META[tipo].color;
@@ -12756,12 +12757,46 @@ function formatearFechaCal(iso) {
   const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   return `${d} ${meses[m-1]} ${y}`;
 }
+let calTipoEvalOptionTemplates = null;
+
 function fillCalTipoSelect() {
   const sel = document.getElementById('calTipoSel');
   if (!sel) return;
 
-  const cur = sel.value;
-  if (cur) sel.value = cur;
+  const grupoId = document.getElementById('calGrupoSel')?.value || '';
+  const grupoEval = sel.querySelector('#calTipoEvalGroup');
+  if (!grupoEval) return;
+
+  // Conservar las opciones originales para restaurarlas al cambiar de grupo
+  // o cuando se elimine un evento calendarizado.
+  if (!calTipoEvalOptionTemplates) {
+    calTipoEvalOptionTemplates = Array.from(grupoEval.querySelectorAll('option[data-nombre]'))
+      .map(option => option.cloneNode(true));
+  }
+
+  const usadas = new Set();
+  if (grupoId) {
+    Object.values(state.calendarEvents || {}).forEach(eventos => {
+      (eventos || []).forEach(ev => {
+        if (ev.grupoId === grupoId && ev.nombre) {
+          usadas.add(String(ev.nombre).trim().toLowerCase());
+        }
+      });
+    });
+  }
+
+  const seleccionActual = sel.selectedOptions[0]?.dataset?.nombre || '';
+  grupoEval.innerHTML = '';
+
+  calTipoEvalOptionTemplates.forEach(template => {
+    const nombre = (template.dataset.nombre || '').trim().toLowerCase();
+    if (grupoId && usadas.has(nombre)) return;
+    grupoEval.appendChild(template.cloneNode(true));
+  });
+
+  if (seleccionActual && usadas.has(seleccionActual.trim().toLowerCase())) {
+    sel.value = '';
+  }
 }
 function fillCalGrupoSelect() {
   const selG = document.getElementById('calGrupoSel');
@@ -13099,7 +13134,13 @@ if (evalTipos.includes(tipo) && grupoId) {
   renderCalEventosDelDia(fecha);
   renderCalendarizacion();
 });
- document.getElementById('btnCalCerrarPanel')?.addEventListener('click', () => {
+ document.getElementById('calGrupoSel')?.addEventListener('change', () => {
+  fillCalTipoSelect();
+  const tipoSel = document.getElementById('calTipoSel');
+  if (tipoSel) tipoSel.value = '';
+});
+
+document.getElementById('btnCalCerrarPanel')?.addEventListener('click', () => {
   calSelectedDate = null;
   document.getElementById('calEventPanel').style.display = 'none';
   document.querySelectorAll('#calGrid [data-cal-day]').forEach(el => {
