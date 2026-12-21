@@ -392,6 +392,11 @@
 
   .grid-cursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; }
   .tarjeta-curso { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 30px 26px; box-shadow: var(--sombra); transition: transform .25s ease, box-shadow .25s ease; position: relative; }
+  .tarjeta-curso .grupo-portada-mini { float:right; width:58px; height:58px; object-fit:cover; border-radius:10px; margin:0 0 8px 12px; border:1px solid var(--borde); box-shadow:0 3px 10px rgba(15,40,70,.12); }
+  .grupo-portada-preview { margin-top:9px; }
+  .grupo-portada-preview img { display:block; max-width:180px; max-height:110px; object-fit:cover; border-radius:10px; border:1px solid var(--borde); }
+  .grupo-baraja-check { display:inline-flex; align-items:center; gap:5px; font-size:.72rem; font-weight:700; color:var(--azul); cursor:pointer; white-space:nowrap; }
+  .grupo-baraja-check input { width:15px; height:15px; accent-color:var(--azul); }
   .tarjeta-curso:hover { transform: translateY(-6px); box-shadow: var(--sombra-hover); border-color: var(--azul-claro); }
   .tarjeta-curso.clinica { border-top: 4px solid var(--morado); }
   .nivel-badge { display: inline-block; background: var(--azul-claro); color: var(--azul); font-weight: 800; font-size: .82rem; padding: 5px 14px; border-radius: 50px; margin-bottom: 16px; }
@@ -2519,6 +2524,12 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="campo"><label>Frecuencia <span class="req">*</span></label><input type="text" id="admGroupFrecuencia" placeholder="Ej: 2 veces por semana" required></div>
         <div class="campo"><label>Horario <span class="req">*</span></label><input type="text" id="admGroupHorario" placeholder="Ej: 19:00-21:00" required></div>
         <div class="campo"><label>Nombre del grupo <span class="req">*</span></label><input type="text" id="admGroupNombre" placeholder="Ej: Basic A - Tarde" required></div>
+        <div class="campo completo">
+          <label>Imagen de portada del curso</label>
+          <input type="file" id="admGroupPortada" accept="image/*">
+          <div id="admGroupPortadaPreview" class="grupo-portada-preview"></div>
+          <small style="color:var(--gris);">Imagen representativa del grupo. Máximo 2 MB.</small>
+        </div>
         <div class="campo"><label>Total horas del ciclo</label><input type="number" id="admGroupTotalHoras" min="0" step="1" value="40" placeholder="Ej: 40"></div>
         <div class="campo completo"><label>Docente <span class="req">*</span></label><select id="admGroupTeacher" required><option value="">Selecciona docente</option></select></div>
         <div class="campo completo">
@@ -4054,6 +4065,12 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <form id="formEditarGrupo" style="display:flex; flex-direction:column; gap:12px;">
       <input type="hidden" id="editGroupId">
       <div class="campo"><label>Nombre del grupo <span class="req">*</span></label><input type="text" id="editGroupNombre" required></div>
+      <div class="campo">
+        <label>Imagen de portada del curso</label>
+        <input type="file" id="editGroupPortada" accept="image/*">
+        <div id="editGroupPortadaPreview" class="grupo-portada-preview"></div>
+        <small style="color:var(--gris);">Si no eliges otra imagen, se conservará la actual. Máximo 2 MB.</small>
+      </div>
       <div class="campo"><label>Programa <span class="req">*</span></label><input type="text" id="editGroupPrograma" required></div>
       <div class="campo"><label>Nivel <span class="req">*</span></label><select id="editGroupNivel" required><option value="basico">Básico</option><option value="intermedio">Intermedio</option><option value="teens">Teens</option></select></div>
       <div class="campo"><label>Frecuencia <span class="req">*</span></label><input type="text" id="editGroupFrecuencia" required></div>
@@ -4601,6 +4618,7 @@ function renderHorariosTable() {
     card.style.borderTop = `4px solid ${colorAsignado}`;
 
     card.innerHTML = `
+      ${g.portadaUrl ? `<img class="grupo-portada-mini" src="${g.portadaUrl}" alt="Portada de ${g.nombre}" loading="lazy">` : ''}
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <span class="group-nivel" style="background:${colorAsignado}20; color:${colorAsignado};">${nivelTexto}</span>
         <span style="background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:800; padding:4px 10px; border-radius:50px;">🟢 Abierto</span>
@@ -10626,9 +10644,39 @@ document.getElementById("btnVerDniEdit").addEventListener("click", () => {
   const obj = tipo === "alumno" ? state.students[code] : state.teachers[code];
   if (obj && obj.dniPhoto) showImageViewer(obj.dniPhoto); else alert("⚠️ Sin foto DNI.");
 });
+
+function actualizarPreviewPortadaGrupo(inputId, previewId) {
+  const input = document.getElementById(inputId);
+  const preview = document.getElementById(previewId);
+  if (!input || !preview) return;
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      input.value = "";
+      alert("Selecciona un archivo de imagen.");
+      return;
+    }
+    if (file.size > MAX_IMG_SIZE) {
+      input.value = "";
+      alert("La imagen supera el límite de 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { preview.innerHTML = `<img src="${reader.result}" alt="Vista previa de portada">`; };
+    reader.readAsDataURL(file);
+  });
+}
+actualizarPreviewPortadaGrupo("admGroupPortada", "admGroupPortadaPreview");
+actualizarPreviewPortadaGrupo("editGroupPortada", "editGroupPortadaPreview");
+
 function abrirEditarGrupo(groupId) {
   const g = state.groups.find(x => x.id === groupId); if (!g) return;
   document.getElementById("editGroupId").value = groupId;
+  const portadaInput = document.getElementById("editGroupPortada");
+  if (portadaInput) portadaInput.value = "";
+  const portadaPreview = document.getElementById("editGroupPortadaPreview");
+  if (portadaPreview) portadaPreview.innerHTML = g.portadaUrl ? `<img src="${g.portadaUrl}" alt="Portada actual del grupo">` : '<small style="color:var(--gris);">Sin portada asignada.</small>';
   document.getElementById("editGroupNombre").value = g.nombre || ""; document.getElementById("editGroupPrograma").value = g.programa || "";
   document.getElementById("editGroupNivel").value = g.nivel || "basico"; document.getElementById("editGroupFrecuencia").value = g.frecuencia || "";
   document.getElementById("editGroupHorario").value = g.horario || ""; document.getElementById("editGroupTotalHoras").value = g.totalHoras || 0;
@@ -10636,9 +10684,14 @@ function abrirEditarGrupo(groupId) {
   Object.keys(state.teachers).forEach(code => { const t = state.teachers[code]; const opt = document.createElement("option"); opt.value = code; opt.textContent = t.nombre; if (code === g.teacherCode) opt.selected = true; selTeacher.appendChild(opt); });
   document.getElementById("modalEditarGrupo").classList.add("visible");
 }
-document.getElementById("formEditarGrupo").addEventListener("submit", (e) => {
+document.getElementById("formEditarGrupo").addEventListener("submit", async (e) => {
   e.preventDefault();
   const gid = document.getElementById("editGroupId").value; const g = state.groups.find(x => x.id === gid); if (!g) return;
+  const portadaFile = document.getElementById("editGroupPortada")?.files?.[0] || null;
+  if (portadaFile) {
+    try { g.portadaUrl = await procesarImagen(portadaFile, "portadas-grupos"); }
+    catch (error) { alert("No se pudo procesar la portada: " + (error.message || error)); return; }
+  }
   g.nombre = document.getElementById("editGroupNombre").value.trim(); g.programa = document.getElementById("editGroupPrograma").value.trim();
   g.nivel = document.getElementById("editGroupNivel").value; g.frecuencia = document.getElementById("editGroupFrecuencia").value.trim();
  const nuevoHorario = document.getElementById("editGroupHorario").value.trim();
@@ -16061,7 +16114,7 @@ console.log('Planilla lista y visible');
 
         const card = document.createElement('div');
         card.className = 'group-card' + (cerrado ? ' cerrado' : '');
-        card.innerHTML = `<div class="group-card-head"><div class="group-info"><span class="group-nivel ${nivel.clase}">${g.nivelTexto || nivel.nombre}</span>${cerrado ? `<span class="cerrado-badge">🔒 Cerrado ${g.fechaCierre ? '(' + formatearFecha(g.fechaCierre) + ')' : ''}</span>` : ''}<strong>${g.nombre}</strong><small>Programa: ${g.programa || '—'} · Docente: <span class="teacher-tag">${teacherName}</span> · ${g.studentCodes.length} alumno(s)</small><small>Frecuencia: ${g.frecuencia || '—'} · Horario: ${g.horario || '—'}</small></div><div class="asg-actions">${cerrado ? `<button class="btn btn-mini btn-verde" data-reabrir-grupo="${g.id}">🔓 Reabrir</button>` : ''}<button class="btn btn-mini btn-morado" data-edit-group="${g.id}">✏️ Editar</button><button class="btn btn-mini btn-rojo" data-del-group="${g.id}">🗑️</button></div></div><div class="group-card-body"><h5>Alumnos</h5><div class="student-chips">${g.studentCodes.length === 0 ? '<span style="color:var(--gris);font-size:.85rem;">Sin alumnos</span>' : g.studentCodes.map(code => { const s = state.students[code]; if (!s) return ""; return `<span class="student-chip">${s.nombre} <button data-remove-student="${code}" data-group-id="${g.id}">×</button></span>`; }).join("")}</div><div class="group-add-student"><select data-add-student-select="${g.id}"><option value="">Seleccionar alumno...</option>${studentsNotInGroup.map(code => { const s = state.students[code]; return `<option value="${code}">${s.nombre} (${code})</option>`; }).join("")}</select><button type="button" class="btn btn-mini btn-verde" data-add-student-btn="${g.id}">+ Agregar</button></div>${librosCardHTML(g.id, true)}</div>`;
+        card.innerHTML = `<div class="group-card-head"><div class="group-info"><span class="group-nivel ${nivel.clase}">${g.nivelTexto || nivel.nombre}</span>${cerrado ? `<span class="cerrado-badge">🔒 Cerrado ${g.fechaCierre ? '(' + formatearFecha(g.fechaCierre) + ')' : ''}</span>` : ''}<strong>${g.nombre}</strong><small>Programa: ${g.programa || '—'} · Docente: <span class="teacher-tag">${teacherName}</span> · ${g.studentCodes.length} alumno(s)</small><small>Frecuencia: ${g.frecuencia || '—'} · Horario: ${g.horario || '—'}</small></div><div class="asg-actions">${cerrado ? `<button class="btn btn-mini btn-verde" data-reabrir-grupo="${g.id}">🔓 Reabrir</button>` : ''}<label class="grupo-baraja-check" title="Incluir este grupo en la baraja de la página principal"><input type="checkbox" data-baraja-grupo="${g.id}" ${g.mostrarEnBarajaVerano ? "checked" : ""}><span>Mostrar en baraja</span></label><button class="btn btn-mini btn-morado" data-edit-group="${g.id}">✏️ Editar</button><button class="btn btn-mini btn-rojo" data-del-group="${g.id}">🗑️</button></div></div><div class="group-card-body"><h5>Alumnos</h5><div class="student-chips">${g.studentCodes.length === 0 ? '<span style="color:var(--gris);font-size:.85rem;">Sin alumnos</span>' : g.studentCodes.map(code => { const s = state.students[code]; if (!s) return ""; return `<span class="student-chip">${s.nombre} <button data-remove-student="${code}" data-group-id="${g.id}">×</button></span>`; }).join("")}</div><div class="group-add-student"><select data-add-student-select="${g.id}"><option value="">Seleccionar alumno...</option>${studentsNotInGroup.map(code => { const s = state.students[code]; return `<option value="${code}">${s.nombre} (${code})</option>`; }).join("")}</select><button type="button" class="btn btn-mini btn-verde" data-add-student-btn="${g.id}">+ Agregar</button></div>${librosCardHTML(g.id, true)}</div>`;
         box.appendChild(card);
       });
     });
@@ -16079,6 +16132,20 @@ console.log('Planilla lista y visible');
       }));
     cont.querySelectorAll('[data-edit-group]').forEach(btn =>
       btn.addEventListener('click', () => abrirEditarGrupo(btn.dataset.editGroup)));
+    cont.querySelectorAll('[data-baraja-grupo]').forEach(chk =>
+      chk.addEventListener('change', () => {
+        const grupo = state.groups.find(g => g.id === chk.dataset.barajaGrupo);
+        if (!grupo) return;
+        const seleccionados = state.groups.filter(g => g.mostrarEnBarajaVerano && g.id !== grupo.id).length;
+        if (chk.checked && seleccionados >= 3) {
+          chk.checked = false;
+          alert('La baraja admite un máximo de 3 grupos.');
+          return;
+        }
+        grupo.mostrarEnBarajaVerano = chk.checked;
+        saveState();
+        renderAdminGrupos();
+      }));
     cont.querySelectorAll('[data-remove-student]').forEach(btn =>
       btn.addEventListener('click', () => {
         const group = state.groups.find(g => g.id === btn.dataset.groupId);
@@ -18100,8 +18167,13 @@ if (!horarioInterpretado.valido) {
 
       // ── Crear grupo ──
       if (!state.groups) state.groups = [];
+      const portadaFile = document.getElementById('admGroupPortada')?.files?.[0] || null;
+      const portadaUrl = portadaFile ? await procesarImagen(portadaFile, 'portadas-grupos') : '';
+
       const nuevoGrupo = {
         id: 'grp_' + Date.now(),
+        portadaUrl,
+        mostrarEnBarajaVerano: false,
         nombre,
         programa,
         nivel: normalizarNivel(nivelRaw),
