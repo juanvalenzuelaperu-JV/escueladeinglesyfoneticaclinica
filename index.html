@@ -6326,6 +6326,8 @@ const maxIntentos = Number(exam.intentosPermitidos) || 1;
   }
 
   testActual = exam;
+  // Inicio según reloj institucional sincronizado con Supabase.
+  window.__jvExamStartedAt = { examId: exam.id, studentCode: currentStudentCode, ms: typeof obtenerAhoraOficialMs === 'function' ? obtenerAhoraOficialMs() : null };
   
   document.getElementById("studentExamsLista").style.display = "none";
   document.getElementById("studentExamRunner").classList.add("visible");
@@ -7020,6 +7022,11 @@ await window.cancelarBorradorPendiente?.();
 
     const examId = testActual.id;
     const studentCode = currentStudentCode;
+    const inicioJv = window.__jvExamStartedAt;
+    const horaInicioMsJv = inicioJv && inicioJv.examId === examId && inicioJv.studentCode === studentCode ? inicioJv.ms : null;
+    const horaFinMsJv = typeof obtenerAhoraOficialMs === 'function' ? obtenerAhoraOficialMs() : null;
+    const horaInicioISOJv = Number.isFinite(horaInicioMsJv) ? new Date(horaInicioMsJv).toISOString() : '';
+    const horaFinISOJv = Number.isFinite(horaFinMsJv) ? new Date(horaFinMsJv).toISOString() : '';
 
     let correctas = 0;
     let sinResp = 0;
@@ -7075,7 +7082,10 @@ const historial = [
     correctas,
     total,
     sinResp: sinRespuesta,
-    fecha: new Date().toISOString().slice(0, 10)
+    fecha: new Date().toISOString().slice(0, 10),
+    horaInicioOficial: horaInicioISOJv,
+    horaFinOficial: horaFinISOJv,
+    zonaHoraria: 'America/Lima'
   }
 ];
 
@@ -7100,6 +7110,9 @@ state.examResults[examId][studentCode] = {
   total,
   sinResp: sinRespuesta,
   fecha: new Date().toISOString().slice(0, 10),
+  horaInicioOficial: horaInicioISOJv,
+  horaFinOficial: horaFinISOJv,
+  zonaHoraria: 'America/Lima',
   intentos,
   historial,
   origen: 'portal_alumno'
@@ -36974,5 +36987,39 @@ document.addEventListener('visibilitychange', async () => {
 <!-- FIN EXAM_SINGLE_ATTEMPT_SCORE_CTA_V1 -->
 
 
+<!-- EXAM_COMPLETION_RECEIPT_V1 -->
+<script>
+(function(){
+'use strict';
+const form=document.getElementById('runnerFormA');
+if(!form||document.getElementById('jvExamReceipt'))return;
+const style=document.createElement('style');
+style.id='jvExamReceiptStyles';
+style.textContent='#jvExamReceipt{position:fixed;inset:0;z-index:30000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,38,.74);backdrop-filter:blur(5px)}#jvExamReceipt .jv-card{width:min(100%,520px);max-height:92vh;overflow:auto;background:#fff;color:#172b43;border:1px solid #dce5ef;border-radius:19px;box-shadow:0 28px 80px rgba(0,0,0,.32);padding:clamp(19px,4vw,29px)}#jvExamReceipt .jv-brand{display:flex;align-items:center;gap:11px;padding-bottom:15px;border-bottom:1px solid #e8edf3;margin-bottom:18px}#jvExamReceipt .jv-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:12px;background:linear-gradient(135deg,#06c,#004a8f);color:#fff;font-weight:900}#jvExamReceipt .jv-brand strong{display:block;color:#06477f;font-size:.9rem;line-height:1.25}#jvExamReceipt .jv-brand small{display:block;color:#718096;font-size:.7rem;margin-top:3px}#jvExamReceipt .jv-status{display:inline-block;padding:6px 10px;border-radius:30px;background:#eaf8ef;border:1px solid #b9e4c7;color:#18733a;font-size:.68rem;font-weight:900;letter-spacing:.08em}#jvExamReceipt h2{font-size:1.35rem;color:#153b62;margin:12px 0 5px}#jvExamReceipt .jv-sub{font-size:.84rem;color:#64748b;margin-bottom:17px}#jvExamReceipt .jv-student{padding:13px 15px;background:#f5f8fc;border:1px solid #e2eaf3;border-radius:12px;margin-bottom:12px}#jvExamReceipt .jv-label,#jvExamReceipt .jv-student small{display:block;color:#718096;font-size:.66rem;font-weight:850;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}#jvExamReceipt .jv-student strong{font-size:.98rem;color:#183b62;overflow-wrap:anywhere}#jvExamReceipt .jv-times,#jvExamReceipt .jv-scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#jvExamReceipt .jv-time{padding:12px;border:1px solid #e2eaf3;border-radius:11px;min-width:0}#jvExamReceipt .jv-time strong{display:block;color:#243f5d;font-size:.83rem;line-height:1.4;overflow-wrap:anywhere}#jvExamReceipt .jv-score{text-align:center;padding:14px 10px;border-radius:12px;background:#fff9e9;border:1px solid #f0d99a}#jvExamReceipt .jv-score small{display:block;color:#8b6b25;font-size:.68rem;font-weight:850;text-transform:uppercase}#jvExamReceipt .jv-score strong{display:block;color:#173b60;font-size:1.5rem;margin-top:4px}#jvExamReceipt .jv-actions{display:flex;flex-direction:column;gap:8px}#jvExamReceipt .jv-return{width:100%;border:0;border-radius:11px;padding:13px 16px;background:#e87519;color:#fff;font-family:inherit;font-size:.9rem;font-weight:800;cursor:pointer}#jvExamReceipt .jv-eye{align-self:center;border:0;background:transparent;color:#52677f;padding:7px 12px;font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer}#jvExamReceipt .jv-foot{text-align:center;color:#94a3b8;font-size:.66rem;margin-top:13px}@media(max-width:420px){#jvExamReceipt .jv-times{grid-template-columns:1fr}}';
+document.head.appendChild(style);
+const modal=document.createElement('div');
+modal.id='jvExamReceipt';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-labelledby','jvReceiptTitle');
+modal.innerHTML='<section class="jv-card"><header class="jv-brand"><div class="jv-mark">JV</div><div><strong>Escuela de Inglés y Fonética Clínica Jotavalenzuela</strong><small>Comprobante institucional de evaluación</small></div></header><span class="jv-status">✓ EVALUACIÓN COMPLETADA</span><h2 id="jvReceiptTitle">Comprobante de evaluación</h2><p class="jv-sub" id="jvReceiptExamName"></p><div class="jv-student"><small>Alumno</small><strong id="jvReceiptStudent"></strong></div><div class="jv-times"><div class="jv-time"><span class="jv-label">Hora de inicio</span><strong id="jvReceiptStart"></strong></div><div class="jv-time"><span class="jv-label">Hora de término</span><strong id="jvReceiptEnd"></strong></div></div><div class="jv-scores" id="jvReceiptScores"><div class="jv-score"><small>Aciertos</small><strong id="jvReceiptCorrect"></strong></div><div class="jv-score"><small>Nota final</small><strong id="jvReceiptGrade"></strong></div></div><div class="jv-actions"><button type="button" class="jv-return" id="jvReceiptReturn">Volver a lista principal</button><button type="button" class="jv-eye" id="jvReceiptEye" aria-pressed="false">🙈 Ocultar nota y aciertos</button></div><p class="jv-foot">Horario institucional · America/Lima</p></section>';
+document.body.appendChild(modal);
+const el=id=>document.getElementById(id);
+function fechaHora(v){if(!v)return'No disponible';const d=new Date(v);if(!Number.isFinite(d.getTime()))return'No disponible';return new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short',hour12:false}).format(d);}
+function mostrar(){
+const ex=testActual,code=currentStudentCode;if(!ex||!code)return;
+const res=state&&state.examResults&&state.examResults[ex.id]&&state.examResults[ex.id][code];if(!res)return;
+el('jvReceiptExamName').textContent=(ex.tipoExamen==='online_workbook'?'Online Workbook':ex.tipoExamen==='readers'?'Readers':'Final Exam')+' · '+(ex.nombre||'Evaluación');
+el('jvReceiptStudent').textContent=(currentStudent&&currentStudent.nombre)||code;
+el('jvReceiptStart').textContent=fechaHora(res.horaInicioOficial);el('jvReceiptEnd').textContent=fechaHora(res.horaFinOficial);
+el('jvReceiptCorrect').textContent=(Number(res.correctas)||0)+' de '+(Number(res.total)||0);el('jvReceiptGrade').textContent=res.nota+' / 20';
+el('jvReceiptScores').hidden=false;el('jvReceiptEye').textContent='🙈 Ocultar nota y aciertos';el('jvReceiptEye').setAttribute('aria-pressed','false');
+const resumen=el('testResultadoA');if(resumen)resumen.style.display='none';
+modal.style.display='flex';document.body.style.overflow='hidden';
+}
+el('jvReceiptEye').addEventListener('click',function(){const scores=el('jvReceiptScores');const hide=!scores.hidden;scores.hidden=hide;el('jvReceiptEye').textContent=hide?'👁️ Mostrar nota y aciertos':'🙈 Ocultar nota y aciertos';el('jvReceiptEye').setAttribute('aria-pressed',String(hide));});
+el('jvReceiptReturn').addEventListener('click',function(){modal.style.display='none';document.body.style.overflow='';const b=el('btnVolverTestsA');if(b)b.click();});
+form.addEventListener('jv:examen-confirmado',mostrar);
+console.log('Comprobante institucional preparado para Final Exam, Online Workbook y Readers.');
+})();
+</script>
+<!-- FIN EXAM_COMPLETION_RECEIPT_V1 -->
 </body>
 </html>
