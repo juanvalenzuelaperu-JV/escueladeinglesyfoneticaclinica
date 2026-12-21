@@ -125,16 +125,21 @@
   .reading-featured-book { color:#173b60; font-size:1.05rem; line-height:1.25; font-weight:850; margin-bottom:5px; overflow-wrap:anywhere; }
   .reading-featured-genre { color:#64748b; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; margin-bottom:13px; }
   .reading-featured-actions { display:grid; grid-template-columns:1fr; gap:8px; }
-  /* BARAJA DE CURSOS · movimiento inspirado en el Solitario clásico */
+  /* BARAJA DE CURSOS · reparto veloz desde la esquina inferior derecha */
   .summer-course-deck { position:absolute; z-index:6; right:13px; bottom:13px; width:43%; height:36%; min-height:118px; pointer-events:none; perspective:900px; }
   .summer-course-deck[hidden] { display:none; }
-  .summer-deck-card { position:absolute; inset:0 0 0 auto; width:82%; height:100%; padding:7px; border-radius:13px; border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#eaf2fb); box-shadow:0 10px 24px rgba(10,35,65,.28); color:#173b60; text-decoration:none; overflow:hidden; display:flex; flex-direction:column; gap:5px; transform-origin:18% 82%; transition:transform .85s cubic-bezier(.2,.75,.2,1),opacity .65s ease,box-shadow .65s ease; pointer-events:auto; }
+  .summer-deck-card { position:absolute; inset:auto 0 0 auto; width:82%; height:100%; padding:7px; border-radius:13px; border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#eaf2fb); box-shadow:0 10px 24px rgba(10,35,65,.28); color:#173b60; text-decoration:none; overflow:hidden; display:flex; flex-direction:column; gap:5px; transform-origin:100% 100%; transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .28s ease,box-shadow .28s ease; pointer-events:auto; }
   .summer-deck-card img { width:100%; height:72%; min-height:0; object-fit:cover; border-radius:8px; display:block; background:#dbeafe; }
   .summer-deck-card strong { display:block; font-size:clamp(.58rem,1vw,.76rem); line-height:1.12; font-weight:900; text-align:center; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .summer-deck-card.deck-back-2 { transform:translate(-15px,-9px) rotate(-8deg) scale(.91); opacity:.78; z-index:1; }
   .summer-deck-card.deck-back-1 { transform:translate(-7px,-4px) rotate(-3.5deg) scale(.96); opacity:.9; z-index:2; }
   .summer-deck-card.deck-front { transform:translate(0,0) rotate(1deg); opacity:1; z-index:3; }
-  .summer-course-deck:hover .summer-deck-card { transition-duration:0s; }
+  .summer-deck-card.deck-deal-in { animation:summerDeckDeal .48s cubic-bezier(.18,.82,.22,1) both; }
+  @keyframes summerDeckDeal {
+    0% { transform:translate(48px,42px) rotate(17deg) scale(.58); opacity:0; }
+    62% { transform:translate(-5px,-4px) rotate(-3deg) scale(1.035); opacity:1; }
+    100% { transform:translate(0,0) rotate(1deg) scale(1); opacity:1; }
+  }
   .summer-course-deck:focus-within .summer-deck-card { outline:2px solid #d9ad3e; outline-offset:2px; }
   .reading-featured.has-summer-deck .reading-featured-book,
   .reading-featured.has-summer-deck .reading-featured-genre { max-width:52%; }
@@ -10326,6 +10331,8 @@ function renderSummerCourseDeck() {
     deck.hidden = true;
     readingCard.classList.remove('has-summer-deck');
     deck.replaceChildren();
+    deck.dataset.renderedIds = '';
+    deck.dataset.renderedIndex = '';
     if (summerDeckTimer) { clearInterval(summerDeckTimer); summerDeckTimer = null; }
     return;
   }
@@ -10333,16 +10340,32 @@ function renderSummerCourseDeck() {
   if (summerDeckIndex >= selected.length) summerDeckIndex = 0;
   deck.hidden = false;
   readingCard.classList.add('has-summer-deck');
-  deck.innerHTML = selected.map((g, i) => {
+
+  const ids = selected.map(g => String(g.id)).join('|');
+  const sameCards = deck.dataset.renderedIds === ids && deck.children.length === selected.length;
+  const indexChanged = deck.dataset.renderedIndex !== String(summerDeckIndex);
+
+  if (!sameCards) {
+    deck.innerHTML = selected.map(g => `<a class="summer-deck-card" data-group-id="${escapeReadingHtml(g.id)}" href="#horarios" aria-label="Ver matrícula para ${escapeReadingHtml(g.nombre || 'curso')}">
+      <img src="${escapeReadingHtml(g.portadaUrl)}" alt="Portada de ${escapeReadingHtml(g.nombre || 'curso')}" loading="lazy">
+      <strong>${escapeReadingHtml(g.nombre || 'Curso')}</strong>
+    </a>`).join('');
+    deck.dataset.renderedIds = ids;
+  }
+
+  Array.from(deck.children).forEach((card, i) => {
     const position = (i - summerDeckIndex + selected.length) % selected.length;
     const role = selected.length === 1 ? 'deck-front'
       : position === 0 ? 'deck-front'
       : position === 1 ? 'deck-back-1' : 'deck-back-2';
-    return `<a class="summer-deck-card ${role}" href="#horarios" aria-label="Ver matrícula para ${escapeReadingHtml(g.nombre || 'curso')}">
-      <img src="${escapeReadingHtml(g.portadaUrl)}" alt="Portada de ${escapeReadingHtml(g.nombre || 'curso')}" loading="lazy">
-      <strong>${escapeReadingHtml(g.nombre || 'Curso')}</strong>
-    </a>`;
-  }).join('');
+    card.classList.remove('deck-front', 'deck-back-1', 'deck-back-2', 'deck-deal-in');
+    card.classList.add(role);
+    if (role === 'deck-front' && (indexChanged || !sameCards)) {
+      void card.offsetWidth;
+      card.classList.add('deck-deal-in');
+    }
+  });
+  deck.dataset.renderedIndex = String(summerDeckIndex);
 
   if (!deck.dataset.pauseBound) {
     deck.addEventListener('mouseenter', () => {
