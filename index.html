@@ -22688,6 +22688,22 @@ function abrirExamenDesdeOW(examId) {
     return;
   }
 
+  // Validar e iniciar ANTES de ocultar la lista o mover el runner.
+  // Si el examen está vencido, aún no disponible o sin intentos,
+  // iniciarExamen termina sin modificar la interfaz.
+  if (typeof iniciarExamen !== 'function') {
+    alert("No se pudo iniciar el examen en este momento.");
+    return;
+  }
+
+  iniciarExamen(examId);
+
+  // La función asigna testActual solo después de superar sus validaciones.
+  if (!testActual || testActual.id !== examId) {
+    listaOW.style.display = "block";
+    return;
+  }
+
   // Guardar la ubicación original del runner para restaurarlo al salir.
   if (!runner._owOriginalParent) {
     runner._owOriginalParent = runner.parentNode;
@@ -22701,14 +22717,6 @@ function abrirExamenDesdeOW(examId) {
 
   listaOW.style.display = "none";
   panelOW.appendChild(runner);
-
-  // Iniciar el examen
-  if (typeof iniciarExamen === 'function') {
-    iniciarExamen(examId);
-  }
-}
- document.querySelectorAll('#dashboardAlumno [data-atab="online_workbook"]').forEach(tab => {
-  tab.addEventListener("click", () => setTimeout(renderStudentOnlineWorkbook, 40));
 });
 
 (function () {
