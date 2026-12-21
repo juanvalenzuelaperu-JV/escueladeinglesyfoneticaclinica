@@ -118,7 +118,7 @@
   .reading-featured-image { width:100%; height:auto; max-width:100%; object-fit:contain; display:block; transition:filter .35s ease; }
   .reading-featured:hover .reading-featured-image { filter:brightness(1.035); }
   .reading-featured-image-placeholder { width:100%; min-height:190px; display:grid; place-items:center; color:#d6b45d; font-size:3rem; }
-  .reading-featured-powered { margin:9px 5px 0; color:#a37a27; font-size:.68rem; line-height:1.2; font-weight:900; letter-spacing:.13em; text-align:center; text-transform:uppercase; }\n  .reading-featured-body { padding:14px 5px 4px; }
+  .reading-featured-powered { display:table; margin:5px 0 0 auto; padding:3px 5px; color:#aeb7c2; border:1px solid #aeb7c2; border-radius:3px; font-size:7px; line-height:1.15; font-weight:700; letter-spacing:.07em; text-align:center; text-transform:uppercase; }\n  .reading-featured-body { padding:14px 5px 4px; }
   .reading-featured-overline { display:flex; align-items:center; gap:9px; color:#a37a27; font-size:.63rem; font-weight:900; letter-spacing:.15em; margin-bottom:7px; }
   .reading-featured-overline::before { content:""; width:25px; height:3px; background:#d5a52d; border-radius:3px; }
   .reading-featured-book { color:#173b60; font-size:1.05rem; line-height:1.25; font-weight:850; margin-bottom:5px; overflow-wrap:anywhere; }
@@ -1634,10 +1634,10 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <a class="reading-featured-image-wrap" id="readingFeaturedImageWrap" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/#viewWelcome" target="_blank" rel="noopener noreferrer" aria-label="Open Libros JV reading library">
         <span class="reading-featured-image-placeholder" aria-hidden="true">✦</span>
       </a>
-      <div class="reading-featured-powered">Powered by Libros JV</div>
       <div class="reading-featured-body">
          <div class="reading-featured-book" id="readingFeaturedBook">A new story is coming soon</div>
         <div class="reading-featured-genre" id="readingFeaturedGenre">OUR READING COMMUNITY</div>
+        <div class="reading-featured-powered"><span>Powered by</span> <strong>Online Readers JV®</strong></div>
       </div>
       <div class="summer-course-deck" id="summerCourseDeck" aria-label="Cursos destacados" hidden></div>
      </aside>
@@ -10431,7 +10431,6 @@ function renderReadingAdminPanel() {
       <div class="tform-grid">
         <div class="campo"><label>Book title *</label><input id="readingAdminBookTitle" type="text" maxlength="120" placeholder="Enter the book title"></div>
         <div class="campo"><label>Literary genre *</label><input id="readingAdminGenre" type="text" maxlength="70" placeholder="e.g. Mystery, Fiction, Adventure"></div>
-        <div class="campo completo"><label>Book link *</label><input id="readingAdminBookUrl" type="url" placeholder="https://..." inputmode="url"></div>
         <div class="campo completo"><label>Reading community photo (JPG/PNG/GIF/WebP, max. 2 MB) *</label><input id="readingAdminImage" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></div>
       </div>
       <div class="tform-acciones" style="display:flex;gap:9px;flex-wrap:wrap;">
@@ -10456,19 +10455,9 @@ function renderReadingAdminPanel() {
     }
     const title = document.getElementById('readingAdminBookTitle').value.trim();
     const genreValue = document.getElementById('readingAdminGenre').value.trim();
-    const rawUrl = document.getElementById('readingAdminBookUrl').value.trim();
     const file = document.getElementById('readingAdminImage').files[0];
-    if (!title || !genreValue || !rawUrl || !file) {
+    if (!title || !genreValue || !file) {
       message.textContent = 'Complete all fields and select a photo.';
-      return;
-    }
-    let parsedUrl;
-    try { parsedUrl = new URL(rawUrl); } catch (e) {
-      message.textContent = 'Enter a valid book URL.';
-      return;
-    }
-    if (parsedUrl.protocol !== 'https:') {
-      message.textContent = 'For security, the book link must begin with https://.';
       return;
     }
     if (file.size > MAX_IMG_SIZE) {
@@ -10486,7 +10475,6 @@ function renderReadingAdminPanel() {
         id: 'reading_' + Date.now(),
         bookTitle: title,
         genre: genreValue,
-        bookUrl: parsedUrl.href,
         imageUrl,
         status: publish ? 'published' : 'draft',
         createdAt: now,
@@ -10534,13 +10522,11 @@ function renderReadingPublicationArchive() {
           ${p.status === 'draft' ? '<button type="button" class="btn btn-mini btn-talento" data-reading-publish="' + escapeReadingHtml(p.id) + '">Publish</button>' : ''}
           <button type="button" class="btn btn-mini btn-slate" data-reading-edit="${escapeReadingHtml(p.id)}">✎ Edit</button>
           <button type="button" class="btn btn-mini btn-rojo" data-reading-delete="${escapeReadingHtml(p.id)}">🗑 Delete</button>
-          <a class="btn btn-mini btn-slate" href="${escapeReadingHtml(p.bookUrl)}" target="_blank" rel="noopener noreferrer">Open book ↗</a>
         </div>
         <div data-reading-editor style="display:none;width:100%;padding:14px;border-top:1px solid var(--borde);margin-top:4px;">
           <div class="tform-grid">
             <div class="campo"><label>Book title *</label><input data-edit-title type="text" maxlength="120" value="${escapeReadingHtml(p.bookTitle)}"></div>
             <div class="campo"><label>Literary genre *</label><input data-edit-genre type="text" maxlength="70" value="${escapeReadingHtml(p.genre)}"></div>
-            <div class="campo completo"><label>Book link *</label><input data-edit-url type="url" value="${escapeReadingHtml(p.bookUrl)}"></div>
             <div class="campo completo"><label>Replace photo (optional, JPG/PNG/GIF/WebP, max. 2 MB)</label><input data-edit-image type="file" accept="image/jpeg,image/png,image/gif,image/webp"></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
@@ -10591,16 +10577,10 @@ function renderReadingPublicationArchive() {
       if (!publication || !editor) return;
       const title = editor.querySelector('[data-edit-title]').value.trim();
       const genre = editor.querySelector('[data-edit-genre]').value.trim();
-      const rawUrl = editor.querySelector('[data-edit-url]').value.trim();
       const imageFile = editor.querySelector('[data-edit-image]').files[0];
       const message = editor.querySelector('[data-reading-edit-message]');
-      let parsedUrl;
-      try { parsedUrl = new URL(rawUrl); } catch (e) {
-        message.textContent = 'Enter a valid book URL.';
-        return;
-      }
-      if (!title || !genre || parsedUrl.protocol !== 'https:') {
-        message.textContent = 'Complete the fields and use an https:// link.';
+      if (!title || !genre) {
+        message.textContent = 'Complete the title and genre fields.';
         return;
       }
       if (imageFile && imageFile.size > MAX_IMG_SIZE) {
@@ -10613,7 +10593,6 @@ function renderReadingPublicationArchive() {
         const imageUrl = imageFile ? await procesarImagen(imageFile, 'comunidad-lectora') : publication.imageUrl;
         publication.bookTitle = title;
         publication.genre = genre;
-        publication.bookUrl = parsedUrl.href;
         publication.imageUrl = imageUrl;
         publication.updatedAt = new Date().toISOString();
         saveState();
