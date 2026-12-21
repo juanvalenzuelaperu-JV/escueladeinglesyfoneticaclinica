@@ -10444,7 +10444,7 @@ function renderReadingAdminPanel() {
         <div class="campo"><label>Book title *</label><input id="readingAdminBookTitle" type="text" maxlength="120" placeholder="Enter the book title"></div>
         <div class="campo"><label>Literary genre *</label><input id="readingAdminGenre" type="text" maxlength="70" placeholder="e.g. Mystery, Fiction, Adventure"></div>
         <div class="campo completo"><label>Book link *</label><input id="readingAdminBookUrl" type="url" placeholder="https://..." inputmode="url"></div>
-        <div class="campo completo"><label>Reading community photo (JPG/PNG, max. 2 MB) *</label><input id="readingAdminImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        <div class="campo completo"><label>Reading community photo (JPG/PNG/GIF/WebP, max. 2 MB) *</label><input id="readingAdminImage" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></div>
       </div>
       <div class="tform-acciones" style="display:flex;gap:9px;flex-wrap:wrap;">
         <button type="button" class="btn btn-slate btn-mini" id="readingSaveDraft">Save draft</button>
@@ -10553,7 +10553,7 @@ function renderReadingPublicationArchive() {
             <div class="campo"><label>Book title *</label><input data-edit-title type="text" maxlength="120" value="${escapeReadingHtml(p.bookTitle)}"></div>
             <div class="campo"><label>Literary genre *</label><input data-edit-genre type="text" maxlength="70" value="${escapeReadingHtml(p.genre)}"></div>
             <div class="campo completo"><label>Book link *</label><input data-edit-url type="url" value="${escapeReadingHtml(p.bookUrl)}"></div>
-            <div class="campo completo"><label>Replace photo (optional, JPG/PNG, max. 2 MB)</label><input data-edit-image type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="campo completo"><label>Replace photo (optional, JPG/PNG/GIF/WebP, max. 2 MB)</label><input data-edit-image type="file" accept="image/jpeg,image/png,image/gif,image/webp"></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             <button type="button" class="btn btn-talento btn-mini" data-reading-save-edit>Save changes</button>
