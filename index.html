@@ -37018,6 +37018,7 @@ const el=id=>document.getElementById(id);
 function fechaHora(v){if(!v)return'No disponible';const d=new Date(v);if(!Number.isFinite(d.getTime()))return'No disponible';return new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short',hour12:false}).format(d);}
 function mostrar(){
 const ex=testActual,code=currentStudentCode;if(!ex||!code)return;
+const logoBox=el('jvExamReceipt').querySelector('.jv-mark');const logoUrl=state?.iconos?.logo_jv;if(logoBox){logoBox.replaceChildren();if(logoUrl){const img=document.createElement('img');img.src=logoUrl;img.alt='Logotipo institucional JV';img.style.cssText='display:block;width:100%;height:100%;object-fit:contain;border-radius:10px;';logoBox.appendChild(img);logoBox.style.background='#fff';}else{logoBox.textContent='JV';logoBox.style.background='';}}
 const res=state&&state.examResults&&state.examResults[ex.id]&&state.examResults[ex.id][code];if(!res)return;
 el('jvReceiptExamName').textContent=(ex.tipoExamen==='online_workbook'?'Online Workbook':ex.tipoExamen==='readers'?'Readers':'Final Exam')+' · '+(ex.nombre||'Evaluación');
 el('jvReceiptStudent').textContent=(currentStudent&&currentStudent.nombre)||code;
