@@ -22696,6 +22696,8 @@ function abrirExamenDesdeOW(examId) {
     return;
   }
 
+  // Limpiar una referencia anterior para detectar si el inicio fue rechazado.
+  testActual = null;
   iniciarExamen(examId);
 
   // La función asigna testActual solo después de superar sus validaciones.
