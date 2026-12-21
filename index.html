@@ -6327,7 +6327,7 @@ const maxIntentos = Number(exam.intentosPermitidos) || 1;
 
   testActual = exam;
   // Inicio según reloj institucional sincronizado con Supabase.
-  window.__jvExamStartedAt = { examId: exam.id, studentCode: currentStudentCode, ms: typeof obtenerAhoraOficialMs === 'function' ? obtenerAhoraOficialMs() : null };
+  window.__jvExamStartedAt = { examId: exam.id, studentCode: currentStudentCode, ms: typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null };
   
   document.getElementById("studentExamsLista").style.display = "none";
   document.getElementById("studentExamRunner").classList.add("visible");
@@ -7024,7 +7024,7 @@ await window.cancelarBorradorPendiente?.();
     const studentCode = currentStudentCode;
     const inicioJv = window.__jvExamStartedAt;
     const horaInicioMsJv = inicioJv && inicioJv.examId === examId && inicioJv.studentCode === studentCode ? inicioJv.ms : null;
-    const horaFinMsJv = typeof obtenerAhoraOficialMs === 'function' ? obtenerAhoraOficialMs() : null;
+    const horaFinMsJv = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
     const horaInicioISOJv = Number.isFinite(horaInicioMsJv) ? new Date(horaInicioMsJv).toISOString() : '';
     const horaFinISOJv = Number.isFinite(horaFinMsJv) ? new Date(horaFinMsJv).toISOString() : '';
 
@@ -31140,6 +31140,9 @@ function obtenerAhoraOficialMs() {
 
   return relojOficialBaseMs + tiempoTranscurrido;
 }
+
+// Exponer el reloj institucional para los comprobantes de evaluación.
+window.obtenerAhoraOficialMs = obtenerAhoraOficialMs;
 
 // Sincronizar antes de activar el módulo.
 
