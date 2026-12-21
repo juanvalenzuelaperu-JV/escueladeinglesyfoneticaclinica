@@ -10400,13 +10400,21 @@ function renderPublicReadingBanner() {
 
   if (!publication) {
     imageWrap.innerHTML = '<div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>';
-    book.textContent = '';
-    genre.textContent = '';
-    read.href = '#';
-    read.setAttribute('aria-disabled','true');
+    book.textContent = 'BOOKS COMING SOON';
+    genre.textContent = 'Discover our next reading adventure soon.';
+    read.href = 'https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/';
+    read.target = '_blank';
+    read.rel = 'noopener noreferrer';
+    read.textContent = 'EXPLORE OUR LIBRARY ↗';
+    read.removeAttribute('aria-disabled');
+    const secondary = card.querySelector('.reading-featured-btn.secondary');
+    if (secondary) secondary.hidden = true;
     renderSummerCourseDeck();
     return;
   }
+  read.textContent = 'READ THIS BOOK ↗';
+  const secondary = card.querySelector('.reading-featured-btn.secondary');
+  if (secondary) secondary.hidden = false;
 
   const img = document.createElement('img');
   img.className = 'reading-featured-image';
@@ -10523,10 +10531,10 @@ function renderReadingPublicationArchive() {
     return;
   }
   archive.innerHTML = list.slice().sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).map(p => {
-    const isCurrent = p.id === state.readingCurrentId;
+    const isCurrent = p.id === state.readingCurrentId && p.status === 'published';
     const status = isCurrent ? 'CURRENT BOOK OF THE MONTH' : (p.status === 'published' ? 'PUBLISHED · ARCHIVE' : 'DRAFT');
     return `
-      <div style="display:flex;align-items:center;gap:13px;padding:12px;border:1px solid var(--borde);border-radius:12px;margin-bottom:9px;background:#fff;flex-wrap:wrap;">
+      <div data-reading-item="${escapeReadingHtml(p.id)}" style="display:flex;align-items:center;gap:13px;padding:12px;border:1px solid var(--borde);border-radius:12px;margin-bottom:9px;background:#fff;flex-wrap:wrap;">
         <img src="${escapeReadingHtml(p.imageUrl)}" alt="" style="width:76px;height:88px;object-fit:cover;border-radius:8px;background:#e2e8f0;">
         <div style="flex:1;min-width:160px;">
           <strong style="display:block;color:#173b60;">${escapeReadingHtml(p.bookTitle)}</strong>
@@ -10535,8 +10543,23 @@ function renderReadingPublicationArchive() {
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           ${p.status === 'published' && !isCurrent ? '<button type="button" class="btn btn-mini btn-azul" data-reading-restore="' + escapeReadingHtml(p.id) + '">Make current</button>' : ''}
-          ${p.status === 'draft' ? '<button type="button" class="btn btn-mini btn-talento" data-reading-publish="' + escapeReadingHtml(p.id) + '">Publish</button><button type="button" class="btn btn-mini btn-rojo" data-reading-delete="' + escapeReadingHtml(p.id) + '">Delete draft</button>' : ''}
+          ${p.status === 'draft' ? '<button type="button" class="btn btn-mini btn-talento" data-reading-publish="' + escapeReadingHtml(p.id) + '">Publish</button>' : ''}
+          <button type="button" class="btn btn-mini btn-slate" data-reading-edit="${escapeReadingHtml(p.id)}">✎ Edit</button>
+          <button type="button" class="btn btn-mini btn-rojo" data-reading-delete="${escapeReadingHtml(p.id)}">🗑 Delete</button>
           <a class="btn btn-mini btn-slate" href="${escapeReadingHtml(p.bookUrl)}" target="_blank" rel="noopener noreferrer">Open book ↗</a>
+        </div>
+        <div data-reading-editor style="display:none;width:100%;padding:14px;border-top:1px solid var(--borde);margin-top:4px;">
+          <div class="tform-grid">
+            <div class="campo"><label>Book title *</label><input data-edit-title type="text" maxlength="120" value="${escapeReadingHtml(p.bookTitle)}"></div>
+            <div class="campo"><label>Literary genre *</label><input data-edit-genre type="text" maxlength="70" value="${escapeReadingHtml(p.genre)}"></div>
+            <div class="campo completo"><label>Book link *</label><input data-edit-url type="url" value="${escapeReadingHtml(p.bookUrl)}"></div>
+            <div class="campo completo"><label>Replace photo (optional, JPG/PNG, max. 2 MB)</label><input data-edit-image type="file" accept="image/jpeg,image/png,image/webp"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn btn-talento btn-mini" data-reading-save-edit>Save changes</button>
+            <button type="button" class="btn btn-slate btn-mini" data-reading-cancel-edit>Cancel</button>
+            <span data-reading-edit-message style="font-size:.82rem;align-self:center;" aria-live="polite"></span>
+          </div>
         </div>
       </div>`;
   }).join('');
@@ -10554,14 +10577,87 @@ function renderReadingPublicationArchive() {
       renderReadingAdminPanel();
     });
   });
+
+  archive.querySelectorAll('[data-reading-edit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const row = btn.closest('[data-reading-item]');
+      const editor = row?.querySelector('[data-reading-editor]');
+      if (!editor) return;
+      const opening = editor.style.display === 'none';
+      archive.querySelectorAll('[data-reading-editor]').forEach(el => el.style.display = 'none');
+      editor.style.display = opening ? 'block' : 'none';
+    });
+  });
+  archive.querySelectorAll('[data-reading-cancel-edit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const editor = btn.closest('[data-reading-editor]');
+      if (editor) editor.style.display = 'none';
+    });
+  });
+  archive.querySelectorAll('[data-reading-save-edit]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const row = btn.closest('[data-reading-item]');
+      const id = row?.dataset.readingItem;
+      const publication = list.find(p => p.id === id);
+      const editor = btn.closest('[data-reading-editor]');
+      if (!publication || !editor) return;
+      const title = editor.querySelector('[data-edit-title]').value.trim();
+      const genre = editor.querySelector('[data-edit-genre]').value.trim();
+      const rawUrl = editor.querySelector('[data-edit-url]').value.trim();
+      const imageFile = editor.querySelector('[data-edit-image]').files[0];
+      const message = editor.querySelector('[data-reading-edit-message]');
+      let parsedUrl;
+      try { parsedUrl = new URL(rawUrl); } catch (e) {
+        message.textContent = 'Enter a valid book URL.';
+        return;
+      }
+      if (!title || !genre || parsedUrl.protocol !== 'https:') {
+        message.textContent = 'Complete the fields and use an https:// link.';
+        return;
+      }
+      if (imageFile && imageFile.size > MAX_IMG_SIZE) {
+        message.textContent = 'The photo exceeds the 2 MB limit.';
+        return;
+      }
+      btn.disabled = true;
+      message.textContent = imageFile ? 'Uploading new photo…' : 'Saving…';
+      try {
+        const imageUrl = imageFile ? await procesarImagen(imageFile, 'comunidad-lectora') : publication.imageUrl;
+        publication.bookTitle = title;
+        publication.genre = genre;
+        publication.bookUrl = parsedUrl.href;
+        publication.imageUrl = imageUrl;
+        publication.updatedAt = new Date().toISOString();
+        saveState();
+        renderPublicReadingBanner();
+        renderReadingAdminPanel();
+      } catch (error) {
+        console.error('Reading Community: edit failed:', error);
+        message.textContent = 'Could not save changes. Please try again.';
+        btn.disabled = false;
+      }
+    });
+  });
+
   archive.querySelectorAll('[data-reading-delete]').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.readingDelete;
       const publication = list.find(p => p.id === id);
-      if (!publication || publication.status !== 'draft') return;
-      if (!confirm('Delete this draft?')) return;
+      if (!publication) return;
+      const isCurrent = publication.id === state.readingCurrentId;
+      const prompt = isCurrent
+        ? 'Delete this publication? It will no longer appear as Book of the month.'
+        : 'Delete this publication from the archive?';
+      if (!confirm(prompt)) return;
       state.readingPublications = list.filter(p => p.id !== id);
+      if (isCurrent) {
+        const next = state.readingPublications
+          .filter(p => p.status === 'published')
+          .sort((a,b) => new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0))[0];
+        state.readingCurrentId = next ? next.id : null;
+      }
       saveState();
+      renderPublicReadingBanner();
       renderReadingAdminPanel();
     });
   });
