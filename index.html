@@ -114,11 +114,11 @@
   .reading-featured-head { display:flex; align-items:center; justify-content:flex-start; gap:8px; padding:5px 5px 12px; }
   .reading-featured-kicker { display:inline-flex; align-items:center; color:#173b60; background:linear-gradient(135deg,#fff1c7,#f5d98c); border:1px solid #d9b65d; border-radius:30px; padding:8px 15px; font-size:.82rem; line-height:1.2; font-weight:950; letter-spacing:.11em; box-shadow:0 4px 12px rgba(119,88,25,.16); white-space:nowrap; }
   .reading-featured-title { color:#173b60; font-size:1.45rem; line-height:1.1; font-weight:900; letter-spacing:.015em; padding:0 5px 12px; }
-  .reading-featured-image-wrap { position:relative; width:100%; height:auto; border-radius:15px; overflow:hidden; background:linear-gradient(135deg,#173b60,#0b2340); }
+  .reading-featured-image-wrap { position:relative; width:100%; height:auto; display:block; border-radius:15px; overflow:hidden; background:linear-gradient(135deg,#173b60,#0b2340); cursor:pointer; text-decoration:none; }
   .reading-featured-image { width:100%; height:auto; max-width:100%; object-fit:contain; display:block; transition:filter .35s ease; }
   .reading-featured:hover .reading-featured-image { filter:brightness(1.035); }
   .reading-featured-image-placeholder { width:100%; min-height:190px; display:grid; place-items:center; color:#d6b45d; font-size:3rem; }
-  .reading-featured-body { padding:14px 5px 4px; }
+  .reading-featured-powered { margin:9px 5px 0; color:#a37a27; font-size:.68rem; line-height:1.2; font-weight:900; letter-spacing:.13em; text-align:center; text-transform:uppercase; }\n  .reading-featured-body { padding:14px 5px 4px; }
   .reading-featured-overline { display:flex; align-items:center; gap:9px; color:#a37a27; font-size:.63rem; font-weight:900; letter-spacing:.15em; margin-bottom:7px; }
   .reading-featured-overline::before { content:""; width:25px; height:3px; background:#d5a52d; border-radius:3px; }
   .reading-featured-book { color:#173b60; font-size:1.05rem; line-height:1.25; font-weight:850; margin-bottom:5px; overflow-wrap:anywhere; }
@@ -1631,16 +1631,13 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <span class="reading-featured-kicker">Book of the month</span>
       </div>
       <h2 class="reading-featured-title">READING COMMUNITY</h2>
-      <div class="reading-featured-image-wrap" id="readingFeaturedImageWrap">
-        <div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>
-      </div>
+      <a class="reading-featured-image-wrap" id="readingFeaturedImageWrap" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/#viewWelcome" target="_blank" rel="noopener noreferrer" aria-label="Open Libros JV reading library">
+        <span class="reading-featured-image-placeholder" aria-hidden="true">✦</span>
+      </a>
+      <div class="reading-featured-powered">Powered by Libros JV</div>
       <div class="reading-featured-body">
          <div class="reading-featured-book" id="readingFeaturedBook">A new story is coming soon</div>
         <div class="reading-featured-genre" id="readingFeaturedGenre">OUR READING COMMUNITY</div>
-        <div class="reading-featured-actions">
-          <a class="reading-featured-btn primary" id="readingFeaturedRead" href="#" aria-disabled="true">READ THIS BOOK ↗</a>
-          <a class="reading-featured-btn secondary" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/" target="_blank" rel="noopener noreferrer">READ ALL OUR BOOKS ↗</a>
-        </div>
       </div>
       <div class="summer-course-deck" id="summerCourseDeck" aria-label="Cursos destacados" hidden></div>
      </aside>
@@ -10395,26 +10392,21 @@ function renderPublicReadingBanner() {
   const imageWrap = document.getElementById('readingFeaturedImageWrap');
   const book = document.getElementById('readingFeaturedBook');
   const genre = document.getElementById('readingFeaturedGenre');
-  const read = document.getElementById('readingFeaturedRead');
-  if (!imageWrap || !book || !genre || !read) return;
+  if (!imageWrap || !book || !genre) return;
+
+  const libraryUrl = 'https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/#viewWelcome';
+  imageWrap.href = libraryUrl;
+  imageWrap.target = '_blank';
+  imageWrap.rel = 'noopener noreferrer';
+  imageWrap.setAttribute('aria-label', 'Open Libros JV reading library');
 
   if (!publication) {
-    imageWrap.innerHTML = '<div class="reading-featured-image-placeholder" aria-hidden="true">✦</div>';
+    imageWrap.innerHTML = '<span class="reading-featured-image-placeholder" aria-hidden="true">✦</span>';
     book.textContent = 'BOOKS COMING SOON';
     genre.textContent = 'Discover our next reading adventure soon.';
-    read.href = 'https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/';
-    read.target = '_blank';
-    read.rel = 'noopener noreferrer';
-    read.textContent = 'EXPLORE OUR LIBRARY ↗';
-    read.removeAttribute('aria-disabled');
-    const secondary = card.querySelector('.reading-featured-btn.secondary');
-    if (secondary) secondary.hidden = true;
     renderSummerCourseDeck();
     return;
   }
-  read.textContent = 'READ THIS BOOK ↗';
-  const secondary = card.querySelector('.reading-featured-btn.secondary');
-  if (secondary) secondary.hidden = false;
 
   const img = document.createElement('img');
   img.className = 'reading-featured-image';
@@ -10423,10 +10415,6 @@ function renderPublicReadingBanner() {
   imageWrap.replaceChildren(img);
   book.textContent = publication.bookTitle || 'Discover this month’s book';
   genre.textContent = publication.genre || 'FEATURED BOOK';
-  read.href = publication.bookUrl;
-  read.target = '_blank';
-  read.rel = 'noopener noreferrer';
-  read.removeAttribute('aria-disabled');
   renderSummerCourseDeck();
 }
 
