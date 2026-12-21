@@ -37027,7 +37027,8 @@ el('jvReceiptScores').hidden=false;el('jvReceiptEye').textContent='🙈 Ocultar 
 const resumen=el('testResultadoA');if(resumen)resumen.style.display='none';
 modal.style.display='flex';document.body.style.overflow='hidden';
 }
-el('jvReceiptEye').addEventListener('click',function(){const scores=el('jvReceiptScores');const hide=!scores.hidden;scores.hidden=hide;el('jvReceiptEye').textContent=hide?'👁️ Mostrar nota y aciertos':'🙈 Ocultar nota y aciertos';el('jvReceiptEye').setAttribute('aria-pressed',String(hide));});
+el('jvReceiptEye').addEventListener('click',function(event){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const scores=el('jvReceiptScores');const hide=scores.style.display!=='none';scores.hidden=hide;scores.style.display=hide?'none':'grid';el('jvReceiptEye').textContent=hide?'👁️ Mostrar nota y aciertos':'🙈 Ocultar nota y aciertos';el('jvReceiptEye').setAttribute('aria-pressed',String(hide));},true);
+modal.addEventListener('click',function(event){event.stopPropagation();});
 el('jvReceiptReturn').addEventListener('click',function(){modal.style.display='none';document.body.style.overflow='';const b=el('btnVolverTestsA');if(b)b.click();});
 form.addEventListener('jv:examen-confirmado',mostrar);
 console.log('Comprobante institucional preparado para Final Exam, Online Workbook y Readers.');
