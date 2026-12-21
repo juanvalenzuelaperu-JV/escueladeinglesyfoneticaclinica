@@ -12902,6 +12902,9 @@ window.addEventListener('popstate', (e) => {
   try {
     state = await loadState();
 
+    // Avisar a los módulos que dependen del estado oficial ya asignado.
+    window.dispatchEvent(new Event('portal:state-ready'));
+
 if (window.__antiResurrection) {
   window.__antiResurrection.applyTombstones(state);
   window.__antiResurrection.updateSnapshot(state);
@@ -22737,6 +22740,13 @@ document.querySelectorAll(
     const cont = $('docGruposCheckboxes');
     if (!cont) return;
 
+    // El estado oficial llega de forma asíncrona desde Supabase.
+    // No mostrar "No hay grupos activos" antes de que termine esa carga.
+    if (!supabaseStateReady || !state) {
+      cont.innerHTML = '<div style="color:var(--gris);font-size:.85rem;padding:8px;">Cargando grupos...</div>';
+      return;
+    }
+
     const activos = (state.groups || []).filter(g => !g.cerrado);
     if (!activos.length) {
       cont.innerHTML = '<div style="color:var(--gris);font-size:.85rem;padding:8px;">No hay grupos activos.</div>';
@@ -24322,6 +24332,9 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   // ─── Init ───
   function init() {
     setupDragDrop();
+
+    // Si Supabase termina de cargar después de este módulo, refrescar la lista.
+    window.addEventListener('portal:state-ready', cargarGruposDestino);
     cargarGruposDestino();
 
     $('docQuitarArchivo')?.addEventListener('click', quitarArchivo);
