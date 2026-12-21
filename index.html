@@ -125,6 +125,25 @@
   .reading-featured-book { color:#173b60; font-size:1.05rem; line-height:1.25; font-weight:850; margin-bottom:5px; overflow-wrap:anywhere; }
   .reading-featured-genre { color:#64748b; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; margin-bottom:13px; }
   .reading-featured-actions { display:grid; grid-template-columns:1fr; gap:8px; }
+  /* BARAJA DE CURSOS · movimiento inspirado en el Solitario clásico */
+  .summer-course-deck { position:absolute; z-index:6; right:13px; bottom:13px; width:43%; height:36%; min-height:118px; pointer-events:none; perspective:900px; }
+  .summer-course-deck[hidden] { display:none; }
+  .summer-deck-card { position:absolute; inset:0 0 0 auto; width:82%; height:100%; padding:7px; border-radius:13px; border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#eaf2fb); box-shadow:0 10px 24px rgba(10,35,65,.28); color:#173b60; text-decoration:none; overflow:hidden; display:flex; flex-direction:column; gap:5px; transform-origin:18% 82%; transition:transform .85s cubic-bezier(.2,.75,.2,1),opacity .65s ease,box-shadow .65s ease; pointer-events:auto; }
+  .summer-deck-card img { width:100%; height:72%; min-height:0; object-fit:cover; border-radius:8px; display:block; background:#dbeafe; }
+  .summer-deck-card strong { display:block; font-size:clamp(.58rem,1vw,.76rem); line-height:1.12; font-weight:900; text-align:center; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .summer-deck-card.deck-back-2 { transform:translate(-15px,-9px) rotate(-8deg) scale(.91); opacity:.78; z-index:1; }
+  .summer-deck-card.deck-back-1 { transform:translate(-7px,-4px) rotate(-3.5deg) scale(.96); opacity:.9; z-index:2; }
+  .summer-deck-card.deck-front { transform:translate(0,0) rotate(1deg); opacity:1; z-index:3; }
+  .summer-course-deck:hover .summer-deck-card { transition-duration:0s; }
+  .summer-course-deck:focus-within .summer-deck-card { outline:2px solid #d9ad3e; outline-offset:2px; }
+  .reading-featured.has-summer-deck .reading-featured-body { padding-bottom:145px; }
+  .reading-featured.has-summer-deck .reading-featured-actions { width:52%; }
+  @media (max-width:860px) {
+    .summer-course-deck { width:42%; height:34%; min-height:112px; right:11px; bottom:11px; }
+    .reading-featured.has-summer-deck .reading-featured-body { padding-bottom:132px; }
+    .summer-deck-card { padding:6px; }
+  }
+
   .reading-featured-btn { display:flex; align-items:center; justify-content:center; gap:9px; min-height:43px; border-radius:11px; padding:10px 13px; font-size:.72rem; font-weight:900; letter-spacing:.055em; text-align:center; transition:transform .2s ease,background .2s ease,box-shadow .2s ease; }
   .reading-featured-btn:hover { transform:translateY(-2px); }
   .reading-featured-btn.primary { background:#d9ad3e; color:#172f48; box-shadow:0 5px 13px rgba(185,139,34,.2); }
@@ -1618,6 +1637,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <a class="reading-featured-btn secondary" href="https://juanvalenzuelaperu-jv.github.io/interactivereadersJV/" target="_blank" rel="noopener noreferrer">READ ALL OUR BOOKS ↗</a>
         </div>
       </div>
+      <div class="summer-course-deck" id="summerCourseDeck" aria-label="Cursos destacados" hidden></div>
      </aside>
   </div>
 </section>
@@ -10282,6 +10302,67 @@ function getCurrentReadingPublication() {
   return list.find(p => p.id === state.readingCurrentId && p.status === 'published')
     || list.filter(p => p.status === 'published').sort((a,b) => new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0))[0]
     || null;
+}
+
+
+/* ============================================================
+   BARAJA DE CURSOS DE VERANO · usa exclusivamente state.groups
+   ============================================================ */
+let summerDeckTimer = null;
+let summerDeckIndex = 0;
+
+function renderSummerCourseDeck() {
+  const deck = document.getElementById('summerCourseDeck');
+  const readingCard = document.getElementById('readingFeaturedCard');
+  if (!deck || !readingCard || !state) return;
+
+  const selected = (state.groups || []).filter(g =>
+    g && g.mostrarEnBarajaVerano && g.portadaUrl
+  ).slice(0, 3);
+
+  if (!selected.length) {
+    deck.hidden = true;
+    readingCard.classList.remove('has-summer-deck');
+    deck.replaceChildren();
+    if (summerDeckTimer) { clearInterval(summerDeckTimer); summerDeckTimer = null; }
+    return;
+  }
+
+  if (summerDeckIndex >= selected.length) summerDeckIndex = 0;
+  deck.hidden = false;
+  readingCard.classList.add('has-summer-deck');
+  deck.innerHTML = selected.map((g, i) => {
+    const position = (i - summerDeckIndex + selected.length) % selected.length;
+    const role = selected.length === 1 ? 'deck-front'
+      : position === 0 ? 'deck-front'
+      : position === 1 ? 'deck-back-1' : 'deck-back-2';
+    return `<a class="summer-deck-card ${role}" href="#horarios" aria-label="Ver matrícula para ${escapeReadingHtml(g.nombre || 'curso')}">
+      <img src="${escapeReadingHtml(g.portadaUrl)}" alt="Portada de ${escapeReadingHtml(g.nombre || 'curso')}" loading="lazy">
+      <strong>${escapeReadingHtml(g.nombre || 'Curso')}</strong>
+    </a>`;
+  }).join('');
+
+  if (!deck.dataset.pauseBound) {
+    deck.addEventListener('mouseenter', () => {
+      if (summerDeckTimer) { clearInterval(summerDeckTimer); summerDeckTimer = null; }
+    });
+    deck.addEventListener('mouseleave', startSummerDeckRotation);
+    deck.dataset.pauseBound = '1';
+  }
+  startSummerDeckRotation();
+}
+
+function startSummerDeckRotation() {
+  if (summerDeckTimer) clearInterval(summerDeckTimer);
+  summerDeckTimer = null;
+  const deck = document.getElementById('summerCourseDeck');
+  if (!deck || deck.hidden || deck.matches(':hover')) return;
+  const count = (state.groups || []).filter(g => g && g.mostrarEnBarajaVerano && g.portadaUrl).slice(0,3).length;
+  if (count < 2) return;
+  summerDeckTimer = setInterval(() => {
+    summerDeckIndex = (summerDeckIndex + 1) % count;
+    renderSummerCourseDeck();
+  }, 7000);
 }
 
 function renderPublicReadingBanner() {
