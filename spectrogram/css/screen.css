@@ -70,3 +70,23 @@ canvas {
   }
 }
 /* ===== FIN DEL AJUSTE ===== */
+
+
+/* ===== CORRECCION DEL AREA BLANCA Y DIMENSION DEL CANVAS ===== */
+html, body {
+  background: #141414;
+  overflow: hidden;
+}
+
+#spectrogram {
+  display: block;
+  background-color: #141414;
+  height: calc(100% - 8.4rem);
+}
+
+@media screen and (max-width: 600px) {
+  #spectrogram {
+    height: calc(100% - 66px - env(safe-area-inset-bottom));
+  }
+}
+/* ===== FIN DE LA CORRECCION ===== */
