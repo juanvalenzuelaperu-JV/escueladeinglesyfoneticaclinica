@@ -10381,6 +10381,7 @@ function renderPublicReadingBanner() {
     genre.textContent = '';
     read.href = '#';
     read.setAttribute('aria-disabled','true');
+    renderSummerCourseDeck();
     return;
   }
 
@@ -10395,6 +10396,7 @@ function renderPublicReadingBanner() {
   read.target = '_blank';
   read.rel = 'noopener noreferrer';
   read.removeAttribute('aria-disabled');
+  renderSummerCourseDeck();
 }
 
 function renderReadingAdminPanel() {
