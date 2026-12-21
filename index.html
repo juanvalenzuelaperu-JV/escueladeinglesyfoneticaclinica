@@ -1616,6 +1616,67 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   }
 }
 
+
+/* RUTA_APRENDIZAJE_GRID_COMPACT_V1: presentación compacta en dos columnas */
+#mapaTimelineA.mapa-timeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  padding-left: 0;
+  margin-bottom: 24px;
+}
+#mapaTimelineA.mapa-timeline::before { display: none; }
+#mapaTimelineA .timeline-item {
+  min-width: 0;
+  margin: 0;
+}
+#mapaTimelineA .timeline-item::before { display: none; }
+#mapaTimelineA .timeline-card {
+  height: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .055);
+}
+#mapaTimelineA .timeline-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--azul-claro);
+}
+#mapaTimelineA .timeline-header {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#mapaTimelineA .timeline-title {
+  min-width: 0;
+  font-size: .96rem;
+  line-height: 1.3;
+}
+#mapaTimelineA .timeline-nota {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  padding: 4px 9px;
+}
+#mapaTimelineA .progress-wrap {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 10px 0 8px;
+}
+#mapaTimelineA .timeline-msg {
+  font-size: .82rem;
+}
+#mapaTimelineA details { margin-top: 9px !important; }
+@media (max-width: 640px) {
+  #mapaTimelineA.mapa-timeline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #mapaTimelineA .timeline-card { padding: 13px 14px; }
+}
+/* FIN RUTA_APRENDIZAJE_GRID_COMPACT_V1 */
+
 </style>
 </head>
 <body>
