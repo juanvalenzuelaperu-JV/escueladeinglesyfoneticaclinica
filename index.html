@@ -9488,6 +9488,7 @@ if (tipoExamen === 'readers') {
 
       state.exams.push({
         id: examId,
+        visibleParaAlumnos: false,
         nombre: eventNombre,
         grupoId,
         assignmentId: asgId,
@@ -9516,6 +9517,7 @@ readerText: readerText
 
         state.exams.push({
           id: examId,
+          visibleParaAlumnos: false,
           nombre,
           grupoId,
           assignmentId: asgId,
@@ -24464,6 +24466,7 @@ if (tipoExamen === 'readers') {
         // Guardar el examen
         state.exams.push({
           id: examId,
+          visibleParaAlumnos: false,
           nombre,
           grupoId,
           assignmentId: asgId,
@@ -36657,5 +36660,219 @@ document.addEventListener('visibilitychange', async () => {
 })();
 </script>
 <!-- FIN CALENDAR_OVERLAY_CHECKS_V1 -->
- </body>
+ 
+<!-- EXAM_VISIBILITY_CONTROL_V1: visibilidad por examen y grupo -->
+<script>
+(function () {
+  'use strict';
+
+  const TIPOS_GESTIONABLES = new Set(['online_workbook', 'readers', 'final_exam']);
+  const esVisible = ex => !!ex && ex.visibleParaAlumnos !== false;
+
+  function fechaPeruPartes() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const get = type => Number(parts.find(p => p.type === type)?.value || 0);
+    return { year: get('year'), month: get('month'), day: get('day') };
+  }
+
+  function grupoVigenteMesActual(g) {
+    if (!g || g.cerrado) return false;
+    const hoy = fechaPeruPartes();
+    const fecha = String(hoy.year).padStart(4, '0') + '-' +
+      String(hoy.month).padStart(2, '0') + '-' +
+      String(hoy.day).padStart(2, '0');
+    if (g.mes && g.anio) {
+      if (Number(g.mes) !== hoy.month || Number(g.anio) !== hoy.year) return false;
+      const ciclo = state?.ciclosPorGrupo?.[g.id];
+      return !ciclo?.inicio || !ciclo?.fin || (fecha >= ciclo.inicio && fecha <= ciclo.fin);
+    }
+    const ciclo = state?.ciclosPorGrupo?.[g.id];
+    return !!(ciclo?.inicio && ciclo?.fin && fecha >= ciclo.inicio && fecha <= ciclo.fin);
+  }
+
+  function grupoAlumnoVigente(groupId) {
+    const grupos = typeof getStudentGroups === 'function' ? getStudentGroups(currentStudentCode) : [];
+    return grupos.some(g => g.id === groupId && grupoVigenteMesActual(g));
+  }
+
+  function examenPermitidoAlumno(ex) {
+    if (!esVisible(ex)) return false;
+    if (!ex.grupoId) return true;
+    return grupoAlumnoVigente(ex.grupoId);
+  }
+
+  function docentePuedeGestionar(ex) {
+    if (!currentTeacherCode || !ex?.grupoId ||
+        !TIPOS_GESTIONABLES.has(ex.tipoExamen || 'final_exam')) return false;
+    const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
+    return !!grupo && grupo.teacherCode === currentTeacherCode && grupoVigenteMesActual(grupo);
+  }
+
+  function crearBotonOjito(ex, origen) {
+    const visible = esVisible(ex);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-icon exam-visibility-toggle';
+    btn.dataset.examVisibilityToggle = ex.id;
+    btn.title = visible ? 'Visible para los alumnos. Haz clic para ocultar.' : 'Oculto para los alumnos. Haz clic para publicar.';
+    btn.setAttribute('aria-label', btn.title);
+    btn.style.cssText = 'min-width:42px;padding:7px 10px;font-size:1.05rem;font-weight:800;border-radius:9px;';
+    btn.innerHTML = visible
+      ? '<span aria-hidden="true">👁️</span><small style="display:block;font-size:9px;line-height:1.1;">VISIBLE</small>'
+      : '<span aria-hidden="true">🙈</span><small style="display:block;font-size:9px;line-height:1.1;">OCULTO</small>';
+    btn.addEventListener('click', () => cambiarVisibilidadExamen(ex.id, origen, btn));
+    return btn;
+  }
+
+  async function cambiarVisibilidadExamen(examId, origen, btn) {
+    const ex = (state?.exams || []).find(item => item.id === examId);
+    if (!ex || !TIPOS_GESTIONABLES.has(ex.tipoExamen || 'final_exam')) return;
+    if (origen === 'docente' && !docentePuedeGestionar(ex)) {
+      alert('No puedes modificar la visibilidad: el examen no pertenece a uno de tus grupos vigentes de este mes.');
+      return;
+    }
+    if (origen === 'administrativo' && !adminLoggedIn) {
+      alert('Esta acción está reservada al área administrativa.');
+      return;
+    }
+
+    const anterior = esVisible(ex);
+    const estadoAnterior = ex.visibleParaAlumnos;
+    const auditAnterior = Array.isArray(state.examVisibilityAudit) ? state.examVisibilityAudit.length : 0;
+    btn.disabled = true;
+    ex.visibleParaAlumnos = !anterior;
+    ex.visibilidadActualizadaEn = new Date().toISOString();
+    ex.visibilidadActualizadaPor = origen === 'docente' ? 'docente:' + currentTeacherCode : 'administrativo';
+
+    if (!Array.isArray(state.examVisibilityAudit)) state.examVisibilityAudit = [];
+    state.examVisibilityAudit.push({
+      examId: ex.id, grupoId: ex.grupoId || null,
+      tipoExamen: ex.tipoExamen || 'final_exam',
+      visibleAnterior: anterior, visibleNuevo: !anterior,
+      actor: ex.visibilidadActualizadaPor, fecha: ex.visibilidadActualizadaEn
+    });
+    if (state.examVisibilityAudit.length > 500) state.examVisibilityAudit = state.examVisibilityAudit.slice(-500);
+
+    try {
+      if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
+        throw new Error('Supabase no está listo para guardar este cambio.');
+      }
+      const guardado = await window.saveStateRaw(state);
+      if (guardado !== true) throw new Error('Supabase no confirmó el guardado.');
+      if (origen === 'docente') renderTeacherExamsReadOnly();
+      else if (typeof window.renderAdminExams === 'function') window.renderAdminExams();
+    } catch (error) {
+      ex.visibleParaAlumnos = estadoAnterior;
+      if (auditAnterior === 0) delete state.examVisibilityAudit;
+      else state.examVisibilityAudit.length = auditAnterior;
+      alert('No se pudo guardar la visibilidad en Supabase. El estado anterior se ha conservado.');
+      console.error('Error al cambiar visibilidad del examen:', error);
+      btn.disabled = false;
+    }
+  }
+
+  window.renderTeacherExamsReadOnly = function () {
+    const cont = document.getElementById('dExamenesLista');
+    if (!cont) return;
+    cont.innerHTML = '';
+    const grupos = (state?.groups || []).filter(g =>
+      g.teacherCode === currentTeacherCode && grupoVigenteMesActual(g)
+    );
+    const ids = new Set(grupos.map(g => g.id));
+    const exams = (state?.exams || []).filter(ex =>
+      ids.has(ex.grupoId) && TIPOS_GESTIONABLES.has(ex.tipoExamen || 'final_exam')
+    ).sort((a, b) => (b.fechaPublicacion || '').localeCompare(a.fechaPublicacion || ''));
+
+    const intro = document.createElement('p');
+    intro.style.cssText = 'color:var(--gris);font-size:.82rem;margin:0 0 12px;';
+    intro.textContent = 'Controla la visibilidad de cada evaluación para los alumnos de tus grupos vigentes de este mes.';
+    cont.appendChild(intro);
+    if (!exams.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = '📭 No hay exámenes asignados a tus grupos vigentes de este mes.';
+      cont.appendChild(empty);
+      return;
+    }
+
+    exams.forEach(ex => {
+      const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
+      const card = document.createElement('div');
+      card.className = 'exam-link-card';
+      card.style.alignItems = 'center';
+      const info = document.createElement('div');
+      info.className = 'exam-link-info';
+      info.style.flex = '1';
+      const title = document.createElement('h4');
+      const tipo = ex.tipoExamen === 'online_workbook' ? '💻 Online Workbook'
+        : ex.tipoExamen === 'readers' ? '📗 Readers' : '🎯 Final Exam';
+      title.textContent = tipo + ' · ' + (ex.nombre || 'Evaluación');
+      const details = document.createElement('p');
+      details.textContent = (grupo?.nombre || 'Grupo') + ' · ' + ((ex.preguntas || []).length) + ' preguntas';
+      const date = document.createElement('small');
+      date.textContent = 'Fecha: ' + (ex.fechaPublicacion || '—');
+      info.append(title, details, date);
+      const actions = document.createElement('div');
+      actions.className = 'exam-link-actions';
+      actions.appendChild(crearBotonOjito(ex, 'docente'));
+      card.append(info, actions);
+      cont.appendChild(card);
+    });
+  };
+
+  const renderAdminOriginal = window.renderAdminExams;
+  if (typeof renderAdminOriginal === 'function') {
+    window.renderAdminExams = function () {
+      const result = renderAdminOriginal.apply(this, arguments);
+      const cont = document.getElementById('admExamsLista');
+      if (!cont) return result;
+      cont.querySelectorAll('[data-edit-exam]').forEach(editBtn => {
+        const ex = (state?.exams || []).find(item => item.id === editBtn.dataset.editExam);
+        if (!ex || !TIPOS_GESTIONABLES.has(ex.tipoExamen || 'final_exam')) return;
+        const actions = editBtn.closest('.exam-link-card')?.querySelector('.exam-link-actions');
+        if (actions && !actions.querySelector('[data-exam-visibility-toggle]')) {
+          actions.prepend(crearBotonOjito(ex, 'administrativo'));
+        }
+      });
+      return result;
+    };
+  }
+
+  function envolverRenderAlumno(nombre) {
+    const original = window[nombre];
+    if (typeof original !== 'function') return;
+    window[nombre] = function () {
+      if (!currentStudentCode || !Array.isArray(state?.exams)) return original.apply(this, arguments);
+      const originales = state.exams;
+      state.exams = originales.filter(ex => examenPermitidoAlumno(ex));
+      try { return original.apply(this, arguments); }
+      finally { state.exams = originales; }
+    };
+  }
+  envolverRenderAlumno('renderStudentExams');
+  envolverRenderAlumno('renderStudentReaders');
+  envolverRenderAlumno('renderStudentOnlineWorkbook');
+
+  const iniciarOriginal = window.iniciarExamen;
+  if (typeof iniciarOriginal === 'function') {
+    window.iniciarExamen = function (examId) {
+      if (currentStudentCode) {
+        const ex = (state?.exams || []).find(item => item.id === examId);
+        if (!ex || !examenPermitidoAlumno(ex)) {
+          alert('Esta evaluación no está publicada para tu grupo vigente.');
+          return;
+        }
+      }
+      return iniciarOriginal.apply(this, arguments);
+    };
+  }
+
+  console.log('✅ Control de visibilidad de Online Workbook, Readers y Final Exam activado.');
+})();
+</script>
+<!-- FIN EXAM_VISIBILITY_CONTROL_V1 -->
+
+</body>
 </html>
