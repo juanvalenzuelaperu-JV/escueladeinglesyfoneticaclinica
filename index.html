@@ -7103,13 +7103,32 @@ document.getElementById("btnVolverTestsA").addEventListener("click", () => {
   document.getElementById("runnerFormA").dataset.enviando = '0';
 
   const eraReader = testActual && testActual.tipoExamen === "readers";
+  const eraOnlineWorkbook = testActual && testActual.tipoExamen === "online_workbook";
 
   document.getElementById("studentExamRunner").classList.remove("visible");
   document.getElementById("studentExamsLista").style.display = "block";
   document.getElementById("testResultadoA").classList.remove("visible");
   testActual = null;
 
-  if (eraReader) {
+  if (eraOnlineWorkbook) {
+    // Restaurar el runner en su ubicación original y volver a Online Workbook.
+    const runner = document.getElementById("studentExamRunner");
+    const parent = runner?._owOriginalParent;
+    const next = runner?._owOriginalNextSibling;
+    if (runner && parent) {
+      parent.insertBefore(runner, next && next.parentNode === parent ? next : null);
+      delete runner._owOriginalParent;
+      delete runner._owOriginalNextSibling;
+    }
+
+    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
+    document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+    document.querySelector('#dashboardAlumno [data-atab="online_workbook"]')?.classList.add("activo");
+    document.getElementById("panel-online_workbook")?.classList.add("activo");
+    const listaOW = document.getElementById("studentOnlineWorkbookLista");
+    if (listaOW) listaOW.style.display = "block";
+    renderStudentOnlineWorkbook();
+  } else if (eraReader) {
     // Volver al tab Readers
     document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
     document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
@@ -22568,15 +22587,30 @@ function abrirExamenDesdeOW(examId) {
   const exam = (state.exams || []).find(e => e.id === examId);
   if (!exam) { alert("Examen no encontrado."); return; }
 
-  // 1. Cambiar automáticamente al tab "examenes" (donde vive el runner)
+  // Mantener el examen dentro de su propio apartado Online Workbook.
+  const runner = document.getElementById("studentExamRunner");
+  const panelOW = document.getElementById("panel-online_workbook");
+  const listaOW = document.getElementById("studentOnlineWorkbookLista");
+  if (!runner || !panelOW || !listaOW) {
+    alert("No se pudo abrir el espacio de Online Workbook.");
+    return;
+  }
+
+  // Guardar la ubicación original del runner para restaurarlo al salir.
+  if (!runner._owOriginalParent) {
+    runner._owOriginalParent = runner.parentNode;
+    runner._owOriginalNextSibling = runner.nextSibling;
+  }
+
   document.querySelectorAll('#dashboardAlumno .dash-tab').forEach(t => t.classList.remove('activo'));
   document.querySelectorAll('#dashboardAlumno .panel').forEach(p => p.classList.remove('activo'));
-  const tabBtn = document.querySelector('#dashboardAlumno [data-atab="examenes"]');
-  if (tabBtn) tabBtn.classList.add('activo');
-  const panel = document.getElementById('panel-examenes');
-  if (panel) panel.classList.add('activo');
+  document.querySelector('#dashboardAlumno [data-atab="online_workbook"]')?.classList.add('activo');
+  panelOW.classList.add('activo');
 
-  // 2. Iniciar el examen
+  listaOW.style.display = "none";
+  panelOW.appendChild(runner);
+
+  // Iniciar el examen
   if (typeof iniciarExamen === 'function') {
     iniciarExamen(examId);
   }
