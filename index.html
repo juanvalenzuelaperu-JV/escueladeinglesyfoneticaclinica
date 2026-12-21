@@ -111,9 +111,8 @@
   .reading-featured { position:relative; z-index:3; width:100%; max-width:410px; justify-self:end; padding:12px; border-radius:24px; background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(238,244,251,.96)); color:#173451; border:1px solid rgba(255,255,255,.78); box-shadow:0 24px 55px rgba(0,24,58,.28),0 0 0 1px rgba(255,255,255,.12); overflow:hidden; animation:readingCardIn .75s ease both; transition:transform .28s ease,box-shadow .28s ease; }
   .reading-featured:hover { transform:translateY(-5px); box-shadow:0 30px 65px rgba(0,24,58,.34),0 0 0 1px rgba(255,255,255,.2); }
   @keyframes readingCardIn { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
-  .reading-featured-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 5px 12px; }
-  .reading-featured-brand { color:#173b60; font-size:.68rem; font-weight:900; letter-spacing:.13em; }
-  .reading-featured-kicker { color:#775819; background:#f7e9bf; border:1px solid #ead49a; border-radius:30px; padding:5px 9px; font-size:.58rem; line-height:1.2; font-weight:900; letter-spacing:.08em; white-space:nowrap; }
+  .reading-featured-head { display:flex; align-items:center; justify-content:flex-start; gap:8px; padding:5px 5px 12px; }
+  .reading-featured-kicker { display:inline-flex; align-items:center; color:#173b60; background:linear-gradient(135deg,#fff1c7,#f5d98c); border:1px solid #d9b65d; border-radius:30px; padding:8px 15px; font-size:.82rem; line-height:1.2; font-weight:950; letter-spacing:.11em; box-shadow:0 4px 12px rgba(119,88,25,.16); white-space:nowrap; }
   .reading-featured-title { color:#173b60; font-size:1.45rem; line-height:1.1; font-weight:900; letter-spacing:.015em; padding:0 5px 12px; }
   .reading-featured-image-wrap { position:relative; width:100%; aspect-ratio:16/10; border-radius:15px; overflow:hidden; background:linear-gradient(135deg,#173b60,#0b2340); }
   .reading-featured-image { width:100%; height:100%; object-fit:cover; display:block; transition:transform .55s ease; }
@@ -1629,8 +1628,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     </div>
     <aside class="reading-featured" id="readingFeaturedCard" aria-label="Reading Community">
       <div class="reading-featured-head">
-        <span class="reading-featured-brand">JOTAVALENZUELA</span>
-        <span class="reading-featured-kicker">BOOK OF THE MONTH</span>
+        <span class="reading-featured-kicker">Book of the month</span>
       </div>
       <h2 class="reading-featured-title">READING COMMUNITY</h2>
       <div class="reading-featured-image-wrap" id="readingFeaturedImageWrap">
