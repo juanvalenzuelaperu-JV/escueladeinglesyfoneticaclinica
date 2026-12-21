@@ -26,3 +26,47 @@
     font-size: 2.5rem;
   }
 }
+
+
+/* ===== AJUSTE DE ESPACIO: ESPECTROGRAMA Y CONTROLES ===== */
+.music-box__buttons {
+  padding: .8rem 1.2rem;
+}
+
+.music-box__buttons__button {
+  width: 6.8rem;
+  height: 6.8rem;
+  margin-right: .65rem;
+}
+
+.music-box__buttons__button .icon {
+  font-size: 5rem;
+  line-height: 125%;
+}
+
+canvas {
+  height: calc(100% - 8.4rem);
+}
+
+@media screen and (max-width: 600px) {
+  .music-box__buttons {
+    padding: 6px 8px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .music-box__buttons__button {
+    width: 54px;
+    height: 54px;
+    margin-right: 5px;
+  }
+
+  .music-box__buttons__button .icon {
+    font-size: 38px;
+    line-height: 140%;
+  }
+
+  canvas {
+    height: calc(100% - 66px - env(safe-area-inset-bottom));
+  }
+}
+/* ===== FIN DEL AJUSTE ===== */
