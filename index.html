@@ -126,9 +126,9 @@
   .reading-featured-genre { color:#64748b; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; margin-bottom:13px; }
   .reading-featured-actions { display:grid; grid-template-columns:1fr; gap:8px; }
   /* BARAJA DE CURSOS · reparto veloz desde la esquina inferior derecha */
-  .summer-course-deck { position:absolute; z-index:6; right:13px; bottom:13px; width:48%; height:40%; min-height:136px; pointer-events:none; perspective:900px; }
+  .summer-course-deck { position:absolute; z-index:6; right:13px; bottom:13px; width:43%; height:36%; min-height:118px; pointer-events:none; perspective:900px; }
   .summer-course-deck[hidden] { display:none; }
-  .summer-deck-card { position:absolute; inset:auto 0 0 auto; width:96%; height:100%; padding:7px; border-radius:13px; border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#eaf2fb); box-shadow:0 10px 24px rgba(10,35,65,.28); color:#173b60; text-decoration:none; overflow:hidden; display:flex; flex-direction:column; gap:5px; transform-origin:100% 100%; transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .28s ease,box-shadow .28s ease; pointer-events:auto; }
+  .summer-deck-card { position:absolute; inset:auto 0 0 auto; width:82%; height:100%; padding:7px; border-radius:13px; border:1px solid rgba(255,255,255,.9); background:linear-gradient(145deg,#fff,#eaf2fb); box-shadow:0 10px 24px rgba(10,35,65,.28); color:#173b60; text-decoration:none; overflow:hidden; display:flex; flex-direction:column; gap:5px; transform-origin:100% 100%; transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .28s ease,box-shadow .28s ease; pointer-events:auto; }
   .summer-deck-card img { width:100%; height:72%; min-height:0; object-fit:cover; border-radius:8px; display:block; background:#dbeafe; }
   .summer-deck-card strong { display:block; font-size:clamp(.58rem,1vw,.76rem); line-height:1.12; font-weight:900; text-align:center; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .summer-deck-card.deck-back-2 { transform:translate(-15px,-9px) rotate(-8deg) scale(.91); opacity:.78; z-index:1; }
@@ -145,7 +145,7 @@
   .reading-featured.has-summer-deck .reading-featured-genre { max-width:52%; }
   .reading-featured.has-summer-deck .reading-featured-actions { width:52%; }
   @media (max-width:860px) {
-    .summer-course-deck { width:47%; height:38%; min-height:126px; right:11px; bottom:11px; }
+    .summer-course-deck { width:42%; height:34%; min-height:112px; right:11px; bottom:11px; }
     .reading-featured.has-summer-deck .reading-featured-book,
     .reading-featured.has-summer-deck .reading-featured-genre { max-width:52%; }
     .summer-deck-card { padding:6px; }
@@ -10387,7 +10387,7 @@ function startSummerDeckRotation() {
   summerDeckTimer = setInterval(() => {
     summerDeckIndex = (summerDeckIndex + 1) % count;
     renderSummerCourseDeck();
-  }, 800);
+  }, 1500);
 }
 
 function renderPublicReadingBanner() {
