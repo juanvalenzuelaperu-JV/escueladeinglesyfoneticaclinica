@@ -136,11 +136,13 @@
   .summer-deck-card.deck-front { transform:translate(0,0) rotate(1deg); opacity:1; z-index:3; }
   .summer-course-deck:hover .summer-deck-card { transition-duration:0s; }
   .summer-course-deck:focus-within .summer-deck-card { outline:2px solid #d9ad3e; outline-offset:2px; }
-  .reading-featured.has-summer-deck .reading-featured-body { padding-bottom:145px; }
+  .reading-featured.has-summer-deck .reading-featured-book,
+  .reading-featured.has-summer-deck .reading-featured-genre { max-width:52%; }
   .reading-featured.has-summer-deck .reading-featured-actions { width:52%; }
   @media (max-width:860px) {
     .summer-course-deck { width:42%; height:34%; min-height:112px; right:11px; bottom:11px; }
-    .reading-featured.has-summer-deck .reading-featured-body { padding-bottom:132px; }
+    .reading-featured.has-summer-deck .reading-featured-book,
+    .reading-featured.has-summer-deck .reading-featured-genre { max-width:52%; }
     .summer-deck-card { padding:6px; }
   }
 
