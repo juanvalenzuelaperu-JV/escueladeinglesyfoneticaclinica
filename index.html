@@ -36873,6 +36873,108 @@ document.addEventListener('visibilitychange', async () => {
 })();
 </script>
 <!-- FIN EXAM_VISIBILITY_CONTROL_V1 -->
+ 
+<!-- EXAM_SINGLE_ATTEMPT_SCORE_CTA_V1: estado final y acceso a Mis calificaciones -->
+<script>
+(function () {
+  'use strict';
+
+  function resultadoDelAlumno(ex) {
+    const result = state?.examResults?.[ex.id]?.[currentStudentCode] || null;
+    if (result) return result;
+    if (ex.assignmentId) {
+      const nota = state?.grades?.[currentStudentCode]?.[ex.assignmentId];
+      if (nota !== undefined && nota !== null && nota !== '') {
+        return { nota, intentos: 1 };
+      }
+    }
+    return null;
+  }
+
+  function irAMisCalificaciones() {
+    const tab = document.querySelector('#dashboardAlumno [data-atab="calificaciones"]');
+    if (tab) tab.click();
+    if (typeof window.renderStudentCalificaciones === 'function') {
+      window.renderStudentCalificaciones();
+    }
+    document.getElementById('panel-calificaciones')?.scrollIntoView({
+      behavior: 'smooth', block: 'start'
+    });
+  }
+
+  function decorarExamenesDeUnIntento(containerId, tipo) {
+    if (!currentStudentCode || !Array.isArray(state?.exams)) return;
+    const cont = document.getElementById(containerId);
+    if (!cont) return;
+
+    const examenes = state.exams.filter(ex =>
+      (ex.tipoExamen || 'final_exam') === tipo &&
+      (Number(ex.intentosPermitidos) || 1) === 1 &&
+      resultadoDelAlumno(ex)
+    );
+
+    examenes.forEach(ex => {
+      const tarjeta = [...cont.querySelectorAll('.exam-link-card')].find(card => {
+        const heading = card.querySelector('h4');
+        return heading && heading.textContent.includes(String(ex.nombre || ''));
+      });
+      if (!tarjeta) return;
+
+      tarjeta.style.background = '#f1f3f5';
+      tarjeta.style.border = '1px solid #d1d5db';
+      tarjeta.style.filter = 'grayscale(1)';
+      tarjeta.style.opacity = '.88';
+      tarjeta.style.borderLeft = '4px solid #9ca3af';
+
+      const info = tarjeta.querySelector('.exam-link-info');
+      if (info) {
+        info.querySelectorAll('h4, p, small').forEach(el => {
+          el.style.color = '#6b7280';
+        });
+      }
+
+      const acciones = tarjeta.querySelector('.exam-link-actions');
+      if (!acciones || acciones.querySelector('[data-score-uploaded-cta]')) return;
+      acciones.innerHTML = '';
+
+      const estado = document.createElement('div');
+      estado.style.cssText = 'display:flex;align-items:center;gap:7px;color:#4b5563;font-size:.82rem;font-weight:800;margin-bottom:9px;white-space:nowrap;';
+      estado.innerHTML = '<span aria-hidden="true">✓</span><span>Score successfully uploaded</span>';
+
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.dataset.scoreUploadedCta = '1';
+      boton.className = 'btn btn-mini';
+      boton.textContent = '📊 Go to My Grades';
+      boton.style.cssText = 'background:#ea580c!important;color:#fff!important;border:1px solid #c2410c!important;padding:9px 13px;border-radius:9px;font-weight:800;box-shadow:0 2px 5px rgba(0,0,0,.14);filter:none;opacity:1;cursor:pointer;white-space:nowrap;';
+      boton.addEventListener('click', irAMisCalificaciones);
+
+      acciones.style.filter = 'none';
+      acciones.style.opacity = '1';
+      acciones.style.alignItems = 'flex-end';
+      acciones.append(estado, boton);
+    });
+  }
+
+  function envolverRenderConEstado(nombre, containerId, tipo) {
+    const original = window[nombre];
+    if (typeof original !== 'function') return;
+    window[nombre] = function () {
+      const resultado = original.apply(this, arguments);
+      decorarExamenesDeUnIntento(containerId, tipo);
+      return resultado;
+    };
+  }
+
+  envolverRenderConEstado('renderStudentExams', 'studentExamsLista', 'final_exam');
+  envolverRenderConEstado('renderStudentReaders', 'studentReadersLista', 'readers');
+  envolverRenderConEstado('renderStudentOnlineWorkbook', 'studentOnlineWorkbookLista', 'online_workbook');
+
+  console.log('✅ Estado gris y acceso a Mis calificaciones para exámenes de un solo intento activados.');
+})();
+</script>
+<!-- FIN EXAM_SINGLE_ATTEMPT_SCORE_CTA_V1 -->
+
 
 </body>
 </html>
