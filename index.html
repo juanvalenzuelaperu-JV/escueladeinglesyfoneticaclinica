@@ -536,12 +536,15 @@
     position: relative;
     overflow: hidden;
     width: 100%;
-    background: #f8fafc;
+    height: calc(100vh - 120px);
+    height: calc(100dvh - 120px);
+    background: #071629;
   }
 
   #dashboardAlumno .alumno-espacios-track {
     display: flex;
-   align-items: flex-start;
+    align-items: stretch;
+    height: 100%;
     width: 200%;
     transition: transform .65s cubic-bezier(.22,.61,.36,1);
     will-change: transform;
@@ -553,33 +556,40 @@
     min-width: 0;
     box-sizing: border-box;
     position: relative;
+    height: 100%;
   }
 
  #dashboardAlumno .alumno-espacio-laboratorio {
     background: #071629;
     color: #fff;
-    min-height: 0px;
-    align-self: flex-start;
+    min-height: 0;
+    height: 100%;
+    align-self: stretch;
 }
 
   #dashboardAlumno .alumno-espacio-portal {
     background: #fff;
-    min-height: 500px;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
   }
 
  #dashboardAlumno .alumno-espacio-laboratorio iframe {
   display: block;
   width: 100%;
-  height: calc(100vh - 120px);
-  height: calc(100dvh - 120px);
+  height: 100%;
   min-height: 0;
   border: 0;
 }
 
 @media (max-width: 768px) {
-  #dashboardAlumno .alumno-espacio-laboratorio iframe {
+  #dashboardAlumno .alumno-espacios {
     height: calc(100vh - 160px);
     height: calc(100dvh - 160px);
+  }
+
+  #dashboardAlumno .alumno-espacio-laboratorio iframe {
+    height: 100%;
   }
 }
 
