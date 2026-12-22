@@ -25352,27 +25352,6 @@ evaluacionesCriterio.forEach(ev => {
     }
   }
 });
-        }
-
-        if (notaFinal !== null) {
-          ev.nota = notaFinal;
-          ev.asgId = asgIdFinal;
-        }
-
-        // 3. Buscar si hay examen (y sobreescribir con la nota del examen si existe)
-        const ex = (state.exams || []).find(x => 
-          x.grupoId === ev.grupoId && 
-          (x.tipoExamen === 'online_workbook' ? 'online_homework' : (x.criterio || 'final_exam')) === ev.tipo &&
-          (x.fechaPublicacion === ev.fecha || (ev.asgId && x.assignmentId === ev.asgId) || x.nombre === ev.nombre)
-        );
-        if (ex) {
-          const res = state.examResults?.[ex.id]?.[currentStudentCode];
-          if (res && res.nota !== undefined && res.nota !== null) {
-            ev.nota = res.nota;
-            ev.examId = ex.id;
-          }
-        }
-      });
 
       const totalAsgs = evaluacionesCriterio.length;
       if (totalAsgs === 0) return; 
