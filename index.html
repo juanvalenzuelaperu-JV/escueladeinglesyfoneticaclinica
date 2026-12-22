@@ -25577,13 +25577,16 @@ evaluacionesCriterio.forEach(ev => {
 
       const pct = Math.round((conNota.length / notas.length) * 100);
 
-      let colorClass = 'pending', notaClass = '', barClass = '', icono = '⏳';
+      let colorClass = 'pending', icono = '⏳';
+      let notaColor = '#9ca3af';
       let mensaje = `Tienes ${notas.length} evaluación(es) pendiente(s) en este criterio.`;
 
       if (p !== null) {
-        if (p >= 14) { colorClass='completado'; notaClass='verde';    barClass='verde';    icono='🟢'; mensaje=`¡Buen trabajo! Llevas ${conNota.length} de ${notas.length} evaluaciones aprobadas.`; }
-        else if (p >= 11) { colorClass='curso'; notaClass='amarillo'; barClass='amarillo'; icono='🟠'; mensaje=`Estás en riesgo. Has completado ${conNota.length} de ${notas.length} evaluaciones.`; }
-        else { colorClass='riesgo'; notaClass='rojo'; barClass='rojo'; icono='🔴'; mensaje=`¡Punto crítico! Solo ${conNota.length} de ${notas.length} evaluaciones completadas.`; }
+        if (p <= 10) { notaColor='#DC4545'; colorClass='riesgo'; icono='🔴'; mensaje=`Por reforzar. ${conNota.length} de ${notas.length} completadas.`; }
+        else if (p <= 13) { notaColor='#F28C28'; colorClass='curso'; icono='🟠'; mensaje=`En proceso. ${conNota.length} de ${notas.length} completadas.`; }
+        else if (p <= 16) { notaColor='#E5B93F'; colorClass='completado'; icono='🟡'; mensaje=`Buen rendimiento. ${conNota.length} de ${notas.length} completadas.`; }
+        else if (p <= 18) { notaColor='#259F9A'; colorClass='completado'; icono='🟢'; mensaje=`Muy buen rendimiento. ${conNota.length} de ${notas.length} completadas.`; }
+        else { notaColor='#279B54'; colorClass='completado'; icono='🟢'; mensaje=`Excelente. ${conNota.length} de ${notas.length} completadas.`; }
       }
 
       const item = document.createElement('div');
@@ -27724,10 +27727,10 @@ if (exam) {
         <div class="timeline-card">
           <div class="timeline-header">
             <div class="timeline-title">${icono} ${c.nombre}</div>
-            <div class="timeline-nota ${notaClass}">${p !== null ? p.toFixed(2) : '—'} / 20</div>
+            <div class="timeline-nota" style="color:${notaColor};">${p !== null ? p.toFixed(2) : '—'} / 20</div>
           </div>
           <div class="progress-wrap">
-            <div class="progress-bar ${barClass}" style="width:${pct}%;"></div>
+            <div class="progress-bar" style="width:${pct}%;background-color:${notaColor};"></div>
           </div>
           <div class="timeline-msg">${mensaje}</div>
           <details style="margin-top:12px;border:1px solid var(--borde);border-radius:8px;overflow:hidden;background:#f8fafc;">
