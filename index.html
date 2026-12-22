@@ -7101,9 +7101,20 @@ await window.cancelarBorradorPendiente?.();
       }
     });
 
-    const total = testActual.preguntas.length;
-    const nota = Math.round((correctas / total) * 20);
-    const sinRespuesta = sinResp;
+    let total = testActual.preguntas.length;
+    let nota = Math.round((correctas / total) * 20);
+    let sinRespuesta = sinResp;
+
+    // El servidor conserva las respuestas y calcula la nota oficial.
+    const intentoSeguro = await window.jvEnviarIntentoSeguro({
+      examId,
+      attemptNumber: intentosPrevios + 1
+    });
+    correctas = Number(intentoSeguro.correct_answers);
+    total = Number(intentoSeguro.total_questions);
+    sinResp = Number(intentoSeguro.unanswered);
+    nota = Number(intentoSeguro.score);
+    sinRespuesta = sinResp;
     const aprobado = nota >= 14;
 
     if (!state.grades[studentCode]) state.grades[studentCode] = {};
@@ -7186,6 +7197,7 @@ if (testActual.assignmentId) {
     if (state.examDrafts?.[examId]) {
       delete state.examDrafts[examId][studentCode];
     }
+    try { localStorage.removeItem(`jv_draft_${studentCode}_${examId}`); } catch (e) {}
 
     const confirmado = await window.saveStateRaw(state);
 
@@ -30244,6 +30256,9 @@ window.jvSyncExamAttempts = async function () {
       };
       state.examDrafts[row.exam_id][currentStudentCode] = draft;
       try { localStorage.setItem(KEY(currentStudentCode, row.exam_id), JSON.stringify(draft)); } catch (e) {}
+    } else if (row.status === "submitted") {
+      if (state.examDrafts[row.exam_id]) delete state.examDrafts[row.exam_id][currentStudentCode];
+      try { localStorage.removeItem(KEY(currentStudentCode, row.exam_id)); } catch (e) {}
     }
     if (!grouped.has(row.exam_id)) grouped.set(row.exam_id, []);
     grouped.get(row.exam_id).push(row);
