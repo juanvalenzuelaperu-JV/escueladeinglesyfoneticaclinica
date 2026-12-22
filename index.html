@@ -30187,10 +30187,22 @@ function leerBorrador(examId) {
     
 async function invocarServicioIntentos(payload) {
   const cliente = window.supabaseExam;
-  if (!cliente) throw new Error("No existe la sesión segura de evaluaciones.");
-  const { data, error } = await cliente.functions.invoke("exam-attempt", { body: payload });
+  if (!cliente) throw new Error("No existe el cliente seguro de evaluaciones.");
+
+  // Obtener la sesión autenticada explícitamente. No confiar en el
+  // Authorization público (anon) que el cliente puede conservar por defecto.
+  const { data: sessionData, error: sessionError } = await cliente.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (sessionError || !accessToken) {
+    throw new Error("Tu sesión segura no está disponible. Cierra sesión e ingresa nuevamente.");
+  }
+
+  const { data, error } = await cliente.functions.invoke("exam-attempt", {
+    body: payload,
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
   if (error || data?.error) {
-    throw new Error(data?.error || "No se pudo sincronizar el intento con Supabase.");
+    throw new Error(data?.error || error?.message || "No se pudo sincronizar el intento con Supabase.");
   }
   return data;
 }
