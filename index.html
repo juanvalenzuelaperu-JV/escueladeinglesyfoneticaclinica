@@ -5308,8 +5308,18 @@ function loginStudent(code) {
   document.getElementById("dashAvatarA").textContent = currentStudent.nombre.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   renderStudentGroups(); refreshStudentView();
   document.getElementById("relojA").textContent = horaActual();
+  window.jvExamAttemptsReady = false;
   if (typeof window.jvSyncExamAttempts === "function") {
-    setTimeout(() => window.jvSyncExamAttempts().catch(err => console.warn("No se pudo sincronizar el historial de intentos:", err)), 0);
+    setTimeout(async () => {
+      try {
+        await window.jvSyncExamAttempts();
+        window.jvExamAttemptsReady = true;
+      } catch (err) {
+        window.jvExamAttemptsReady = false;
+        console.error("No se pudo recuperar el historial de intentos:", err);
+        alert("No pudimos verificar tus intentos guardados. Cierra sesión e inténtalo nuevamente antes de iniciar una evaluación.");
+      }
+    }, 0);
   }
 }
 function renderStudentGroups() {
@@ -30408,6 +30418,10 @@ timerNube = setTimeout(() => {
   const _orig = window.iniciarExamen;
   if (typeof _orig === 'function') {
     window.iniciarExamen = function (examId) {
+      if (currentStudentCode && window.jvExamAttemptsReady === false) {
+        alert("Estamos recuperando tu historial de evaluaciones. Espera unos segundos y vuelve a intentarlo.");
+        return;
+      }
       const r = _orig.apply(this, arguments);
       if (!testActual || testActual.id !== examId) return r; // el examen no arrancó (bloqueado, etc.)
 
