@@ -4208,8 +4208,17 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
    ============================================================ */
 const SUPABASE_URL = "https://clkbwhyqpuiegwnpcntn.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsa2J3aHlxcHVpZWd3bnBjbnRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2MDE5NTIsImV4cCI6MjEwODE3Nzk1Mn0.ZqWG7CyS75sTS6NZanVFIJxhQINiz_9yLebwCoz8s0w";
-window.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-console.log("✅ Supabase client inicializado");
+const supabaseSDK = window.supabase;
+window.supabase = supabaseSDK.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.supabaseExam = supabaseSDK.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    storageKey: "jv_exam_auth_session",
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false
+  }
+});
+console.log("✅ Clientes Supabase principal y de evaluaciones inicializados");
 
 /* ============================================================
    CONSTANTES
@@ -5205,52 +5214,65 @@ document.querySelectorAll(".modal-overlay").forEach(overlay => overlay.addEventL
   if (e.target === overlay) { overlay.classList.remove("visible"); overlay.querySelectorAll("input").forEach(i => i.value = ""); overlay.querySelectorAll(".modal-error").forEach(e => e.classList.remove("visible")); }
 }));
 
-document.getElementById("loginFormAlumno").addEventListener("submit", (e) => {
-    e.preventDefault();
+async function iniciarSesionPortalSeguro(role, code, password) {
+  const { data, error } = await window.supabase.functions.invoke("portal-auth", {
+    body: { role, code, password }
+  });
+  if (error || !data?.session?.access_token || !data?.session?.refresh_token) {
+    let mensaje = data?.error || "Usuario o contraseña incorrectos.";
+    if (error && !data?.error && error.message) mensaje = "No se pudo verificar el acceso. Inténtalo nuevamente.";
+    throw new Error(mensaje);
+  }
+  const { error: sessionError } = await window.supabaseExam.auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token
+  });
+  if (sessionError) throw new Error("No se pudo establecer la sesión segura.");
+  return data;
+}
 
+document.getElementById("loginFormAlumno").addEventListener("submit", async (e) => {
+  e.preventDefault();
   if (!supabaseStateReady) {
-    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
-
   const user = document.getElementById("userAlumno").value.trim().toUpperCase();
   const pass = document.getElementById("passAlumno").value;
-  const error = document.getElementById("errorAlumno"); error.classList.remove("visible");
-  if (user === "JESUS") { const codes = Object.keys(state.students); if (codes.length) { document.getElementById("modalAlumno").classList.remove("visible"); document.getElementById("userAlumno").value = ""; document.getElementById("passAlumno").value = ""; loginStudent(codes[0]); return; } }
-  const student = state.students[user];
-  if (!student || student.password !== pass) { error.classList.add("visible"); return; }
-  document.getElementById("modalAlumno").classList.remove("visible"); document.getElementById("userAlumno").value = ""; document.getElementById("passAlumno").value = ""; loginStudent(user);
+  const error = document.getElementById("errorAlumno");
+  error.classList.remove("visible");
+  try {
+    await iniciarSesionPortalSeguro("student", user, pass);
+    document.getElementById("modalAlumno").classList.remove("visible");
+    document.getElementById("userAlumno").value = "";
+    document.getElementById("passAlumno").value = "";
+    loginStudent(user);
+  } catch (err) {
+    error.textContent = err.message || "Usuario o contraseña incorrectos.";
+    error.classList.add("visible");
+  }
 });
-document.getElementById("loginFormDocente").addEventListener("submit", (e) => {
-    e.preventDefault();
 
+document.getElementById("loginFormDocente").addEventListener("submit", async (e) => {
+  e.preventDefault();
   if (!supabaseStateReady) {
-    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
-
   const user = document.getElementById("userDocente").value.trim().toUpperCase();
   const pass = document.getElementById("passDocente").value;
-  const error = document.getElementById("errorDocente"); error.classList.remove("visible");
-  
-  if (user === "JESUS") { 
-    const codes = Object.keys(state.teachers); 
-    if (codes.length) { 
-      document.getElementById("modalDocente").classList.remove("visible"); 
-      document.getElementById("userDocente").value = ""; 
-      document.getElementById("passDocente").value = ""; 
-      loginTeacher(codes[0]); 
-      return; 
-    } 
+  const error = document.getElementById("errorDocente");
+  error.classList.remove("visible");
+  try {
+    await iniciarSesionPortalSeguro("teacher", user, pass);
+    document.getElementById("modalDocente").classList.remove("visible");
+    document.getElementById("userDocente").value = "";
+    document.getElementById("passDocente").value = "";
+    loginTeacher(user);
+  } catch (err) {
+    error.textContent = err.message || "Usuario o contraseña incorrectos.";
+    error.classList.add("visible");
   }
-  
-  const teacher = state.teachers[user];
-  if (!teacher || teacher.password !== pass) { error.classList.add("visible"); return; }
-  
-  document.getElementById("modalDocente").classList.remove("visible"); 
-  document.getElementById("userDocente").value = ""; 
-  document.getElementById("passDocente").value = ""; 
-  loginTeacher(user); 
 });
 document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -5286,6 +5308,9 @@ function loginStudent(code) {
   document.getElementById("dashAvatarA").textContent = currentStudent.nombre.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   renderStudentGroups(); refreshStudentView();
   document.getElementById("relojA").textContent = horaActual();
+  if (typeof window.jvSyncExamAttempts === "function") {
+    setTimeout(() => window.jvSyncExamAttempts().catch(err => console.warn("No se pudo sincronizar el historial de intentos:", err)), 0);
+  }
 }
 function renderStudentGroups() {
   const cont = document.getElementById("dashGruposA"); cont.innerHTML = "";
@@ -5311,7 +5336,10 @@ function loginTeacher(code) {
   getTeacherGroups(currentTeacherCode).forEach(g => { const opt = document.createElement("option"); opt.value = g.id; opt.textContent = g.nombre; selRcGroup.appendChild(opt); });
   renderTeacherSignature(); renderTeacherPhoto(); refreshTeacherView();
   document.getElementById("relojD").textContent = horaActual();
-   history.pushState({ portal: 'docente' }, '', '#docente');
+  if (typeof window.jvSyncTeacherExamAttempts === "function") {
+    setTimeout(() => window.jvSyncTeacherExamAttempts().catch(err => console.warn("No se pudo sincronizar el historial docente:", err)), 0);
+  }
+  history.pushState({ portal: 'docente' }, '', '#docente');
 }
 function renderTeacherLegajo() {
   const cont = document.getElementById('teacherLegajoContenido');
@@ -5459,8 +5487,8 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 
 /* ============================================================
@@ -7190,6 +7218,21 @@ if (testActual.assignmentId) {
 
     document.querySelectorAll("#runnerPreguntasA .opcion")
       .forEach(o => o.classList.remove("bloqueada"));
+
+    document.getElementById("testResultadoA")?.classList.remove("visible");
+
+    form.dataset.enviando = '0';
+
+    console.error('⛔ No se pudo confirmar el envío del examen:', error);
+   form.dispatchEvent(new Event('jv:examen-error'));
+
+    alert(
+      'No se pudo confirmar el envío en Supabase. ' +
+      'Tus respuestas se conservan para que puedas intentarlo nuevamente.'
+    );
+  }
+});
+ove("bloqueada"));
 
     document.getElementById("testResultadoA")?.classList.remove("visible");
 
@@ -30047,11 +30090,14 @@ let subidaBorradorEnCurso = null;
   timerNube = null;
 
   // Esperar cualquier autoguardado que ya haya comenzado.
+  if (revisionGuardada < revisionBorrador) {
+    await subirNube();
+  }
   if (subidaBorradorEnCurso) {
     try {
       await subidaBorradorEnCurso;
     } catch (error) {
-      console.warn('El autoguardado anterior no terminó correctamente.', error);
+      console.warn("El autoguardado anterior no terminó correctamente.", error);
     }
   }
 };
@@ -30080,8 +30126,10 @@ let subidaBorradorEnCurso = null;
 function leerBorrador(examId) {
   const code = currentStudentCode;
 
-  const borrador = state.examDrafts?.[examId]?.[code] || null;
-
+  let borrador = state.examDrafts?.[examId]?.[code] || null;
+  if (!borrador) {
+    try { borrador = JSON.parse(localStorage.getItem(KEY(code, examId)) || "null"); } catch (e) { borrador = null; }
+  }
   if (!borrador) return null;
 
   const siguienteIntento = obtenerSiguienteIntento(examId);
@@ -30115,61 +30163,191 @@ function leerBorrador(examId) {
   }
 
     
-function subirNube() {
-  if (subidaBorradorEnCurso) {
-    return subidaBorradorEnCurso;
+async function invocarServicioIntentos(payload) {
+  const cliente = window.supabaseExam;
+  if (!cliente) throw new Error("No existe la sesión segura de evaluaciones.");
+  const { data, error } = await cliente.functions.invoke("exam-attempt", { body: payload });
+  if (error || data?.error) {
+    throw new Error(data?.error || "No se pudo sincronizar el intento con Supabase.");
   }
+  return data;
+}
 
+let revisionBorrador = 0;
+let revisionGuardada = 0;
+
+window.jvObtenerRespuestasActuales = function () {
+  const out = {};
+  (testActual?.preguntas || []).forEach((_, i) => {
+    const selected = document.querySelector(`input[name="rp${i}"]:checked`);
+    if (selected) out[i] = Number(selected.value);
+  });
+  return out;
+};
+
+window.jvEnviarIntentoSeguro = async function ({ examId, attemptNumber }) {
+  const data = await invocarServicioIntentos({
+    action: "submit",
+    examId,
+    attemptNumber,
+    answers: window.jvObtenerRespuestasActuales()
+  });
+  return data.attempt;
+};
+
+function reconstruirResultadoIntentos(rows, examId, studentCode) {
+  const submitted = (rows || [])
+    .filter(row => row.exam_id === examId && row.status === "submitted")
+    .sort((a, b) => a.attempt_number - b.attempt_number);
+  if (!submitted.length) return null;
+  const last = submitted[submitted.length - 1];
+  const historial = submitted.map(row => ({
+    nota: Number(row.score ?? 0),
+    correctas: Number(row.correct_answers ?? 0),
+    total: Number(row.total_questions ?? 0),
+    sinResp: Number(row.unanswered ?? 0),
+    fecha: row.submitted_at ? String(row.submitted_at).slice(0, 10) : "",
+    horaInicioOficial: row.started_at || "",
+    horaFinOficial: row.submitted_at || "",
+    zonaHoraria: row.timezone || "America/Lima"
+  }));
+  const anterior = state.examResults?.[examId]?.[studentCode] || {};
+  const conservarManual = anterior.ultimaModificacion === "docente_manual";
+  return {
+    ...anterior,
+    nota: conservarManual ? anterior.nota : Number(last.score ?? 0),
+    correctas: Number(last.correct_answers ?? 0),
+    total: Number(last.total_questions ?? 0),
+    sinResp: Number(last.unanswered ?? 0),
+    fecha: last.submitted_at ? String(last.submitted_at).slice(0, 10) : "",
+    horaInicioOficial: last.started_at || "",
+    horaFinOficial: last.submitted_at || "",
+    zonaHoraria: last.timezone || "America/Lima",
+    intentos: submitted.length,
+    historial,
+    origen: anterior.origen || "portal_seguro"
+  };
+}
+
+window.jvSyncExamAttempts = async function () {
+  const data = await invocarServicioIntentos({ action: "list" });
+  const rows = data.attempts || [];
+  if (!state.examDrafts) state.examDrafts = {};
+  const grouped = new Map();
+  rows.forEach(row => {
+    if (row.status === "in_progress") {
+      if (!state.examDrafts[row.exam_id]) state.examDrafts[row.exam_id] = {};
+      const draft = {
+        answers: row.answers || {},
+        intento: Number(row.attempt_number),
+        updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : Date.now()
+      };
+      state.examDrafts[row.exam_id][currentStudentCode] = draft;
+      try { localStorage.setItem(KEY(currentStudentCode, row.exam_id), JSON.stringify(draft)); } catch (e) {}
+    }
+    if (!grouped.has(row.exam_id)) grouped.set(row.exam_id, []);
+    grouped.get(row.exam_id).push(row);
+  });
+  if (!state.examResults) state.examResults = {};
+  if (!state.grades) state.grades = {};
+  grouped.forEach((items, examId) => {
+    const exam = (state.exams || []).find(item => item.id === examId);
+    const result = reconstruirResultadoIntentos(items, examId, currentStudentCode);
+    if (!result) return;
+    if (!state.examResults[examId]) state.examResults[examId] = {};
+    state.examResults[examId][currentStudentCode] = result;
+    const manual = result.ultimaModificacion === "docente_manual";
+    if (exam?.assignmentId && !manual) {
+      if (!state.grades[currentStudentCode]) state.grades[currentStudentCode] = {};
+      state.grades[currentStudentCode][exam.assignmentId] = result.nota;
+    }
+  });
+  if (typeof renderStudentExams === "function") renderStudentExams();
+  if (typeof renderStudentReaders === "function") renderStudentReaders();
+  if (typeof renderStudentOnlineWorkbook === "function") renderStudentOnlineWorkbook();
+  return rows;
+};
+
+window.jvSyncTeacherExamAttempts = async function () {
+  const data = await invocarServicioIntentos({ action: "teacher_list" });
+  const rows = data.attempts || [];
+  const grouped = new Map();
+  rows.forEach(row => {
+    if (row.status !== "submitted") return;
+    const key = row.exam_id + "::" + row.student_code;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(row);
+  });
+  if (!state.examResults) state.examResults = {};
+  if (!state.grades) state.grades = {};
+  grouped.forEach((items) => {
+    items.sort((a, b) => a.attempt_number - b.attempt_number);
+    const first = items[0];
+    const exam = (state.exams || []).find(item => item.id === first.exam_id);
+    const result = reconstruirResultadoIntentos(items, first.exam_id, first.student_code);
+    if (!result) return;
+    if (!state.examResults[first.exam_id]) state.examResults[first.exam_id] = {};
+    state.examResults[first.exam_id][first.student_code] = result;
+    if (exam?.assignmentId && result.ultimaModificacion !== "docente_manual") {
+      if (!state.grades[first.student_code]) state.grades[first.student_code] = {};
+      state.grades[first.student_code][exam.assignmentId] = result.nota;
+    }
+  });
+  if (typeof refreshTeacherView === "function") refreshTeacherView();
+  return rows;
+};
+
+function subirNube() {
+  if (subidaBorradorEnCurso) return subidaBorradorEnCurso;
   subidaBorradorEnCurso = (async () => {
-    const notificar = (ok) => {
-      window.dispatchEvent(new CustomEvent('jv:borrador-guardado', {
-        detail: { ok }
-      }));
-    };
-
-    if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
-      return false;
-    }
-
-    if (!supabaseStateReady) {
-      console.warn('⛔ Borrador no enviado: Supabase no está confirmado.');
-      notificar(false);
-      return false;
-    }
-
-    if (typeof window.saveStateRaw !== 'function') {
-      console.error('⛔ No existe saveStateRaw para guardar el borrador.');
-      notificar(false);
-      return false;
-    }
-
+    const notificar = ok => window.dispatchEvent(new CustomEvent("jv:borrador-guardado", { detail: { ok } }));
     try {
-      const resultado = await window.saveStateRaw(state);
-
-      if (resultado !== true) {
-        throw new Error('Supabase no confirmó el guardado del borrador.');
+      while (revisionGuardada < revisionBorrador) {
+        if (!testActual || !currentStudentCode) return false;
+        const examId = testActual.id;
+        const code = currentStudentCode;
+        const draft = state.examDrafts?.[examId]?.[code];
+        if (!draft) return false;
+        const revisionEnviada = revisionBorrador;
+        let errorFinal = null;
+        for (let intento = 0; intento < 3; intento++) {
+          try {
+            await invocarServicioIntentos({
+              action: "save",
+              examId,
+              attemptNumber: Number(draft.intento || obtenerSiguienteIntento(examId)),
+              answers: draft.answers || {}
+            });
+            errorFinal = null;
+            break;
+          } catch (error) {
+            errorFinal = error;
+            if (intento < 2) await new Promise(resolve => setTimeout(resolve, 700 * (intento + 1)));
+          }
+        }
+        if (errorFinal) throw errorFinal;
+        revisionGuardada = revisionEnviada;
       }
-
-      console.log('☁️ Borrador confirmado en Supabase.');
       notificar(true);
       return true;
-
     } catch (error) {
-      console.error('⛔ Error al guardar el borrador en Supabase:', error);
+      console.error("⛔ No se pudo guardar el intento independiente:", error);
       notificar(false);
       return false;
     }
   })();
-
-    const tareaFinalizada = subidaBorradorEnCurso.finally(() => {
+  const tareaFinalizada = subidaBorradorEnCurso.finally(() => {
     subidaBorradorEnCurso = null;
+    if (revisionGuardada < revisionBorrador && document.visibilityState !== "hidden") {
+      clearTimeout(timerNube);
+      timerNube = setTimeout(() => { timerNube = null; subirNube(); }, 2500);
+    }
   });
-
   subidaBorradorEnCurso = tareaFinalizada;
   return tareaFinalizada;
 }
 
-    function guardarBorrador() {
+function guardarBorrador() {
   if (document.getElementById('runnerFormA')?.dataset.enviando === '1') {
     return;
   }
@@ -30195,6 +30373,8 @@ if (!state.examDrafts[testActual.id]) {
 }
 
 state.examDrafts[testActual.id][currentStudentCode] = d;
+    try { localStorage.setItem(KEY(currentStudentCode, testActual.id), JSON.stringify(d)); } catch (e) {}
+    revisionBorrador++;
     clearTimeout(timerNube);
 
 timerNube = setTimeout(() => {
@@ -30219,8 +30399,20 @@ timerNube = setTimeout(() => {
       const cont = document.getElementById('runnerPreguntasA');
       if (!cont) return r;
 
-      // Restaurar respuestas
+      // Restaurar respuestas locales o recuperadas desde Supabase.
       const b = leerBorrador(examId);
+      const borradorInicial = b || {
+        answers: {},
+        intento: obtenerSiguienteIntento(examId),
+        updatedAt: Date.now()
+      };
+      if (!state.examDrafts) state.examDrafts = {};
+      if (!state.examDrafts[examId]) state.examDrafts[examId] = {};
+      state.examDrafts[examId][currentStudentCode] = borradorInicial;
+      try { localStorage.setItem(KEY(currentStudentCode, examId), JSON.stringify(borradorInicial)); } catch (e) {}
+      revisionBorrador++;
+      clearTimeout(timerNube);
+      timerNube = setTimeout(() => { timerNube = null; subirNube(); }, 0);
       let restauradas = 0;
       if (b && b.answers) {
         Object.keys(b.answers).forEach(i => {
@@ -30254,9 +30446,10 @@ timerNube = setTimeout(() => {
   // dentro del guardado atómico del envío del examen.
 
   // Subir a la nube si el alumno cierra o cambia de pestaña
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && timerNube) {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && (timerNube || revisionGuardada < revisionBorrador)) {
       clearTimeout(timerNube);
+      timerNube = null;
       subirNube();
     }
   });
