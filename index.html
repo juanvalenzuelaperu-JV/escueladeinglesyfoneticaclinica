@@ -6210,7 +6210,7 @@ const exams = (state.exams || []).filter(ex => {
     const completado = !!result;
     const maxIntentos = ex.intentosPermitidos || 1;
     const realizados = result?.intentos || (completado ? 1 : 0);
-    const puedeReintentar = completado && realizados < maxIntentos;
+    const puedeReintentar = completado && realizados < maxIntentos && (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
 
 // Historial de notas originales obtenidas por el alumno.
 const historialIntentos = Array.isArray(result?.historial)
@@ -6281,6 +6281,19 @@ ${historialHtml}
   );
 }
 
+function jvPuedeRealizarSegundoIntento(result) {
+  if (!result) return false;
+  const realizados = Number(result.intentos) || 1;
+  if (realizados !== 1) return false;
+  const primerIntento = Array.isArray(result.historial) ? result.historial[0] : null;
+  const fechaFin = primerIntento?.horaFinOficial || result.horaFinOficial || null;
+  if (!fechaFin) return false;
+  const finMs = new Date(fechaFin).getTime();
+  if (!Number.isFinite(finMs)) return false;
+  const ahoraMs = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : Date.now();
+  return ahoraMs >= finMs && ahoraMs - finMs < 24 * 60 * 60 * 1000;
+}
+
  function iniciarExamen(examId) {
   const exam = state.exams.find(e => e.id === examId); if (!exam) return;
 
@@ -6319,6 +6332,10 @@ if (!result && exam.assignmentId) {
 
 const realizados = result?.intentos || (result ? 1 : 0);
 const maxIntentos = Number(exam.intentosPermitidos) || 1;
+    if (realizados === 1 && maxIntentos > 1 && !jvPuedeRealizarSegundoIntento(result)) {
+      alert('⏰ El plazo para el segundo intento ha vencido. Solo está disponible durante las primeras 24 horas después de completar el primer intento.');
+      return;
+    }
     if (realizados >= maxIntentos) {
       alert(`🔒 Ya has usado tus ${maxIntentos} intento(s).\nNo puedes volver a rendir este examen.`);
       return;
@@ -22548,7 +22565,7 @@ function renderStudentOnlineWorkbook() {
     const completado = !!result;
     const maxIntentos = ex.intentosPermitidos || 1;
     const realizados = result?.intentos || (completado ? 1 : 0);
-    const puedeReintentar = completado && realizados < maxIntentos;
+    const puedeReintentar = completado && realizados < maxIntentos && (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
     const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
 
     if (completado) { completados++; suma += Number(result.nota); conNota++; }
@@ -22774,7 +22791,7 @@ function renderStudentReaders() {
     const result = state.examResults?.[ex.id]?.[currentStudentCode];
     const maxIntentos = ex.intentosPermitidos || 1;
     const realizados = result?.intentos || (result ? 1 : 0);
-    const puedeReintentar = result && realizados < maxIntentos;
+    const puedeReintentar = result && realizados < maxIntentos && (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
     const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
 
     let acciones = "";
