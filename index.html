@@ -7254,21 +7254,6 @@ if (testActual.assignmentId) {
     );
   }
 });
-ove("bloqueada"));
-
-    document.getElementById("testResultadoA")?.classList.remove("visible");
-
-    form.dataset.enviando = '0';
-
-    console.error('⛔ No se pudo confirmar el envío del examen:', error);
-   form.dispatchEvent(new Event('jv:examen-error'));
-
-    alert(
-      'No se pudo confirmar el envío en Supabase. ' +
-      'Tus respuestas se conservan para que puedas intentarlo nuevamente.'
-    );
-  }
-});
 document.getElementById("btnVolverTestsA").addEventListener("click", () => {
 
   // Liberar el formulario para un posible segundo intento.
