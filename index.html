@@ -25592,10 +25592,10 @@ evaluacionesCriterio.forEach(ev => {
         <div class="timeline-card">
           <div class="timeline-header">
             <div class="timeline-title">${icono} ${c.nombre}</div>
-            <div class="timeline-nota ${notaClass}">${p !== null ? p.toFixed(2) : '—'} / 20</div>
+            <div class="timeline-nota" style="color:${notaColor};">${p !== null ? p.toFixed(2) : '—'} / 20</div>
           </div>
           <div class="progress-wrap">
-            <div class="progress-bar ${barClass}" style="width:${pct}%;"></div>
+            <div class="progress-bar" style="width:${pct}%;background-color:${notaColor};"></div>
           </div>
           <div class="timeline-msg">${mensaje}</div>
           <details style="margin-top:10px;">
@@ -26103,6 +26103,26 @@ document.addEventListener('jv:examen-confirmado', function () {
       try { window.renderStudentCalificaciones(); } catch(e){}
     }
   }, 60000);
+
+  // Actualización en tiempo real cuando Registro Docente guarda el estado oficial.
+  // El renderizador vuelve a leer las notas desde Supabase antes de dibujar.
+  if (typeof supabase !== 'undefined' && supabase && !window._rutaAprendizajeRealtime) {
+    window._rutaAprendizajeRealtime = supabase
+      .channel('ruta-aprendizaje-notas-oficiales')
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'app_state',
+        filter: 'id=eq.main'
+      }, () => {
+        if (typeof currentStudentCode !== 'undefined' && currentStudentCode) {
+          window.renderStudentCalificaciones();
+        }
+      })
+      .subscribe((status) => {
+        console.log('🔔 Sincronización en vivo de Ruta de Aprendizaje:', status);
+      });
+  }
 
   console.log('✅ Fix v6 listo');
 })();
@@ -27664,13 +27684,28 @@ if (exam) {
       if (p !== null) { suma += p; criteriosEvaluados++; }
       const pct = Math.round((conNota.length / evals.length) * 100);
 
-      let colorClass = 'pending', notaClass = '', barClass = '', icono = '⏳';
+      let colorClass = 'pending', icono = '⏳';
+      let notaColor = '#9ca3af';
       let mensaje = `Tienes ${evals.length} evaluación(es) pendiente(s).`;
 
+      // Escala institucional sobre 20: barra y nota comparten exactamente el mismo color.
       if (p !== null) {
-        if (p >= 14) { colorClass='completado'; notaClass='verde'; barClass='verde'; icono='🟢'; mensaje=`¡Buen trabajo! ${conNota.length} de ${evals.length} aprobadas.`; }
-        else if (p >= 11) { colorClass='curso'; notaClass='amarillo'; barClass='amarillo'; icono='🟠'; mensaje=`En riesgo. ${conNota.length} de ${evals.length} completadas.`; }
-        else { colorClass='riesgo'; notaClass='rojo'; barClass='rojo'; icono='🔴'; mensaje=`¡Punto crítico! Solo ${conNota.length} de ${evals.length}.`; }
+        if (p <= 10) {
+          notaColor = '#DC4545'; colorClass = 'riesgo'; icono = '🔴';
+          mensaje = `Por reforzar. ${conNota.length} de ${evals.length} completadas.`;
+        } else if (p <= 13) {
+          notaColor = '#F28C28'; colorClass = 'curso'; icono = '🟠';
+          mensaje = `En proceso. ${conNota.length} de ${evals.length} completadas.`;
+        } else if (p <= 16) {
+          notaColor = '#E5B93F'; colorClass = 'completado'; icono = '🟡';
+          mensaje = `Buen rendimiento. ${conNota.length} de ${evals.length} completadas.`;
+        } else if (p <= 18) {
+          notaColor = '#259F9A'; colorClass = 'completado'; icono = '🟢';
+          mensaje = `Muy buen rendimiento. ${conNota.length} de ${evals.length} completadas.`;
+        } else {
+          notaColor = '#279B54'; colorClass = 'completado'; icono = '🟢';
+          mensaje = `Excelente. ${conNota.length} de ${evals.length} completadas.`;
+        }
       }
 
       const filas = evals.map(n => {
