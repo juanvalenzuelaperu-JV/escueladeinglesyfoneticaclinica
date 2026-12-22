@@ -14650,6 +14650,7 @@ document.getElementById('btnGuardarRegistroNotas')?.addEventListener('click', ()
         id: asgId, grupoId: gid, criterio,
         nombre: col.nombre || (criterio + ' · ' + fecha),
         fechaInicio: fecha, fechaFin: fecha,
+        calendarEventId: col.id || null,
         teacherCode: currentTeacherCode, createdBy: 'calendarizacion'
       });
     }
@@ -14921,10 +14922,21 @@ function notasCritNormalizado(tipo) {
 }
 function notasAsgId(gid, col, i) {
   const crit = notasCritNormalizado(col.tipo);
-  // compatibilidad con IDs antiguos ya guardados
+  const asignaciones = Array.isArray(state.assignments) ? state.assignments : [];
+  const vinculada = asignaciones.find(a =>
+    a.grupoId === gid && a.calendarEventId === col.id &&
+    a.createdBy === 'calendarizacion'
+  ) || asignaciones.find(a =>
+    a.grupoId === gid && a.calendarEventId === col.id
+  );
+  if (vinculada) return vinculada.id;
+
   const legacy = `asg_${gid}_${col.fecha}_${crit}_${i}`;
-  if ((state.assignments || []).some(a => a.id === legacy)) return legacy;
-  return `asg_${gid}_${col.id || (col.fecha + '_' + crit + '_' + i)}`;
+  const legacyExistente = asignaciones.find(a => a.id === legacy);
+  if (legacyExistente) return legacyExistente.id;
+
+  const eventKey = String(col.id || (col.fecha + '_' + crit + '_' + i)).replace(/^cev_/, '');
+  return `asg_cal_${eventKey}`;
 }
 function notasGrupoTieneGuardado(gid) {
   const g = (state.groups || []).find(x => x.id === gid);
@@ -24664,15 +24676,29 @@ readerText: tipoExamen === 'readers' ? readerText : null,
       state.calendarEvents[fecha] = unique;
     });
 
-    // Limpiar asignaciones (evaluaciones) duplicadas
+    // Limpiar asignaciones duplicadas sin poner en riesgo sus calificaciones.
+    function asignacionTieneDatos(a) {
+      if (!a?.id) return false;
+      const tieneNotas = Object.values(state.grades || {}).some(registro =>
+        registro && Object.prototype.hasOwnProperty.call(registro, a.id) &&
+        registro[a.id] !== undefined && registro[a.id] !== null && registro[a.id] !== ''
+      );
+      const vinculadaAExamen = (state.exams || []).some(ex => ex.assignmentId === a.id);
+      return tieneNotas || vinculadaAExamen;
+    }
+
     if (Array.isArray(state.assignments)) {
-      const seen = new Set();
+      const seen = new Map();
       const unique = [];
       state.assignments.forEach(a => {
         const key = `${a.grupoId || 'global'}|${a.criterio}|${a.nombre}|${a.fechaInicio}`;
-        if (!seen.has(key)) {
-          seen.add(key);
+        const anterior = seen.get(key);
+        if (!anterior) {
+          seen.set(key, a);
           unique.push(a);
+        } else if (asignacionTieneDatos(anterior) || asignacionTieneDatos(a)) {
+          unique.push(a);
+          console.warn('🛡️ Duplicado conservado por contener datos:', anterior.id, a.id);
         } else {
           cambios++;
         }
@@ -24707,12 +24733,23 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
   // ─── 2. Helpers para deduplicar en tiempo real ───
   function deduplicarAsignaciones(asgs) {
-    const seen = new Set();
+    const seen = new Map();
     return asgs.filter(a => {
       const key = `${a.grupoId || 'global'}|${a.criterio}|${a.nombre}|${a.fechaInicio}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
+      const anterior = seen.get(key);
+      if (!anterior) {
+        seen.set(key, a);
+        return true;
+      }
+      const tieneDatos = x => {
+        if (!x?.id) return false;
+        const tieneNotas = Object.values(state.grades || {}).some(registro =>
+          registro && Object.prototype.hasOwnProperty.call(registro, x.id) &&
+          registro[x.id] !== undefined && registro[x.id] !== null && registro[x.id] !== ''
+        );
+        return tieneNotas || (state.exams || []).some(ex => ex.assignmentId === x.id);
+      };
+      return tieneDatos(anterior) || tieneDatos(a);
     });
   }
 
