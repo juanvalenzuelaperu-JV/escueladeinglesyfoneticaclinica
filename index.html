@@ -5301,7 +5301,10 @@ document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
 /* ============================================================
    LOGIN / LOGOUT
    ============================================================ */
-function loginStudent(code) {
+function loginStudent(code, options = {}) {
+  // El acceso directo desde Coordinación es solo de visualización:
+  // no representa una sesión autenticada del alumno ni puede rendir exámenes.
+  window.jvAdminStudentPreview = options.adminPreview === true;
   currentStudentCode = code; currentStudent = state.students[code];
   currentTeacherCode = null; currentTeacher = null; adminLoggedIn = false;
   document.getElementById("portalCards").style.display = "none";
@@ -5313,18 +5316,23 @@ function loginStudent(code) {
   document.getElementById("dashAvatarA").textContent = currentStudent.nombre.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   renderStudentGroups(); refreshStudentView();
   document.getElementById("relojA").textContent = horaActual();
-  window.jvExamAttemptsReady = false;
-  if (typeof window.jvSyncExamAttempts === "function") {
-    setTimeout(async () => {
-      try {
-        await window.jvSyncExamAttempts();
-        window.jvExamAttemptsReady = true;
-      } catch (err) {
-        window.jvExamAttemptsReady = false;
-        console.error("No se pudo recuperar el historial de intentos:", err);
-        alert("No pudimos verificar tus intentos guardados. Cierra sesión e inténtalo nuevamente antes de iniciar una evaluación.");
-      }
-    }, 0);
+  if (window.jvAdminStudentPreview) {
+    // La vista administrativa no consulta ni modifica el historial de intentos.
+    window.jvExamAttemptsReady = true;
+  } else {
+    window.jvExamAttemptsReady = false;
+    if (typeof window.jvSyncExamAttempts === "function") {
+      setTimeout(async () => {
+        try {
+          await window.jvSyncExamAttempts();
+          window.jvExamAttemptsReady = true;
+        } catch (err) {
+          window.jvExamAttemptsReady = false;
+          console.error("No se pudo recuperar el historial de intentos:", err);
+          alert("No pudimos verificar tus intentos guardados. Cierra sesión e inténtalo nuevamente antes de iniciar una evaluación.");
+        }
+      }, 0);
+    }
   }
 }
 function renderStudentGroups() {
@@ -5502,7 +5510,7 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 
@@ -12318,7 +12326,7 @@ document.getElementById('btnAdmEntrarAlumno')?.addEventListener('click', () => {
   const code = document.getElementById('admAccesoAlumnoSelect')?.value;
   if (!code || !state.students[code]) { alert('Selecciona un alumno válido.'); return; }
   history.pushState({ portal: 'alumno', fromAdmin: true }, '', '#alumno');
-  loginStudent(code);
+  loginStudent(code, { adminPreview: true });
 });
 
 document.getElementById('btnPreviewRC')?.addEventListener('click', () => {
@@ -30454,6 +30462,10 @@ timerNube = setTimeout(() => {
   const _orig = window.iniciarExamen;
   if (typeof _orig === 'function') {
     window.iniciarExamen = function (examId) {
+      if (currentStudentCode && window.jvAdminStudentPreview === true) {
+        alert("Estás en una vista administrativa de solo lectura. Para rendir el examen, el alumno debe ingresar con su propio usuario y contraseña.");
+        return;
+      }
       if (currentStudentCode && window.jvExamAttemptsReady === false) {
         alert("Estamos recuperando tu historial de evaluaciones. Espera unos segundos y vuelve a intentarlo.");
         return;
