@@ -37787,7 +37787,10 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     saveClone.type = 'button';
     saveClone.dataset.jvScoreWriter = '1';
     save.parentNode.replaceChild(saveClone, save);
-    saveClone.addEventListener('click', async () => {
+    saveClone.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
       const gid = $('dNotasGrupo')?.value;
       const baseline = window.__jvTeacherScoreBaseline;
       if (!gid || !baseline || baseline.groupId !== gid) {
