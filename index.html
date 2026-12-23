@@ -4495,46 +4495,96 @@ async function saveStateRaw(s) {
   }
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-  } catch (e) {
-    memoriaFallback = s;
-  }
-
-  try {
-    const jsonStr = JSON.stringify(s);
-    const sizeMB = jsonStr.length / (1024 * 1024);
-
-    if (sizeMB > 5) {
-      console.warn("⚠️ Estado grande:", sizeMB.toFixed(2), "MB");
+    const sb = window.supabase;
+    if (!sb || typeof sb.from !== 'function') {
+      throw new Error('Cliente Supabase no inicializado.');
     }
 
+    // Leer la versión oficial y proteger los resultados de Final Exam frente
+    // a pestañas antiguas que todavía tengan una copia anterior del estado.
+    const { data: remoteRow, error: readError } = await sb
+      .from('app_state')
+      .select('data, updated_at')
+      .eq('id', 'main')
+      .single();
+    if (readError || !remoteRow?.data) {
+      throw readError || new Error('No se pudo leer la versión oficial de app_state.');
+    }
+
+    const remote = typeof remoteRow.data === 'string'
+      ? JSON.parse(remoteRow.data)
+      : remoteRow.data;
+    const payload = JSON.parse(JSON.stringify(s));
+    if (!payload.examResults) payload.examResults = {};
+    if (!payload.grades) payload.grades = {};
+
+    (remote.exams || [])
+      .filter(ex => ex && ex.tipoExamen === 'final_exam')
+      .forEach(ex => {
+        const remoteResults = remote.examResults?.[ex.id] || {};
+        Object.entries(remoteResults).forEach(([studentCode, remoteResult]) => {
+          if (!remoteResult || typeof remoteResult !== 'object') return;
+          const localResult = payload.examResults?.[ex.id]?.[studentCode];
+          let selectedResult = remoteResult;
+
+          // Una edición manual local tiene prioridad; en cualquier otro caso,
+          // una nota oficial ya guardada en Supabase prevalece sobre una copia vieja.
+          if (localResult?.ultimaModificacion === 'docente_manual') {
+            selectedResult = localResult;
+          } else if (
+            localResult &&
+            localResult.ultimaModificacion !== 'docente_manual' &&
+            Date.parse(localResult.horaFinOficial || localResult.fecha || '') >
+              Date.parse(remoteResult.horaFinOficial || remoteResult.fecha || '')
+          ) {
+            selectedResult = localResult;
+          }
+
+          if (!payload.examResults[ex.id]) payload.examResults[ex.id] = {};
+          payload.examResults[ex.id][studentCode] = selectedResult;
+          if (ex.assignmentId && selectedResult.nota !== undefined && selectedResult.nota !== null) {
+            if (!payload.grades[studentCode]) payload.grades[studentCode] = {};
+            payload.grades[studentCode][ex.assignmentId] = selectedResult.nota;
+          }
+        });
+      });
+
+    const jsonStr = JSON.stringify(payload);
+    const sizeMB = jsonStr.length / (1024 * 1024);
+    if (sizeMB > 5) console.warn("⚠️ Estado grande:", sizeMB.toFixed(2), "MB");
     if (sizeMB > 20) {
       console.error("❌ Estado >20MB, no se guardará en Supabase.");
       return false;
     }
 
-    const sb = window.supabase;
+    // Comparar updated_at evita que una pestaña atrasada sobrescriba
+    // cambios que otra cuenta haya guardado después de nuestra lectura.
+    const { data: saved, error: saveError } = await sb
+      .from('app_state')
+      .update({
+        data: payload,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', 'main')
+      .eq('updated_at', remoteRow.updated_at)
+      .select('id')
+      .maybeSingle();
 
-    if (!sb || typeof sb.from !== 'function') {
-      throw new Error('Cliente Supabase no inicializado.');
+    if (saveError) throw saveError;
+    if (!saved || saved.id !== 'main') {
+      console.warn('⚠️ Guardado cancelado: app_state cambió en otra sesión. Recarga los datos antes de volver a guardar.');
+      return false;
     }
 
-    const { error } = await sb
-      .from('app_state')
-      .upsert({
-        id: 'main',
-        data: s,
-        updated_at: new Date().toISOString()
-      });
+    // Mantener la memoria activa y la copia local alineadas con lo guardado.
+    Object.assign(s, payload);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+      memoriaFallback = payload;
+    }
 
-    if (error) throw error;
-
-    console.log(
-      "☁️ Estado guardado en Supabase (" +
-      sizeMB.toFixed(2) +
-      " MB)"
-    );
-
+    console.log("☁️ Estado guardado en Supabase (" + sizeMB.toFixed(2) + " MB)");
     return true;
 
   } catch (e) {
