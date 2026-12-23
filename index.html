@@ -37735,7 +37735,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     const cells = {};
     document.querySelectorAll('#dNotasBody input[type="number"][data-notas-st][data-notas-cl]').forEach(input => {
       const colIndex = Number(input.dataset.notasCl);
-      const col = window.notasCalColumns?.[colIndex - 1];
+      const col = notasCalColumns?.[colIndex - 1];
       if (!col || !col.id) return;
       const assignmentId = typeof window.notasAsgId === 'function'
         ? window.notasAsgId(gid, col, colIndex)
@@ -37768,12 +37768,12 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     edit.parentNode.replaceChild(editClone, edit);
     editClone.addEventListener('click', () => {
       const gid = $('dNotasGrupo')?.value;
-      if (!gid || !Array.isArray(window.notasCalColumns) || !window.notasCalColumns.length) {
+      if (!gid || !Array.isArray(notasCalColumns) || !notasCalColumns.length) {
         alert('Selecciona un grupo con evaluaciones calendarizadas.');
         return;
       }
       captureBaseline(gid);
-      window.notasEditMode = true;
+      notasEditMode = true;
       document.querySelectorAll('#dNotasBody input[type="number"]').forEach(input => { input.disabled = false; });
       const saveButton = $('btnGuardarRegistroNotas');
       if (saveButton) {
@@ -37800,7 +37800,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       try {
         document.querySelectorAll('#dNotasBody input[type="number"][data-notas-st][data-notas-cl]').forEach(input => {
           const colIndex = Number(input.dataset.notasCl);
-          const col = window.notasCalColumns?.[colIndex - 1];
+          const col = notasCalColumns?.[colIndex - 1];
           if (!col || !col.id) throw new Error('Una evaluación no tiene identificador de Calendarización. No se guardó ningún cambio.');
           const assignmentId = typeof window.notasAsgId === 'function'
             ? window.notasAsgId(gid, col, colIndex)
@@ -37862,7 +37862,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
         const fresh = await window.loadState();
         if (!fresh) throw new Error('La operación se guardó, pero no se pudo volver a leer el estado oficial. Actualiza el portal antes de continuar.');
         state = fresh;
-        window.notasEditMode = false;
+        notasEditMode = false;
         window.__jvTeacherScoreBaseline = null;
         if (typeof window.loadNotasFromCalendar === 'function') window.loadNotasFromCalendar();
         else if (typeof window.buildNotasTableFromCalendar === 'function') window.buildNotasTableFromCalendar();
