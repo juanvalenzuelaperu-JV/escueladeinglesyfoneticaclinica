@@ -5228,6 +5228,11 @@ async function iniciarSesionPortalSeguro(role, code, password) {
     refresh_token: data.session.refresh_token
   });
   if (sessionError) throw new Error("No se pudo establecer la sesión segura.");
+
+  // Mantener el access token recién emitido en memoria para la primera
+  // sincronización inmediata tras el login, sin depender de que el storage
+  // del navegador termine de hidratarse en ese mismo instante.
+  window.jvExamAccessToken = data.session.access_token;
   return data;
 }
 
@@ -5497,8 +5502,8 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 
 /* ============================================================
@@ -30190,10 +30195,18 @@ async function invocarServicioIntentos(payload) {
   if (!cliente) throw new Error("No existe el cliente seguro de evaluaciones.");
 
   // Leer la sesión autenticada del alumno/docente desde el cliente aislado.
-  const { data: sessionData, error: sessionError } = await cliente.auth.getSession();
-  const accessToken = sessionData?.session?.access_token;
-  if (sessionError || !accessToken) {
-    throw new Error("Tu sesión segura no está disponible. Cierra sesión e ingresa nuevamente.");
+  let accessToken = "";
+  try {
+    const { data: sessionData } = await cliente.auth.getSession();
+    accessToken = sessionData?.session?.access_token || "";
+  } catch (sessionError) {
+    console.warn("No se pudo leer la sesión persistida; se usará el token recién autenticado.", sessionError);
+  }
+  // El token recibido directamente de portal-auth permite sincronizar
+  // inmediatamente después del login aunque el storage aún no esté listo.
+  accessToken = accessToken || window.jvExamAccessToken || "";
+  if (!accessToken) {
+    throw new Error("No se encontró una sesión autenticada para recuperar tus intentos. Cierra sesión e ingresa nuevamente.");
   }
 
   // Usar fetch directo para evitar que el cliente Functions sustituya
