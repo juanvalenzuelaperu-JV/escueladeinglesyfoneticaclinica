@@ -24871,31 +24871,37 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   console.log("🔗 Iniciando Puente de Sincronización de Notas...");
 
   // ─── Helper: Encontrar el examen que corresponde a una columna de la libreta ───
-  function getExamForColumn(gid, col) {
-  if (!gid || !col || !col.id) return null;
+  function getExamForColumn(gid, col, idx) {
+  if (!gid || !col) return null;
 
   const examenes = (state.exams || []).filter(ex =>
     ex.grupoId === gid
   );
 
-  // 1. Coincidencia exacta del evento.
-  const porEvento = examenes.find(ex =>
-    ex.calendarEventId === col.id
+  // Primero relacionar la columna con la asignación que realmente usa
+  // el Registro Docente. Esto evita depender de que todos los módulos
+  // hayan conservado exactamente el mismo identificador de evento.
+  const assignmentId = typeof notasAsgId === "function"
+    ? notasAsgId(gid, col, idx)
+    : null;
+  const porAsignacionId = examenes.find(ex =>
+    ex.assignmentId && assignmentId && ex.assignmentId === assignmentId
   );
+  if (porAsignacionId) return porAsignacionId;
 
+  // Compatibilidad con los vínculos directos ya existentes.
+  const porEvento = examenes.find(ex =>
+    ex.calendarEventId && col.id && ex.calendarEventId === col.id
+  );
   if (porEvento) return porEvento;
 
-  // 2. Coincidencia exacta mediante la asignación.
-  const porAsignacion = examenes.find(ex => {
-    if (!ex.assignmentId) return false;
-
-    return (state.assignments || []).some(a =>
+  const porAsignacion = examenes.find(ex =>
+    ex.assignmentId && (state.assignments || []).some(a =>
       a.id === ex.assignmentId &&
       a.grupoId === gid &&
       a.calendarEventId === col.id
-    );
-  });
-
+    )
+  );
   return porAsignacion || null;
 }
 
@@ -24916,16 +24922,21 @@ readerText: tipoExamen === 'readers' ? readerText : null,
       // 2. Recorremos las columnas dibujadas para inyectar notas de exámenes
       (typeof notasCalColumns !== 'undefined' ? notasCalColumns : []).forEach((col, i) => {
         const idx = i + 1;
-        const exam = getExamForColumn(gid, col);
-        
-        if (exam) {
+        const exam = getExamForColumn(gid, col, idx);
+        const assignmentId = exam?.assignmentId || (typeof notasAsgId === "function" ? notasAsgId(gid, col, idx) : null);
+
+        if (exam || assignmentId) {
           codes.forEach(c => {
-            const res = state.examResults?.[exam.id]?.[c];
+            const res = exam ? state.examResults?.[exam.id]?.[c] : null;
+            const grade = res?.nota !== undefined && res?.nota !== null
+              ? res.nota
+              : (assignmentId ? state.grades?.[c]?.[assignmentId] : undefined);
             const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
-            
-            // Si el alumno ya rindió el examen y el input del docente está vacío
-            if (res && res.nota !== undefined && input && (!input.value || input.value === '')) {
-             input.value = res.nota;
+
+            // Mostrar el resultado recuperado del historial seguro del examen
+            // o la nota ya incorporada al registro general del alumno.
+            if (grade !== undefined && grade !== null && input && (!input.value || input.value === '')) {
+             input.value = grade;
              input.style.background = '#eff6ff';
              input.style.borderColor = '#3b82f6';
              input.style.color = '#1d4ed8';
@@ -24934,7 +24945,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
               // 🆕 Guardamos también en las notas generales por debajo, para que el promedio general lo detecte de inmediato
               if (!state.grades[c]) state.grades[c] = {};
-              state.grades[c][notasAsgId(gid, col, idx)] = res.nota;
+              state.grades[c][notasAsgId(gid, col, idx)] = grade;
             }
           });
         }
@@ -30374,6 +30385,22 @@ window.jvSyncTeacherExamAttempts = async function () {
     }
   });
   if (typeof refreshTeacherView === "function") refreshTeacherView();
+
+  // Si el docente ya tenía abierto el Registro de Notas mientras se
+  // recuperaban los intentos, volver a dibujar la tabla con los resultados
+  // recién recibidos. refreshTeacherView() no reconstruye esta tabla.
+  const grupoNotas = document.getElementById("dNotasGrupo");
+  if (
+    grupoNotas?.value &&
+    typeof notasCalColumns !== "undefined" &&
+    Array.isArray(notasCalColumns) &&
+    notasCalColumns.length &&
+    typeof buildNotasTableFromCalendar === "function"
+  ) {
+    buildNotasTableFromCalendar();
+    if (typeof notasSyncBotones === "function") notasSyncBotones();
+    if (typeof actualizarBotonDescargaNotasExcel === "function") actualizarBotonDescargaNotasExcel();
+  }
   return rows;
 };
 
