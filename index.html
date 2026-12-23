@@ -37731,6 +37731,17 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     return 'jv-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   };
 
+  // Bloquea el controlador histórico durante los milisegundos previos
+  // a instalar el nuevo guardado; nunca debe ejecutarse en paralelo.
+  document.addEventListener('click', ev => {
+    const target = ev.target?.closest?.('#btnGuardarRegistroNotas');
+    if (!target || target.dataset.jvScoreWriter === '1') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    alert('El guardado seguro se está preparando. Espera un momento y vuelve a pulsar Guardar.');
+  }, true);
+
   function captureBaseline(gid) {
     const cells = {};
     document.querySelectorAll('#dNotasBody input[type="number"][data-notas-st][data-notas-cl]').forEach(input => {
@@ -37896,7 +37907,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     console.log('✅ Guardado de notas docentes conectado a teacher_student_score_attempts.');
   }
 
-  setTimeout(install, 4200);
+  setTimeout(install, 3300);
 })();
 </script>
 
