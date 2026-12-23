@@ -37844,6 +37844,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       }
 
       const originalText = saveClone.textContent;
+      let savedConfirmed = false;
       saveClone.disabled = true;
       saveClone.textContent = '⏳ Guardando de forma segura…';
       try {
@@ -37858,6 +37859,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
           const message = data?.error || error?.message || 'Supabase no confirmó las calificaciones.';
           throw new Error(message);
         }
+        savedConfirmed = true;
 
         const fresh = await window.loadState();
         if (!fresh) throw new Error('La operación se guardó, pero no se pudo volver a leer el estado oficial. Actualiza el portal antes de continuar.');
@@ -37877,7 +37879,11 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
         alert('✅ ' + changes.length + ' cambio(s) confirmado(s) en Supabase.');
       } catch (error) {
         console.error('Error en guardado seguro de calificaciones:', error);
-        alert('❌ No se confirmó el guardado. Tus cambios siguen visibles en la tabla para que puedas reintentarlo.\n\n' + (error.message || error));
+        if (savedConfirmed) {
+          alert('⚠️ Supabase confirmó el guardado, pero no se pudo actualizar la vista oficial. Recarga el portal para consultar las notas.\n\n' + (error.message || error));
+        } else {
+          alert('❌ No se confirmó el guardado. Tus cambios siguen visibles en la tabla para que puedas reintentarlo.\n\n' + (error.message || error));
+        }
       } finally {
         saveClone.disabled = false;
         saveClone.textContent = originalText;
