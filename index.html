@@ -24935,7 +24935,10 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
             // Mostrar el resultado recuperado del historial seguro del examen
             // o la nota ya incorporada al registro general del alumno.
-            if (grade !== undefined && grade !== null && input && (!input.value || input.value === '')) {
+            if (grade !== undefined && grade !== null && input) {
+             // El resultado recuperado del historial seguro es la fuente oficial.
+             // Debe reemplazar valores antiguos de la celda; las notas manuales
+             // ya están preservadas por reconstruirResultadoIntentos().
              input.value = grade;
              input.style.background = '#eff6ff';
              input.style.borderColor = '#3b82f6';
@@ -24945,7 +24948,8 @@ readerText: tipoExamen === 'readers' ? readerText : null,
 
               // 🆕 Guardamos también en las notas generales por debajo, para que el promedio general lo detecte de inmediato
               if (!state.grades[c]) state.grades[c] = {};
-              state.grades[c][notasAsgId(gid, col, idx)] = grade;
+              const officialAssignmentId = exam?.assignmentId || assignmentId || notasAsgId(gid, col, idx);
+              state.grades[c][officialAssignmentId] = grade;
             }
           });
         }
