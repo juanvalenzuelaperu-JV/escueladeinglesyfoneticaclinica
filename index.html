@@ -30316,10 +30316,13 @@ function reconstruirResultadoIntentos(rows, examId, studentCode) {
 }
 
 window.jvSyncExamAttempts = async function () {
+  // exam_attempts conserva el historial y los borradores, pero las notas
+  // oficiales se leen exclusivamente desde app_state, igual que Readers.
   const data = await invocarServicioIntentos({ action: "list" });
   const rows = data.attempts || [];
+  state = await window.loadState();
   if (!state.examDrafts) state.examDrafts = {};
-  const grouped = new Map();
+
   rows.forEach(row => {
     if (row.status === "in_progress") {
       if (!state.examDrafts[row.exam_id]) state.examDrafts[row.exam_id] = {};
@@ -30334,23 +30337,8 @@ window.jvSyncExamAttempts = async function () {
       if (state.examDrafts[row.exam_id]) delete state.examDrafts[row.exam_id][currentStudentCode];
       try { localStorage.removeItem(KEY(currentStudentCode, row.exam_id)); } catch (e) {}
     }
-    if (!grouped.has(row.exam_id)) grouped.set(row.exam_id, []);
-    grouped.get(row.exam_id).push(row);
   });
-  if (!state.examResults) state.examResults = {};
-  if (!state.grades) state.grades = {};
-  grouped.forEach((items, examId) => {
-    const exam = (state.exams || []).find(item => item.id === examId);
-    const result = reconstruirResultadoIntentos(items, examId, currentStudentCode);
-    if (!result) return;
-    if (!state.examResults[examId]) state.examResults[examId] = {};
-    state.examResults[examId][currentStudentCode] = result;
-    const manual = result.ultimaModificacion === "docente_manual";
-    if (exam?.assignmentId && !manual) {
-      if (!state.grades[currentStudentCode]) state.grades[currentStudentCode] = {};
-      state.grades[currentStudentCode][exam.assignmentId] = result.nota;
-    }
-  });
+
   if (typeof renderStudentExams === "function") renderStudentExams();
   if (typeof renderStudentReaders === "function") renderStudentReaders();
   if (typeof renderStudentOnlineWorkbook === "function") renderStudentOnlineWorkbook();
@@ -30358,35 +30346,11 @@ window.jvSyncExamAttempts = async function () {
 };
 
 window.jvSyncTeacherExamAttempts = async function () {
-  const data = await invocarServicioIntentos({ action: "teacher_list" });
-  const rows = data.attempts || [];
-  const grouped = new Map();
-  rows.forEach(row => {
-    if (row.status !== "submitted") return;
-    const key = row.exam_id + "::" + row.student_code;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
-  });
-  if (!state.examResults) state.examResults = {};
-  if (!state.grades) state.grades = {};
-  grouped.forEach((items) => {
-    items.sort((a, b) => a.attempt_number - b.attempt_number);
-    const first = items[0];
-    const exam = (state.exams || []).find(item => item.id === first.exam_id);
-    const result = reconstruirResultadoIntentos(items, first.exam_id, first.student_code);
-    if (!result) return;
-    if (!state.examResults[first.exam_id]) state.examResults[first.exam_id] = {};
-    state.examResults[first.exam_id][first.student_code] = result;
-    if (exam?.assignmentId && result.ultimaModificacion !== "docente_manual") {
-      if (!state.grades[first.student_code]) state.grades[first.student_code] = {};
-      state.grades[first.student_code][exam.assignmentId] = result.nota;
-    }
-  });
+  // El Registro Docente ya no consulta exam_attempts para mostrar notas.
+  // Recarga el estado oficial de Supabase, donde están las notas como Readers.
+  state = await window.loadState();
   if (typeof refreshTeacherView === "function") refreshTeacherView();
 
-  // Si el docente ya tenía abierto el Registro de Notas mientras se
-  // recuperaban los intentos, volver a dibujar la tabla con los resultados
-  // recién recibidos. refreshTeacherView() no reconstruye esta tabla.
   const grupoNotas = document.getElementById("dNotasGrupo");
   if (
     grupoNotas?.value &&
@@ -30399,7 +30363,7 @@ window.jvSyncTeacherExamAttempts = async function () {
     if (typeof notasSyncBotones === "function") notasSyncBotones();
     if (typeof actualizarBotonDescargaNotasExcel === "function") actualizarBotonDescargaNotasExcel();
   }
-  return rows;
+  return true;
 };
 
 function subirNube() {
