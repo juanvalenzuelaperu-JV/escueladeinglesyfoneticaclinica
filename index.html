@@ -7302,21 +7302,19 @@ if (testActual.assignmentId) {
     }
     try { localStorage.removeItem(`jv_draft_${studentCode}_${examId}`); } catch (e) {}
 
-    // Final Exam: exam_attempts es la única fuente oficial.
-    // No guardar aquí el objeto app_state completo: cada navegador conserva
-    // una copia potencialmente desactualizada y podría sobrescribir notas
-    // de otros alumnos que ya entregaron.
-    const esFinalExamSeguro =
-      testActual.criterio === 'final_exam' ||
-      testActual.tipoExamen === 'final_exam';
+    // Final Exam, Readers y Online Workbook: el servidor ya registró
+    // el intento en exam_attempts y sincronizó la nota en app_state.
+    // Evitar guardar el estado global desde una copia del navegador.
+    const esEvaluacionSegura =
+      ['final_exam', 'readers', 'online_workbook'].includes(testActual.tipoExamen);
 
-    if (!esFinalExamSeguro) {
+    if (!esEvaluacionSegura) {
       const confirmado = await window.saveStateRaw(state);
       if (confirmado !== true) {
         throw new Error('Supabase no confirmó el envío del examen.');
       }
     } else {
-      console.log('✅ Final Exam confirmado exclusivamente en exam_attempts; se omite la escritura global de app_state.');
+      console.log('✅ Evaluación confirmada por el servidor en exam_attempts y app_state; se omite la escritura global del navegador.');
     }
 
     // Solo después de confirmar mostramos el resultado como definitivo.
