@@ -25558,7 +25558,7 @@ evaluacionesCriterio.forEach(ev => {
             const grade = result?.nota !== undefined && result?.nota !== null
               ? result.nota
               : (assignmentId ? state.grades?.[c]?.[assignmentId] : undefined);
-            const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]');
+            const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
 
             // La nota recuperada del intento seguro reemplaza cualquier valor
             // antiguo de la celda. Una corrección manual se conserva en result.nota.
