@@ -30278,6 +30278,9 @@ window.jvEnviarIntentoSeguro = async function ({ examId, attemptNumber }) {
     attemptNumber,
     answers: window.jvObtenerRespuestasActuales()
   });
+  // El servidor ya registró la nota en app_state; cargarla antes de mostrar
+  // el comprobante y volver a la lista de evaluaciones.
+  state = await window.loadState();
   return data.attempt;
 };
 
