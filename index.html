@@ -25512,32 +25512,24 @@ evaluacionesCriterio.forEach(ev => {
   console.log("🌉 Iniciando Puente Definitivo de Sincronización...");
 
   // ─── Helper 1: Encontrar el examen que corresponde a una columna del docente ───
-  function getExamForColumn(gid, col) {
-  if (!gid || !col || !col.id) return null;
+  function getExamForColumn(gid, col, idx) {
+  if (!gid || !col) return null;
 
-  const examenes = (state.exams || []).filter(ex =>
-    ex.grupoId === gid
+  const examenes = (state.exams || []).filter(ex => ex.grupoId === gid);
+
+  // Priorizar la asignación que el propio Registro Docente usa para la columna.
+  const assignmentId = typeof notasAsgId === 'function'
+    ? notasAsgId(gid, col, idx)
+    : null;
+  const porAsignacion = examenes.find(ex =>
+    ex.assignmentId && assignmentId && ex.assignmentId === assignmentId
   );
+  if (porAsignacion) return porAsignacion;
 
-  // 1. Vínculo directo con el evento.
-  const porEvento = examenes.find(ex =>
-    ex.calendarEventId === col.id
-  );
-
-  if (porEvento) return porEvento;
-
-  // 2. Vínculo mediante la asignación exacta.
-  const porAsignacion = examenes.find(ex => {
-    if (!ex.assignmentId) return false;
-
-    return (state.assignments || []).some(a =>
-      a.id === ex.assignmentId &&
-      a.grupoId === gid &&
-      a.calendarEventId === col.id
-    );
-  });
-
-  return porAsignacion || null;
+  // Compatibilidad con el vínculo directo del evento.
+  return examenes.find(ex =>
+    ex.calendarEventId && col.id && ex.calendarEventId === col.id
+  ) || null;
 }
 
   // ─── FASE 1: Docente abre su Registro de Notas (Alumno ➔ Docente) ───
@@ -25556,28 +25548,30 @@ evaluacionesCriterio.forEach(ev => {
       // 2. Recorremos cada columna de la tabla y buscamos si es un examen
       (typeof notasCalColumns !== 'undefined' ? notasCalColumns : []).forEach((col, i) => {
         const idx = i + 1;
-        const exam = getExamForColumn(gid, col);
-        
-        if (exam) {
+        const exam = getExamForColumn(gid, col, idx);
+        const assignmentId = exam?.assignmentId ||
+          (typeof notasAsgId === 'function' ? notasAsgId(gid, col, idx) : null);
+
+        if (exam || assignmentId) {
           codes.forEach(c => {
-            // 3. Buscamos si el alumno tiene nota en ese examen
-            const res = state.examResults?.[exam.id]?.[c];
-            const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]`);
-            
-            // 4. Si tiene nota y el input del docente está vacío, la inyectamos
-            if (res && res.nota !== undefined && input && (!input.value || input.value === '')) {
-              input.value = res.nota;
-              input.value = res.nota;
+            const result = exam ? state.examResults?.[exam.id]?.[c] : null;
+            const grade = result?.nota !== undefined && result?.nota !== null
+              ? result.nota
+              : (assignmentId ? state.grades?.[c]?.[assignmentId] : undefined);
+            const input = document.querySelector(`[data-notas-st="${c}"][data-notas-cl="${idx}"]');
+
+            // La nota recuperada del intento seguro reemplaza cualquier valor
+            // antiguo de la celda. Una corrección manual se conserva en result.nota.
+            if (grade !== undefined && grade !== null && input) {
+              input.value = grade;
               input.style.background = '#eff6ff';
               input.style.borderColor = '#3b82f6';
               input.style.color = '#1d4ed8';
               input.style.fontWeight = 'bold';
               input.title = 'Calificación oficial';
 
-              // Guardamos también en las notas generales para que el promedio se actualice
-              const asgId = typeof notasAsgId === 'function' ? notasAsgId(gid, col, idx) : (col.fecha + '_' + col.tipo);
               if (!state.grades[c]) state.grades[c] = {};
-              state.grades[c][asgId] = res.nota;
+              state.grades[c][assignmentId] = grade;
             }
           });
         }
