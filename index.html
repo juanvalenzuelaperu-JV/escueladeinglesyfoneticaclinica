@@ -37606,7 +37606,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   }
   function fillGroups(){
     const sel=el('jvControlGroup');
-    const groups=(state?.groups||[]).slice().sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es'));
+    const groups=(state?.groups||[]).filter(g=>!g.cerrado).slice().sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es'));
     sel.innerHTML='<option value="">Selecciona un grupo...</option>'+groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nombre||g.id)+(g.cerrado?' · Cerrado':'')+'</option>').join('');
     if(groupId&&groups.some(g=>g.id===groupId))sel.value=groupId;
     else{groupId='';sel.value='';}
