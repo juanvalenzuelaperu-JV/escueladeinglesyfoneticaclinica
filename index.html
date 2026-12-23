@@ -7222,10 +7222,21 @@ if (testActual.assignmentId) {
     }
     try { localStorage.removeItem(`jv_draft_${studentCode}_${examId}`); } catch (e) {}
 
-    const confirmado = await window.saveStateRaw(state);
+    // Final Exam: exam_attempts es la única fuente oficial.
+    // No guardar aquí el objeto app_state completo: cada navegador conserva
+    // una copia potencialmente desactualizada y podría sobrescribir notas
+    // de otros alumnos que ya entregaron.
+    const esFinalExamSeguro =
+      testActual.criterio === 'final_exam' ||
+      testActual.tipoExamen === 'final_exam';
 
-    if (confirmado !== true) {
-      throw new Error('Supabase no confirmó el envío del examen.');
+    if (!esFinalExamSeguro) {
+      const confirmado = await window.saveStateRaw(state);
+      if (confirmado !== true) {
+        throw new Error('Supabase no confirmó el envío del examen.');
+      }
+    } else {
+      console.log('✅ Final Exam confirmado exclusivamente en exam_attempts; se omite la escritura global de app_state.');
     }
 
     // Solo después de confirmar mostramos el resultado como definitivo.
