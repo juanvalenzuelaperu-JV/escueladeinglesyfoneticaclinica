@@ -3738,6 +3738,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="panel" id="tal-panel-direccion">
           <div class="subportal-tabs">
             <button class="subportal-tab activo" data-dir-subtab="firma">✍️ Firma Digital</button>
+            <button class="subportal-tab" data-dir-subtab="control">🎯 Centro de control</button>
           </div>
           <div class="subpanel activo" id="dir-subpanel-firma">
             <h4 style="color:var(--slate);margin-bottom:14px;font-size:1rem;font-weight:800;">✍️ Firma Digital · Dirección</h4>
@@ -3753,6 +3754,35 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
               <div class="tform-acciones"><button class="btn btn-slate btn-mini" id="btnSaveDirMembrete">Guardar Membrete</button></div>
               <div class="letterhead-preview-box" id="dirMembretePreview"><p style="color:var(--gris);font-size:0.9rem;">No has subido membrete aún.</p></div>
             </div>
+
+          <div class="subpanel" id="dir-subpanel-control">
+            <div class="jv-control-head">
+              <div><h4>Centro de control</h4><p>Supervisión académica · consulta de datos oficiales</p></div>
+              <button type="button" class="btn btn-azul btn-mini" id="jvControlRefresh">↻ Actualizar</button>
+            </div>
+            <div class="jv-control-filters">
+              <div class="campo"><label for="jvControlGroup">Grupo</label><select id="jvControlGroup"><option value="">Selecciona un grupo...</option></select></div>
+              <div class="campo"><label for="jvControlStudent">Alumno</label><select id="jvControlStudent" disabled><option value="">Selecciona un alumno...</option></select></div>
+            </div>
+            <div class="jv-control-stats" id="jvControlStats">
+              <div><span>ALUMNOS</span><strong>—</strong></div><div><span>COINCIDENCIAS</span><strong>—</strong></div><div><span>DIFERENCIAS</span><strong>—</strong></div><div><span>PENDIENTES</span><strong>—</strong></div>
+            </div>
+            <section class="jv-control-section">
+              <h5>Diagnóstico del grupo</h5>
+              <div id="jvControlAlerts" class="jv-control-alerts"><p class="jv-control-empty">Selecciona un grupo para comenzar.</p></div>
+            </section>
+            <section class="jv-control-section">
+              <h5>Comparación de registros</h5>
+              <div id="jvControlStudentTitle" class="jv-control-student-title">Selecciona un alumno para consultar sus evaluaciones.</div>
+              <div class="jv-control-table-wrap">
+                <table class="jv-control-table">
+                  <thead><tr><th>Evaluación</th><th>Ruta de aprendizaje</th><th>Registro Docente</th><th>Resultado Final Exam</th><th>Diagnóstico</th></tr></thead>
+                  <tbody id="jvControlRows"><tr><td colspan="5" class="jv-control-empty">Aún no hay datos para mostrar.</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+            <p class="jv-control-foot">Solo lectura · Fuente oficial: Supabase (app_state). Este panel no modifica calificaciones.</p>
+          </div>
           </div>
         </div>
 
@@ -37414,6 +37444,203 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 })();
 </script>
 <!-- FIN EXAM_COMPLETION_RECEIPT_V1 -->
+<style>
+#dir-subpanel-control .jv-control-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px}
+#dir-subpanel-control .jv-control-head h4{margin:0;color:var(--slate);font-size:1.08rem;font-weight:850}
+#dir-subpanel-control .jv-control-head p{margin:4px 0 0;color:var(--gris);font-size:.82rem}
+#dir-subpanel-control .jv-control-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px;background:#f8fafc;border:1px solid var(--borde);border-radius:12px}
+#dir-subpanel-control .jv-control-filters .campo{margin:0}
+#dir-subpanel-control .jv-control-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+#dir-subpanel-control .jv-control-stats>div{padding:12px 14px;border:1px solid var(--borde);border-radius:10px;background:#fff;min-width:0}
+#dir-subpanel-control .jv-control-stats span{display:block;font-size:.68rem;letter-spacing:.04em;color:var(--gris);font-weight:800}
+#dir-subpanel-control .jv-control-stats strong{display:block;margin-top:4px;font-size:1.35rem;color:var(--slate);font-variant-numeric:tabular-nums}
+#dir-subpanel-control .jv-control-section{margin:18px 0}
+#dir-subpanel-control .jv-control-section h5{font-size:.92rem;color:var(--slate);font-weight:850;margin:0 0 10px}
+#dir-subpanel-control .jv-control-alerts{display:grid;gap:8px}
+#dir-subpanel-control .jv-control-alert{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--borde);border-radius:9px;background:#fff}
+#dir-subpanel-control .jv-control-alert.warn{border-left:4px solid #d97706}
+#dir-subpanel-control .jv-control-alert.bad{border-left:4px solid #dc2626}
+#dir-subpanel-control .jv-control-alert.pending{border-left:4px solid #64748b}
+#dir-subpanel-control .jv-control-alert strong{display:block;color:var(--slate);font-size:.82rem}
+#dir-subpanel-control .jv-control-alert small{display:block;color:var(--gris);font-size:.76rem;margin-top:3px}
+#dir-subpanel-control .jv-control-alert button{white-space:nowrap;font-size:.75rem;padding:6px 9px;border:1px solid var(--borde);border-radius:7px;background:#f8fafc;color:var(--azul);font-weight:750;cursor:pointer}
+#dir-subpanel-control .jv-control-table-wrap{overflow-x:auto;border:1px solid var(--borde);border-radius:10px}
+#dir-subpanel-control .jv-control-table{width:100%;min-width:780px;border-collapse:collapse;font-size:.8rem}
+#dir-subpanel-control .jv-control-table th{background:#f1f5f9;color:var(--slate);text-align:left;padding:10px;white-space:nowrap}
+#dir-subpanel-control .jv-control-table td{padding:10px;border-top:1px solid #e8edf3;color:#334155;vertical-align:middle}
+#dir-subpanel-control .jv-control-table tr.jv-alert-row{background:#fffaf0}
+#dir-subpanel-control .jv-control-pill{display:inline-block;padding:4px 7px;border-radius:20px;background:#f1f5f9;color:#475569;font-size:.7rem;font-weight:800;white-space:nowrap}
+#dir-subpanel-control .jv-control-pill.ok{background:#ecfdf5;color:#047857}
+#dir-subpanel-control .jv-control-pill.warn{background:#fffbeb;color:#a16207}
+#dir-subpanel-control .jv-control-pill.bad{background:#fef2f2;color:#b91c1c}
+#dir-subpanel-control .jv-control-empty{padding:14px;color:var(--gris);font-size:.82rem;text-align:center}
+#dir-subpanel-control .jv-control-student-title{font-size:.83rem;color:var(--gris);margin:0 0 9px}
+#dir-subpanel-control .jv-control-foot{font-size:.73rem;color:var(--gris);margin:18px 0 0}
+@media(max-width:700px){#dir-subpanel-control .jv-control-filters{grid-template-columns:1fr}#dir-subpanel-control .jv-control-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#dir-subpanel-control .jv-control-head{align-items:flex-start}}
+</style>
+<script>
+(function(){
+  'use strict';
+  const panel=document.getElementById('dir-subpanel-control');
+  if(!panel||panel.dataset.ready==='1')return;
+  panel.dataset.ready='1';
+  const el=id=>document.getElementById(id);
+  const labels={class_participation:'Class Participation',writing:'Writing',online_homework:'Online Homework',online_workbook:'Online Homework',speaking:'Speaking',readers:'Readers',final_exam:'Final Exam'};
+  const standard=new Set(Object.keys(labels));
+  let groupId='';
+  let studentCode='';
+  const hasGrade=v=>v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v));
+  const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const norm=v=>v==='online_workbook'?'online_homework':v;
+  const fmt=v=>hasGrade(v)?String(Number(v)):'—';
+  function getGroup(){return (state?.groups||[]).find(g=>g.id===groupId)||null;}
+  function getStudents(g){return (g?.studentCodes||[]).filter(c=>state?.students?.[c]);}
+  function visibleInRoute(a,code){
+    const grade=state?.grades?.[code]?.[a.id];
+    if(hasGrade(grade))return true;
+    if(!a.fechaInicio)return true;
+    const events=state?.calendarEvents?.[a.fechaInicio]||[];
+    return events.some(ev=>ev.grupoId===a.grupoId&&norm(ev.tipo)===norm(a.criterio));
+  }
+  function linkedFinalExam(a,gid){
+    if(norm(a.criterio)!=='final_exam')return null;
+    return (state?.exams||[]).find(ex=>
+      ex.grupoId===gid&&(
+        ex.assignmentId===a.id||
+        ex.id===a.examId||
+        (a.examId&&ex.id===a.examId)
+      )
+    )||null;
+  }
+  function analyze(code,gid){
+    const grades=state?.grades?.[code]||{};
+    const assignments=(state?.assignments||[]).filter(a=>
+      standard.has(a.criterio)&&(!a.grupoId||a.grupoId===gid)
+    );
+    const seen=new Set();
+    const rows=[];
+    assignments.forEach(a=>{
+      const key=a.id||[a.nombre,a.criterio,a.fechaInicio].join('|');
+      if(seen.has(key))return;seen.add(key);
+      const grade=grades[a.id];
+      const routeVisible=visibleInRoute(a,code);
+      const ex=linkedFinalExam(a,gid);
+      const attempt=ex?state?.examResults?.[ex.id]?.[code]:null;
+      const attemptGrade=attempt&&hasGrade(attempt.nota)?attempt.nota:null;
+      const gradeOk=hasGrade(grade);
+      const attemptOk=hasGrade(attemptGrade);
+      let status='Coincide',kind='ok',detail='La evaluación figura correctamente en ambos registros.';
+      if(norm(a.criterio)==='final_exam'&&attemptOk&&!gradeOk){
+        status='Revisar sincronización';kind='bad';detail='Existe resultado de Final Exam, pero no aparece la nota en Registro Docente.';
+      }else if(norm(a.criterio)==='final_exam'&&attemptOk&&gradeOk&&Number(attemptGrade)!==Number(grade)&&attempt?.ultimaModificacion!=='docente_manual'){
+        status='Notas distintas';kind='bad';detail='La nota del intento y la nota del Registro Docente no coinciden.';
+      }else if(norm(a.criterio)==='final_exam'&&attemptOk&&gradeOk&&attempt?.ultimaModificacion==='docente_manual'&&Number(attemptGrade)!==Number(grade)){
+        status='Revisar nota manual';kind='bad';detail='La marca de nota manual y la calificación guardada no coinciden.';
+      }else if(norm(a.criterio)==='final_exam'&&attemptOk&&gradeOk&&attempt?.ultimaModificacion==='docente_manual'){
+        status='Nota manual vigente';kind='ok';detail='La nota manual está identificada como la calificación vigente.';
+      }else if(routeVisible&&!gradeOk){
+        status='Pendiente';kind='pending';detail='La evaluación está programada, pero aún no tiene nota registrada.';
+      }else if(!routeVisible&&gradeOk){
+        status='No visible en Ruta';kind='bad';detail='Hay una nota en Registro Docente, pero la evaluación no cumple el filtro de visualización de Ruta.';
+      }else if(routeVisible&&gradeOk){
+        status='Coincide';kind='ok';detail='La calificación aparece en Ruta y en Registro Docente.';
+      }else{
+        return;
+      }
+      rows.push({a,grade,routeVisible,ex,attemptGrade,status,kind,detail,attempt});
+    });
+    return rows;
+  }
+  function statsAndAlerts(){
+    const g=getGroup();
+    if(!g){el('jvControlStats').innerHTML='';el('jvControlAlerts').innerHTML='<p class="jv-control-empty">Selecciona un grupo para comenzar.</p>';return;}
+    const students=getStudents(g);
+    let matches=0,diffs=0,pending=0;
+    const alerts=[];
+    students.forEach(code=>{
+      analyze(code,g.id).forEach(row=>{
+        if(row.kind==='ok')matches++;
+        else if(row.kind==='pending')pending++;
+        else diffs++;
+        if(row.kind!=='ok')alerts.push({code,row});
+      });
+    });
+    el('jvControlStats').innerHTML=
+      '<div><span>ALUMNOS</span><strong>'+students.length+'</strong></div>'+
+      '<div><span>COINCIDENCIAS</span><strong>'+matches+'</strong></div>'+
+      '<div><span>DIFERENCIAS</span><strong>'+diffs+'</strong></div>'+
+      '<div><span>PENDIENTES</span><strong>'+pending+'</strong></div>';
+    if(!alerts.length){
+      el('jvControlAlerts').innerHTML='<p class="jv-control-empty">✓ No se detectan diferencias ni evaluaciones pendientes en este grupo.</p>';
+      return;
+    }
+    el('jvControlAlerts').innerHTML=alerts.slice(0,30).map(({code,row})=>{
+      const student=state.students?.[code]?.nombre||code;
+      const cls=row.kind==='pending'?'pending':'bad';
+      return '<div class="jv-control-alert '+cls+'"><div><strong>'+esc(student)+' · '+esc(row.a.nombre||labels[norm(row.a.criterio)]||'Evaluación')+'</strong><small>'+esc(row.detail)+'</small></div><button type="button" data-jv-case="'+esc(code)+'">Revisar caso</button></div>';
+    }).join('')+(alerts.length>30?'<p class="jv-control-empty">Se muestran 30 de '+alerts.length+' casos.</p>':'');
+  }
+  function renderRows(){
+    const g=getGroup(),code=studentCode;
+    if(!g||!code){el('jvControlRows').innerHTML='<tr><td colspan="5" class="jv-control-empty">Selecciona un alumno para consultar sus evaluaciones.</td></tr>';el('jvControlStudentTitle').textContent='';return;}
+    const student=state.students?.[code]||{};
+    el('jvControlStudentTitle').textContent=(student.nombre||code)+' · '+g.nombre;
+    const rows=analyze(code,g.id);
+    if(!rows.length){el('jvControlRows').innerHTML='<tr><td colspan="5" class="jv-control-empty">No se encontraron evaluaciones estándar vinculadas a este grupo.</td></tr>';return;}
+    el('jvControlRows').innerHTML=rows.map(row=>{
+      const name=row.a.nombre||labels[norm(row.a.criterio)]||'Evaluación';
+      const route=row.routeVisible?fmt(row.grade):'No visible';
+      const reg=fmt(row.grade);
+      const attempt=norm(row.a.criterio)==='final_exam'?fmt(row.attemptGrade):'—';
+      const pill=row.kind==='ok'?'ok':row.kind==='pending'?'warn':'bad';
+      return '<tr class="'+(row.kind==='bad'?'jv-alert-row':'')+'"><td><strong>'+esc(name)+'</strong><br><small>'+esc(row.a.fechaInicio||'')+'</small></td><td>'+esc(route)+'</td><td>'+esc(reg)+'</td><td>'+esc(attempt)+'</td><td><span class="jv-control-pill '+pill+'">'+esc(row.status)+'</span><br><small>'+esc(row.detail)+'</small></td></tr>';
+    }).join('');
+  }
+  function fillStudents(){
+    const g=getGroup(),sel=el('jvControlStudent');
+    const students=getStudents(g);
+    sel.innerHTML='<option value="">Selecciona un alumno...</option>'+students.map(code=>'<option value="'+esc(code)+'">'+esc(state.students[code]?.nombre||code)+'</option>').join('');
+    sel.disabled=!students.length;
+    studentCode=students[0]||'';
+    sel.value=studentCode;
+  }
+  function fillGroups(){
+    const sel=el('jvControlGroup');
+    const groups=(state?.groups||[]).slice().sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es'));
+    sel.innerHTML='<option value="">Selecciona un grupo...</option>'+groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nombre||g.id)+(g.cerrado?' · Cerrado':'')+'</option>').join('');
+    if(groupId&&groups.some(g=>g.id===groupId))sel.value=groupId;
+    else{groupId='';sel.value='';}
+  }
+  function render(){
+    if(!state||!supabaseStateReady){el('jvControlAlerts').innerHTML='<p class="jv-control-empty">No se ha confirmado la carga de datos oficiales desde Supabase.</p>';return;}
+    fillGroups();
+    if(!groupId){statsAndAlerts();renderRows();return;}
+    fillStudents();
+    statsAndAlerts();
+    renderRows();
+  }
+  el('jvControlGroup').addEventListener('change',()=>{
+    groupId=el('jvControlGroup').value;
+    fillStudents();statsAndAlerts();renderRows();
+  });
+  el('jvControlStudent').addEventListener('change',()=>{
+    studentCode=el('jvControlStudent').value;renderRows();
+  });
+  el('jvControlRefresh').addEventListener('click',async()=>{
+    const btn=el('jvControlRefresh');btn.disabled=true;btn.textContent='Actualizando…';
+    try{state=await loadState();render();}
+    catch(err){el('jvControlAlerts').innerHTML='<p class="jv-control-empty">No se pudo actualizar desde Supabase: '+esc(err.message||err)+'</p>';}
+    finally{btn.disabled=false;btn.textContent='↻ Actualizar';}
+  });
+  el('jvControlAlerts').addEventListener('click',ev=>{
+    const btn=ev.target.closest('[data-jv-case]');if(!btn)return;
+    studentCode=btn.dataset.jvCase;el('jvControlStudent').value=studentCode;renderRows();
+    el('jvControlStudentTitle').scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  document.querySelectorAll('[data-dir-subtab="control"]').forEach(btn=>btn.addEventListener('click',()=>render()));
+  window.addEventListener('portal:state-ready',()=>{if(groupId)render();});
+})();
+</script>
 </body>
 </html>
 
