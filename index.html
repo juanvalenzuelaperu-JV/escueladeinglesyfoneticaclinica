@@ -37399,3 +37399,71 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 <!-- FIN EXAM_COMPLETION_RECEIPT_V1 -->
 </body>
 </html>
+
+
+<!-- JV FINAL EXAM GRADEBOOK LAST OVERRIDE -->
+<script>
+(function () {
+  'use strict';
+
+  // Este es el último puente del archivo: se instala después de los
+  // parches históricos que también redefinen buildNotasTableFromCalendar.
+  const renderOriginal = window.buildNotasTableFromCalendar;
+  if (typeof renderOriginal !== 'function') return;
+
+  window.buildNotasTableFromCalendar = function () {
+    const result = renderOriginal.apply(this, arguments);
+    const gid = document.getElementById('dNotasGrupo')?.value;
+    if (!gid || !Array.isArray(notasCalColumns)) return result;
+
+    const group = (state.groups || []).find(g => g.id === gid);
+    const codes = group?.studentCodes || [];
+    const exams = (state.exams || []).filter(ex => ex.grupoId === gid);
+
+    notasCalColumns.forEach((col, i) => {
+      const idx = i + 1;
+      const linkedAssignment = (state.assignments || []).find(a =>
+        a.grupoId === gid && a.calendarEventId === col.id
+      );
+      const assignmentId = linkedAssignment?.id ||
+        (typeof notasAsgId === 'function' ? notasAsgId(gid, col, idx) : null);
+
+      const exam = exams.find(ex =>
+        (ex.assignmentId && assignmentId && ex.assignmentId === assignmentId) ||
+        (ex.calendarEventId && col.id && ex.calendarEventId === col.id)
+      );
+      if (!exam) return;
+
+      codes.forEach(code => {
+        const input = document.querySelector(
+          '[data-notas-st="' + code + '"][data-notas-cl="' + idx + '"]'
+        );
+        if (!input) return;
+
+        const attemptResult = state.examResults?.[exam.id]?.[code];
+        const officialGrade = attemptResult &&
+          attemptResult.nota !== undefined &&
+          attemptResult.nota !== null &&
+          attemptResult.nota !== ''
+            ? attemptResult.nota
+            : (exam.assignmentId ? state.grades?.[code]?.[exam.assignmentId] : undefined);
+
+        if (officialGrade === undefined || officialGrade === null || officialGrade === '') return;
+
+        // ReconstruirResultadoIntentos conserva la nota manual si la hubo.
+        // Por eso la nota resultante es la vigente y debe reflejarse en la tabla.
+        input.value = officialGrade;
+        input.style.background = '#eff6ff';
+        input.style.borderColor = '#3b82f6';
+        input.style.color = '#1d4ed8';
+        input.style.fontWeight = 'bold';
+        input.title = 'Calificación oficial de Final Exam';
+      });
+    });
+
+    return result;
+  };
+
+  console.log('✅ Último puente Final Exam → Registro Docente instalado.');
+})();
+</script>
