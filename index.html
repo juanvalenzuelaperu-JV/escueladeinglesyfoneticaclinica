@@ -37709,3 +37709,185 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   console.log('✅ Último puente Final Exam → Registro Docente instalado.');
 })();
 </script>
+
+
+<!-- JV TEACHER SCORE ATTEMPTS · CONTROL TRANSACCIONAL -->
+<script>
+(function () {
+  'use strict';
+  if (window.__jvTeacherScoreWriterInstalled) return;
+  window.__jvTeacherScoreWriterInstalled = true;
+
+  const $ = id => document.getElementById(id);
+  const normalize = value => {
+    const raw = String(value ?? '').trim();
+    if (raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 20) throw new Error('Cada nota debe estar entre 0 y 20.');
+    return n;
+  };
+  const newOperationId = () => {
+    if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return 'jv-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  };
+
+  function captureBaseline(gid) {
+    const cells = {};
+    document.querySelectorAll('#dNotasBody input[type="number"][data-notas-st][data-notas-cl]').forEach(input => {
+      const colIndex = Number(input.dataset.notasCl);
+      const col = window.notasCalColumns?.[colIndex - 1];
+      if (!col || !col.id) return;
+      const assignmentId = typeof window.notasAsgId === 'function'
+        ? window.notasAsgId(gid, col, colIndex)
+        : null;
+      if (!assignmentId) return;
+      const key = input.dataset.notasSt + '::' + assignmentId;
+      cells[key] = {
+        studentCode: input.dataset.notasSt,
+        assignmentId,
+        eventId: col.id,
+        eventName: col.nombre || col.tipo,
+        eventType: col.tipo,
+        previousValue: input.value.trim()
+      };
+    });
+    window.__jvTeacherScoreBaseline = { groupId: gid, cells };
+  }
+
+  function install() {
+    const save = $('btnGuardarRegistroNotas');
+    const edit = $('btnEditarNotas');
+    if (!save || !edit || !window.supabaseExam) {
+      setTimeout(install, 700);
+      return;
+    }
+    if (save.dataset.jvScoreWriter === '1') return;
+
+    const editClone = edit.cloneNode(true);
+    editClone.dataset.jvScoreEdit = '1';
+    edit.parentNode.replaceChild(editClone, edit);
+    editClone.addEventListener('click', () => {
+      const gid = $('dNotasGrupo')?.value;
+      if (!gid || !Array.isArray(window.notasCalColumns) || !window.notasCalColumns.length) {
+        alert('Selecciona un grupo con evaluaciones calendarizadas.');
+        return;
+      }
+      captureBaseline(gid);
+      window.notasEditMode = true;
+      document.querySelectorAll('#dNotasBody input[type="number"]').forEach(input => { input.disabled = false; });
+      const saveButton = $('btnGuardarRegistroNotas');
+      if (saveButton) {
+        saveButton.disabled = false;
+        saveButton.textContent = '💾 Guardar';
+      }
+      alert('Modo edición activado. Al limpiar una nota, el sistema te pedirá confirmar la liberación de esa celda.');
+    });
+
+    const saveClone = save.cloneNode(true);
+    saveClone.type = 'button';
+    saveClone.dataset.jvScoreWriter = '1';
+    save.parentNode.replaceChild(saveClone, save);
+    saveClone.addEventListener('click', async () => {
+      const gid = $('dNotasGrupo')?.value;
+      const baseline = window.__jvTeacherScoreBaseline;
+      if (!gid || !baseline || baseline.groupId !== gid) {
+        alert('Vuelve a pulsar «Editar Notas» para iniciar una edición segura.');
+        return;
+      }
+
+      const changes = [];
+      let clears = 0;
+      try {
+        document.querySelectorAll('#dNotasBody input[type="number"][data-notas-st][data-notas-cl]').forEach(input => {
+          const colIndex = Number(input.dataset.notasCl);
+          const col = window.notasCalColumns?.[colIndex - 1];
+          if (!col || !col.id) throw new Error('Una evaluación no tiene identificador de Calendarización. No se guardó ningún cambio.');
+          const assignmentId = typeof window.notasAsgId === 'function'
+            ? window.notasAsgId(gid, col, colIndex)
+            : null;
+          if (!assignmentId) throw new Error('No se pudo identificar una asignación del Registro Docente.');
+
+          const key = input.dataset.notasSt + '::' + assignmentId;
+          const before = baseline.cells[key];
+          if (!before) throw new Error('No se encontró la referencia inicial de una celda. Vuelve a entrar en modo edición.');
+          const nextScore = normalize(input.value);
+          const previousScore = normalize(before.previousValue);
+          if (nextScore === previousScore) return;
+
+          if (nextScore === null && previousScore !== null) clears++;
+          changes.push({
+            operation_id: newOperationId(),
+            student_code: input.dataset.notasSt,
+            group_id: gid,
+            assignment_id: assignmentId,
+            event_id: col.id,
+            new_score: nextScore
+          });
+        });
+      } catch (error) {
+        alert('No se pudo preparar el guardado: ' + (error.message || error));
+        return;
+      }
+
+      if (!changes.length) {
+        alert('No hay cambios nuevos para guardar.');
+        return;
+      }
+
+      if (clears > 0) {
+        const ok = confirm(
+          'Vas a limpiar ' + clears + ' celda(s) con calificaciones existentes.\n\n' +
+          'Al confirmar, cada celda quedará vacía y liberada para recibir UNA sola nueva calificación, manual o automática. Después de esa nueva nota confirmada, volverá a quedar protegida.\n\n' +
+          '¿Confirmas la eliminación y liberación?'
+        );
+        if (!ok) return;
+      }
+
+      const originalText = saveClone.textContent;
+      saveClone.disabled = true;
+      saveClone.textContent = '⏳ Guardando de forma segura…';
+      try {
+        const { data: sessionData, error: sessionError } = await window.supabaseExam.auth.getSession();
+        if (sessionError || !sessionData?.session?.access_token) {
+          throw new Error('Tu sesión docente no está activa. Cierra sesión e ingresa nuevamente.');
+        }
+        const { data, error } = await window.supabaseExam.functions.invoke('teacher-score', {
+          body: { changes }
+        });
+        if (error || !data?.ok) {
+          const message = data?.error || error?.message || 'Supabase no confirmó las calificaciones.';
+          throw new Error(message);
+        }
+
+        const fresh = await window.loadState();
+        if (!fresh) throw new Error('La operación se guardó, pero no se pudo volver a leer el estado oficial. Actualiza el portal antes de continuar.');
+        state = fresh;
+        window.notasEditMode = false;
+        window.__jvTeacherScoreBaseline = null;
+        if (typeof window.loadNotasFromCalendar === 'function') window.loadNotasFromCalendar();
+        else if (typeof window.buildNotasTableFromCalendar === 'function') window.buildNotasTableFromCalendar();
+        if (typeof window.notasSyncBotones === 'function') window.notasSyncBotones();
+
+        const msg = $('dNotasMsg');
+        if (msg) {
+          msg.textContent = '✅ Cambios confirmados en Supabase. Las notas ya están sincronizadas.';
+          msg.classList.add('visible');
+          setTimeout(() => msg.classList.remove('visible'), 3500);
+        }
+        alert('✅ ' + changes.length + ' cambio(s) confirmado(s) en Supabase.');
+      } catch (error) {
+        console.error('Error en guardado seguro de calificaciones:', error);
+        alert('❌ No se confirmó el guardado. Tus cambios siguen visibles en la tabla para que puedas reintentarlo.\n\n' + (error.message || error));
+      } finally {
+        saveClone.disabled = false;
+        saveClone.textContent = originalText;
+      }
+    });
+
+    console.log('✅ Guardado de notas docentes conectado a teacher_student_score_attempts.');
+  }
+
+  setTimeout(install, 4200);
+})();
+</script>
+
