@@ -32297,13 +32297,10 @@ function esEvaluacionControlada(col) {
 }
 
 function esEvaluacionEspecialProtegida(col) {
-  if (!col) return false;
-
-  const tipo = notasCritNormalizado(col.tipo);
-
-  // Sus resultados se rigen por sus propios registros oficiales,
-  // no por el mecanismo general de desbloqueos extemporáneos.
-  return ['final_exam', 'readers', 'online_homework'].includes(tipo);
+  // Desde la nueva política, ninguna evaluación especial queda
+  // protegida contra la edición manual por el simple hecho de tener nota.
+  // La integridad se controla al guardar en Supabase.
+  return false;
 }
 
 window.esEvaluacionControlada = esEvaluacionControlada;
@@ -32827,35 +32824,17 @@ function aplicarBloqueosEvaluaciones() {
 
   notasCalColumns.forEach((col, i) => {
     const controlada = esEvaluacionControlada(col);
-    const especial = esEvaluacionEspecialProtegida(col);
     const estado = controlada
       ? comprobarEvaluacion(gid, col)
-      : { permitido: true, motivo: 'Edición normal habilitada.' };
+      : { permitido: true, motivo: 'Esta evaluación puede editarse en cualquier momento.' };
 
     document.querySelectorAll(`[data-notas-cl="${i + 1}"]`).forEach(inp => {
-      const codigo = inp.dataset.notasSt;
-      const tieneRegistro = (controlada || especial)
-        ? alumnoTieneNotaEnColumna(gid, col, i + 1, codigo)
-        : false;
-
-      const protegerRegistroEspecial = especial && tieneRegistro;
-      const protegerRegistroDesbloqueo =
-        controlada && Boolean(estado.desbloqueo && tieneRegistro);
-      const protegerRegistro =
-        protegerRegistroEspecial || protegerRegistroDesbloqueo;
-
-      inp.disabled =
-        !notasEditMode ||
-        (controlada && !estado.permitido) ||
-        protegerRegistro;
-
-      inp.title = protegerRegistroEspecial
-        ? 'Esta calificación oficial ya está registrada y está protegida permanentemente contra cambios manuales.'
-        : protegerRegistroDesbloqueo
-          ? 'Este alumno ya tiene una nota registrada. No se puede modificar durante un desbloqueo parcial.'
-          : controlada
-            ? estado.motivo
-            : 'Edición permitida mediante el botón Editar Notas.';
+      // Solo Class Participation y Speaking dependen del horario
+      // o de una autorización vigente de Coordinación Académica.
+      inp.disabled = !notasEditMode || (controlada && !estado.permitido);
+      inp.title = controlada
+        ? estado.motivo
+        : 'Edición permitida en cualquier momento. Los cambios quedan registrados en Supabase.';
     });
   });
 
@@ -32869,14 +32848,13 @@ function aplicarBloqueosEvaluaciones() {
       info.appendChild(resumen);
     }
     resumen.innerHTML =
-      '🔐 Class Participation y Speaking ' +
-      'requieren estar dentro del horario del grupo o contar con autorización ' +
-      'de Coordinación. Final Exam, Readers y Online Workbook permiten ' +
-      'completar celdas vacías, pero protegen permanentemente las calificaciones ' +
-      'ya registradas. Writing permanece fuera del control de desbloqueos.';
+      '<strong>Class Participation y Speaking:</strong> edición dentro del horario de clases o mediante desbloqueo aprobado por Coordinación Académica. ' +
+      '<strong>Final Exam, Readers, Online Workbook y Writing:</strong> edición directa en cualquier momento, incluso para corregir o dejar una nota en blanco. ' +
+      'Todos los cambios quedan registrados en Supabase.';
   }
   actualizarAvisosDesbloqueo();
 }
+window.aplicarBloqueosEvaluaciones = aplicarBloqueosEvaluaciones;
 
 const construirNotasOriginal = window.buildNotasTableFromCalendar;
   if (typeof construirNotasOriginal === 'function') {
@@ -37785,13 +37763,17 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       }
       captureBaseline(gid);
       notasEditMode = true;
-      document.querySelectorAll('#dNotasBody input[type="number"]').forEach(input => { input.disabled = false; });
+      if (typeof window.aplicarBloqueosEvaluaciones === 'function') {
+        window.aplicarBloqueosEvaluaciones();
+      } else {
+        document.querySelectorAll('#dNotasBody input[type="number"]').forEach(input => { input.disabled = false; });
+      }
       const saveButton = $('btnGuardarRegistroNotas');
       if (saveButton) {
         saveButton.disabled = false;
         saveButton.textContent = '💾 Guardar';
       }
-      alert('Modo edición activado. Al limpiar una nota, el sistema te pedirá confirmar la liberación de esa celda.');
+      alert('Modo edición activado. Class Participation y Speaking respetan el horario o el desbloqueo aprobado. Final Exam, Readers, Online Workbook y Writing pueden corregirse o dejarse en blanco en cualquier momento.');
     });
 
     const saveClone = save.cloneNode(true);
@@ -37850,9 +37832,9 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 
       if (clears > 0) {
         const ok = confirm(
-          'Vas a limpiar ' + clears + ' celda(s) con calificaciones existentes.\n\n' +
-          'Al confirmar, cada celda quedará vacía y liberada para recibir UNA sola nueva calificación, manual o automática. Después de esa nueva nota confirmada, volverá a quedar protegida.\n\n' +
-          '¿Confirmas la eliminación y liberación?'
+          'Vas a dejar en blanco ' + clears + ' celda(s) con calificaciones existentes.\n\n' +
+          'Al confirmar, las notas se eliminarán y la operación quedará registrada. Podrás volver a editar esas celdas directamente, sin solicitar desbloqueo ni liberación previa.\n\n' +
+          '¿Confirmas la eliminación?'
         );
         if (!ok) return;
       }
