@@ -7786,228 +7786,102 @@ function escapeHTMLRC(value) {
 function buildReportCardHTML(rc) {
   const student = state.students?.[rc.studentCode] || {};
   const teacher = state.teachers?.[rc.teacherCode] || {};
-
-  const group = (state.groups || []).find(
-    g => String(g.id) === String(rc.groupId)
-  );
-
+  const group = (state.groups || []).find(g => String(g.id) === String(rc.groupId));
   const groupName = rc.groupName || group?.nombre || '—';
   const promedio = Number(rc.average);
-  const averageText = Number.isFinite(promedio)
-    ? promedio.toFixed(2)
-    : '—';
+  const averageText = Number.isFinite(promedio) ? promedio.toFixed(2) : '—';
+  const performanceText = !Number.isFinite(promedio)
+    ? 'PENDING'
+    : promedio >= 14 ? 'GOOD PERFORMANCE' : 'NEEDS IMPROVEMENT';
 
-  const est = getRcEstado(rc);
-
-  let letterheadHtml = state.letterhead
-    ? `<div class="rc-letterhead">
-         <img src="${state.letterhead}">
-       </div>`
+  const letterheadHtml = state.letterhead
+    ? `<div class="rc-letterhead"><img src="${state.letterhead}"></div>`
     : '';
 
-  // Barras de rendimiento académico
+  // Mostrar únicamente el promedio general de cada criterio.
   const criteriosHtml = (rc.gradeDetails?.criterios || [])
-    .map(c => {
-      const nota = c.promedio;
-      const porcentaje = nota === null
-        ? 0
-        : Math.max(0, Math.min(100, nota / 20 * 100));
-
-      const evaluacionesHtml = c.evaluaciones.map(ev => `
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          gap:12px;
-          padding:5px 8px;
-          border-bottom:1px solid #e5e7eb;
-          font-size:12px;
-        ">
-          <span>
-            ${escapeHTMLRC(ev.nombre)}
-            <small style="color:#64748b;">
-              ${escapeHTMLRC(ev.fecha)}
-            </small>
-          </span>
-          <strong>${ev.nota === null ? 'Pendiente' : ev.nota.toFixed(2)}</strong>
-        </div>
-      `).join('');
-
-      return `
-        <div style="margin-bottom:15px;">
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            gap:10px;
-            font-weight:700;
-            margin-bottom:5px;
-          ">
-            <span>${escapeHTMLRC(c.nombre)}</span>
-            <span>${nota === null ? '—' : nota.toFixed(2) + '/20'}</span>
-          </div>
-
-          <div style="
-            height:10px;
-            background:#e5e7eb;
-            border-radius:20px;
-            overflow:hidden;
-          ">
-            <div style="
-              width:${porcentaje}%;
-              height:100%;
-              background:#2563eb;
-              border-radius:20px;
-            "></div>
-          </div>
-
-          <div style="
-            margin-top:7px;
-            border:1px solid #e5e7eb;
-            border-radius:7px;
-            overflow:hidden;
-          ">
-            ${evaluacionesHtml || `
-              <div style="padding:7px;font-size:12px;color:#64748b;">
-                Sin evaluaciones registradas
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-  // Gráfico circular de asistencia
-  const asistencia = rc.asistencia || {};
-  const porcentajeAsistencia = Number(asistencia.porcentaje) || 0;
-
-  const circular = `
-    <div style="
-      width:142px;
-      height:142px;
-      border-radius:50%;
-      background:conic-gradient(
-        #16a34a ${porcentajeAsistencia}%,
-        #e5e7eb ${porcentajeAsistencia}% 100%
-      );
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      margin:auto;
-    ">
-      <div style="
-        width:108px;
-        height:108px;
-        border-radius:50%;
-        background:white;
-        display:flex;
-        flex-direction:column;
-        align-items:center;
-        justify-content:center;
-      ">
-        <strong style="font-size:25px;color:#166534;">
-          ${porcentajeAsistencia.toFixed(1)}%
-        </strong>
-        <span style="font-size:11px;color:#64748b;">
-          Asistencia
-        </span>
+    .filter(c => c.evaluaciones?.length)
+    .map(c => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 12px;border-bottom:1px solid #e8edf3;font-size:13px;">
+        <span style="font-weight:650;color:#334155;">${escapeHTMLRC(c.nombre)}</span>
+        <strong style="min-width:48px;text-align:right;color:#173b60;font-size:15px;">${c.promedio === null ? '—' : Number(c.promedio).toFixed(2)}</strong>
       </div>
-    </div>
-  `;
+    `).join('');
 
-  const comment = escapeHTMLRC(rc.comment)
-    .replace(/\n/g, '<br>');
+  // Anillo multicolor simultáneo: cada segmento representa un estado de asistencia.
+  const asistencia = rc.asistencia || {};
+  const porcentajeAsistencia = Math.max(0, Math.min(100, Number(asistencia.porcentaje) || 0));
+  const circular = `
+    <div style="width:150px;height:150px;border-radius:50%;background:conic-gradient(#16a34a 0 25%,#eab308 25% 50%,#dc2626 50% 75%,#2563eb 75% 100%);display:flex;align-items:center;justify-content:center;margin:4px auto 12px;padding:11px;print-color-adjust:exact;-webkit-print-color-adjust:exact;">
+      <div style="width:100%;height:100%;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+        <strong style="font-size:27px;line-height:1.1;color:#173b60;">${porcentajeAsistencia.toFixed(1)}%</strong>
+        <span style="font-size:10px;line-height:1.25;color:#64748b;font-weight:700;margin-top:4px;">Overall<br>Attendance</span>
+      </div>
+    </div>`;
+
+  const comment = escapeHTMLRC(rc.comment).replace(/\n/g, '<br>');
+  const signatureHtml = rc.signature
+    ? `<img src="${rc.signature}" style="max-height:65px;max-width:180px;display:block;margin:0 auto 7px;object-fit:contain;">`
+    : '';
 
   return `
-    ${letterheadHtml}
-
-    <div class="rc-header">
-      <div>
-        <h2>Report Card</h2>
-        <p>Escuela de Inglés y Fonética Clínica Jotavalenzuela</p>
-        <p>Por el Prof. Juan Valenzuela M.</p>
-      </div>
-      <div style="text-align:right;">
-        <strong>Fecha:</strong>
-        <p>${formatearFecha(rc.date)}</p>
-      </div>
-    </div>
-
-    <div class="rc-student-info">
-      <p><strong>Alumno:</strong> ${escapeHTMLRC(student.nombre)}</p>
-      <p><strong>Usuario:</strong> ${escapeHTMLRC(rc.studentCode)}</p>
-      <p><strong>Grupo:</strong> ${escapeHTMLRC(groupName)}</p>
-      <p><strong>Programa:</strong> ${escapeHTMLRC(student.programa || '—')}</p>
-      <p><strong>Docente:</strong> ${escapeHTMLRC(teacher.nombre || rc.teacherCode)}</p>
-    </div>
-
-    <div class="rc-status-banner ${est.clase}">
-      <span>Estado académico:</span>
-      <strong>${est.texto}</strong>
-    </div>
-
-    <div style="
-      display:grid;
-      grid-template-columns:1fr 190px;
-      gap:20px;
-      align-items:start;
-      margin-bottom:22px;
-    ">
-      <div>
-        <h3 style="color:#1e3a8a;margin:0 0 14px;">
-          Rendimiento académico
-        </h3>
-
-        ${criteriosHtml || `
-          <p style="color:#64748b;">No hay calificaciones registradas.</p>
-        `}
-
-        <div style="
-          padding:12px;
-          background:#eff6ff;
-          border-radius:8px;
-          display:flex;
-          justify-content:space-between;
-          font-weight:800;
-        ">
-          <span>Promedio general</span>
-          <span>${averageText}</span>
+    <div style="font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;background:#fff;width:100%;font-size:12px;line-height:1.4;">
+      ${letterheadHtml}
+      <div class="rc-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px;">
+        <div>
+          <h2 style="color:#004a8f;font-size:21px;line-height:1.15;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em;">Report Card</h2>
+          <p style="color:#64748b;font-size:10px;margin:0;">Escuela de Inglés y Fonética Clínica Jotavalenzuela</p>
+          <p style="color:#64748b;font-size:10px;margin:0;">Por el Prof. Juan Valenzuela M.</p>
         </div>
+        <div style="text-align:right;font-size:10px;color:#64748b;"><strong style="color:#334155;">Fecha:</strong><br>${formatearFecha(rc.date)}</div>
       </div>
 
-      <div style="
-        border:1px solid #e5e7eb;
-        border-radius:12px;
-        padding:13px 8px;
-        text-align:center;
-      ">
-        <h3 style="font-size:15px;color:#1e3a8a;margin:0 0 12px;">
-          Asistencia
-        </h3>
+      <div class="rc-student-info" style="margin-bottom:13px;background:#f8fafc;padding:11px 13px;border-radius:8px;border-left:4px solid #fdb913;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;">
+        <p style="margin:0;"><strong>Alumno:</strong> ${escapeHTMLRC(student.nombre || '—')}</p>
+        <p style="margin:0;"><strong>Usuario:</strong> ${escapeHTMLRC(rc.studentCode)}</p>
+        <p style="margin:0;"><strong>Grupo:</strong> ${escapeHTMLRC(groupName)}</p>
+        <p style="margin:0;"><strong>Programa:</strong> ${escapeHTMLRC(student.programa || '—')}</p>
+        <p style="margin:0;grid-column:1/-1;"><strong>Docente:</strong> ${escapeHTMLRC(teacher.nombre || rc.teacherCode || '—')}</p>
+      </div>
 
-        ${circular}
-
-        <div style="font-size:11px;text-align:left;margin:14px 5px 0;line-height:1.8;">
-          <div>🟢 Presentes: <strong>${asistencia.presentes || 0}</strong></div>
-          <div>🟡 Tardanzas: <strong>${asistencia.tardanzas || 0}</strong></div>
-          <div>🔴 Ausencias: <strong>${asistencia.ausentes || 0}</strong></div>
-          <div>🔵 Justificadas: <strong>${asistencia.justificadas || 0}</strong></div>
-          <div style="color:#64748b;">
-            Sin marca: ${asistencia.sinRegistro || 0}
+      <div style="display:grid;grid-template-columns:1fr 190px;gap:16px;align-items:stretch;margin-bottom:14px;">
+        <section style="min-width:0;">
+          <h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#1e3a8a;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid #dbeafe;">Academic Performance</h3>
+          <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+            ${criteriosHtml || '<p style="padding:10px;color:#64748b;margin:0;">No hay promedios registrados.</p>'}
           </div>
+        </section>
+
+        <section style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;">
+          <h3 style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#1e3a8a;margin:0 0 5px;">Attendance</h3>
+          ${circular}
+          <div style="font-size:10px;line-height:1.7;text-align:left;width:100%;padding:0 4px;color:#475569;">
+            <div><span style="color:#16a34a;">●</span> Presentes: <strong>${asistencia.presentes || 0}</strong></div>
+            <div><span style="color:#eab308;">●</span> Tardanzas: <strong>${asistencia.tardanzas || 0}</strong></div>
+            <div><span style="color:#dc2626;">●</span> Ausencias: <strong>${asistencia.ausentes || 0}</strong></div>
+            <div><span style="color:#2563eb;">●</span> Justificadas: <strong>${asistencia.justificadas || 0}</strong></div>
+            <div style="color:#64748b;">Sin marca: ${asistencia.sinRegistro || 0}</div>
+          </div>
+        </section>
+      </div>
+
+      <div style="padding:11px 14px;background:#eff6ff;border:1px solid #dbeafe;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px;">
+        <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#64748b;font-weight:800;">Overall Result</div><div style="font-size:27px;line-height:1.15;font-weight:900;color:#173b60;">${averageText}</div></div>
+        <div style="font-size:11px;font-weight:850;letter-spacing:.06em;color:${Number.isFinite(promedio) && promedio >= 14 ? '#15803d' : '#b45309'};text-align:right;">${performanceText}</div>
+      </div>
+
+      <div class="rc-comment-box" style="background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:14px;min-height:54px;">
+        <h4 style="font-size:11px;color:#1e3a8a;text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px;">Teacher's Comments</h4>
+        <p style="font-size:11px;line-height:1.5;margin:0;color:#334155;">${comment || '—'}</p>
+      </div>
+
+      <div class="rc-footer" style="display:flex;justify-content:center;text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+        <div class="rc-signature" style="text-align:center;min-width:190px;">
+          ${signatureHtml}
+          <p style="font-size:10px;color:#64748b;border-top:1px solid #94a3b8;padding-top:5px;margin:0;">${escapeHTMLRC(teacher.nombre || rc.teacherCode || '')}</p>
         </div>
       </div>
     </div>
-
-    <div class="rc-comment-box">
-      <h4>Teacher's Comment</h4>
-      <p>${comment}</p>
-    </div>
-
-   <div class="rc-footer" style="justify-content:center;">
-  <div class="rc-signature" style="text-align:center;">
-    ${rc.signature ? `<img src="${rc.signature}" style="max-height:80px;display:block;margin:0 auto 10px;">` : ""}
-    <p>${teacher.nombre}</p>
-  </div>
-</div>
   `;
 }
 
