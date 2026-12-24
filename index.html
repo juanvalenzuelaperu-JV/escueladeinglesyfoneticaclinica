@@ -32963,14 +32963,9 @@ const construirNotasOriginal = window.buildNotasTableFromCalendar;
           gid, col, indice, code
         );
 
-        // Resultados oficiales especiales: protección permanente.
-        const protegerNotaEspecial = especial && tieneRegistro;
-
-        // Eventos ordinarios: conservar notas durante desbloqueos parciales.
-        const protegerNotaDesbloqueada =
-          !especial && estadoColumna.desbloqueo && tieneRegistro;
-
-        if (protegerNotaEspecial || protegerNotaDesbloqueada) return;
+        // Una vez habilitada la celda por la regla que le corresponde,
+        // también se permite corregir una nota existente. La protección
+        // de origen y el historial se aplican en el guardado transaccional.
 
         if (inp.value.trim() === '') {
           delete state.grades[code][asgId];
