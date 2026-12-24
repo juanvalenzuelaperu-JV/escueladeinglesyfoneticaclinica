@@ -32951,17 +32951,10 @@ const construirNotasOriginal = window.buildNotasTableFromCalendar;
         });
       }
 
-      const estadoColumna = comprobarEvaluacion(gid, col);
-      const especial = esEvaluacionEspecialProtegida(col);
-
       document.querySelectorAll(`[data-notas-cl="${indice}"]`).forEach(inp => {
         const code = inp.dataset.notasSt;
         if (!code) return;
         if (!state.grades[code]) state.grades[code] = {};
-
-        const tieneRegistro = alumnoTieneNotaEnColumna(
-          gid, col, indice, code
-        );
 
         // Una vez habilitada la celda por la regla que le corresponde,
         // también se permite corregir una nota existente. La protección
