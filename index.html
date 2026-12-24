@@ -7808,11 +7808,28 @@ function buildReportCardHTML(rc) {
       </div>
     `).join('');
 
-  // Anillo multicolor simultáneo: cada segmento representa un estado de asistencia.
+  // Anillo proporcional: distribuye los cuatro estados según sus registros reales.
+  // "Sin marca" queda fuera del anillo porque no representa un estado registrado.
   const asistencia = rc.asistencia || {};
   const porcentajeAsistencia = Math.max(0, Math.min(100, Number(asistencia.porcentaje) || 0));
+  const segmentosAsistencia = [
+    { color: '#16a34a', cantidad: Math.max(0, Number(asistencia.presentes) || 0) },
+    { color: '#eab308', cantidad: Math.max(0, Number(asistencia.tardanzas) || 0) },
+    { color: '#dc2626', cantidad: Math.max(0, Number(asistencia.ausentes) || 0) },
+    { color: '#2563eb', cantidad: Math.max(0, Number(asistencia.justificadas) || 0) }
+  ];
+  const totalSegmentos = segmentosAsistencia.reduce((total, segmento) => total + segmento.cantidad, 0);
+  let acumuladoSegmentos = 0;
+  const gradienteAsistencia = totalSegmentos > 0
+    ? 'conic-gradient(' + segmentosAsistencia.map((segmento, indice) => {
+        const inicio = acumuladoSegmentos;
+        acumuladoSegmentos += segmento.cantidad / totalSegmentos * 100;
+        const fin = indice === segmentosAsistencia.length - 1 ? 100 : acumuladoSegmentos;
+        return segmento.color + ' ' + inicio.toFixed(2) + '% ' + fin.toFixed(2) + '%';
+      }).join(', ') + ')'
+    : 'conic-gradient(#e2e8f0 0% 100%)';
   const circular = `
-    <div style="width:150px;height:150px;border-radius:50%;background:conic-gradient(#16a34a 0 25%,#eab308 25% 50%,#dc2626 50% 75%,#2563eb 75% 100%);display:flex;align-items:center;justify-content:center;margin:4px auto 12px;padding:11px;print-color-adjust:exact;-webkit-print-color-adjust:exact;">
+    <div style="width:150px;height:150px;border-radius:50%;background:${gradienteAsistencia};display:flex;align-items:center;justify-content:center;margin:4px auto 12px;padding:11px;print-color-adjust:exact;-webkit-print-color-adjust:exact;">
       <div style="width:100%;height:100%;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
         <strong style="font-size:27px;line-height:1.1;color:#173b60;">${porcentajeAsistencia.toFixed(1)}%</strong>
         <span style="font-size:10px;line-height:1.25;color:#64748b;font-weight:700;margin-top:4px;">Overall<br>Attendance</span>
