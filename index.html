@@ -7625,7 +7625,35 @@ function obtenerNotasRC(studentCode, groupId) {
     if (vistos.has(assignmentId)) return;
     vistos.add(assignmentId);
 
-    const valor = state.grades?.[studentCode]?.[assignmentId];
+    // Final Exam: recuperar primero el resultado oficial de examResults.
+    // El examen se vincula al evento por calendarEventId o por assignmentId.
+    let valor = state.grades?.[studentCode]?.[assignmentId];
+
+    if (criterioId === 'final_exam') {
+      const examenVinculado = (state.exams || []).find(ex =>
+        String(ex.grupoId) === String(groupId) &&
+        ex.tipoExamen === 'final_exam' &&
+        (
+          (ex.calendarEventId && String(ex.calendarEventId) === String(ev.id)) ||
+          (ex.assignmentId && String(ex.assignmentId) === String(assignmentId))
+        )
+      );
+
+      const resultadoExamen = examenVinculado
+        ? state.examResults?.[examenVinculado.id]?.[studentCode]
+        : null;
+
+      // Una modificación manual queda registrada en examResults y tiene
+      // prioridad; en los demás casos, el intento seguro es la fuente oficial.
+      if (
+        resultadoExamen &&
+        resultadoExamen.nota !== undefined &&
+        resultadoExamen.nota !== null &&
+        resultadoExamen.nota !== ''
+      ) {
+        valor = resultadoExamen.nota;
+      }
+    }
 
     const nota = (
       valor !== undefined &&
@@ -7670,12 +7698,9 @@ function obtenerNotasRC(studentCode, groupId) {
       ? Number((sumaPromedios / criteriosEvaluados).toFixed(2))
       : null,
     totalEvaluaciones: eventos.length,
-    evaluacionesConNota: eventos.filter(ev => {
-      const idx = eventos.indexOf(ev);
-      const id = notasAsgId(groupId, ev, idx + 1);
-      const v = state.grades?.[studentCode]?.[id];
-      return v !== undefined && v !== null && v !== '';
-    }).length
+    evaluacionesConNota: Object.values(resultado)
+      .reduce((total, criterio) =>
+        total + criterio.evaluaciones.filter(e => e.nota !== null).length, 0)
   };
 }
 
