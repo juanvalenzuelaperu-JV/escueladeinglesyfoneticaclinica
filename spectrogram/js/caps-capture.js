@@ -8,15 +8,38 @@
   let authorizedSession = null;
   let busy = false;
   let pendingCapture = null;
+  let panelMinimized = false;
 
   const panel = document.createElement("section");
   panel.id = "capsCapturePanel";
-  panel.style.cssText = "display:none;position:fixed;z-index:150;top:12px;left:12px;width:min(310px,calc(100vw - 24px));padding:12px 14px;background:rgba(8,19,33,.94);border:1px solid rgba(217,182,107,.65);border-radius:12px;color:#f4f6fa;font:12px/1.45 Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
-  panel.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR VOZ · 1.5 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Audio e imagen se enviarán juntos a CAPS.</div>';
+  panel.style.cssText = "display:none;position:fixed;z-index:150;top:auto;left:auto;right:16px;bottom:calc(9.4rem + 12px);width:min(310px,calc(100vw - 24px));padding:12px 14px;background:rgba(8,19,33,.96);border:1px solid rgba(217,182,107,.65);border-radius:12px;color:#f4f6fa;font:12px/1.45 Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
+  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR VOZ · 1.5 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Audio e imagen se enviarán juntos a CAPS.</div>';
   document.body.appendChild(panel);
 
+  const reopen = document.createElement("button");
+  reopen.id = "capsCaptureReopen";
+  reopen.type = "button";
+  reopen.textContent = "CAPS  ·  CAPTURA SINCRONIZADA  ↗";
+  reopen.setAttribute("aria-label", "Mostrar Captura Sincronizada");
+  reopen.style.cssText = "display:none;position:fixed;z-index:150;right:16px;bottom:calc(9.4rem + 12px);max-width:calc(100vw - 24px);border:1px solid rgba(217,182,107,.75);border-radius:999px;padding:10px 13px;background:rgba(8,19,33,.96);color:#f4f6fa;font:700 10px Arial,sans-serif;letter-spacing:.3px;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer";
+  document.body.appendChild(reopen);
+
   const button = panel.querySelector("#capsCaptureButton");
+  const hideButton = panel.querySelector("#capsCaptureHide");
   const status = panel.querySelector("#capsCaptureStatus");
+
+  function setPanelVisibility(visible) {
+    panel.style.display = visible ? "block" : "none";
+    reopen.style.display = visible || !authorizedSession ? "none" : "block";
+  }
+  hideButton.addEventListener("click", () => {
+    panelMinimized = true;
+    setPanelVisibility(false);
+  });
+  reopen.addEventListener("click", () => {
+    panelMinimized = false;
+    setPanelVisibility(true);
+  });
 
   function setStatus(text, error = false) {
     status.textContent = text;
@@ -39,6 +62,7 @@
     const client = parentClient();
     if (!client?.auth?.getSession) {
       panel.style.display = "none";
+      reopen.style.display = "none";
       authorizedSession = null;
       return;
     }
@@ -48,14 +72,16 @@
       const role = session?.user?.app_metadata?.role;
       if (session?.access_token && role === "student") {
         authorizedSession = session;
-        panel.style.display = "block";
+        setPanelVisibility(!panelMinimized);
       } else {
         authorizedSession = null;
         panel.style.display = "none";
+        reopen.style.display = "none";
       }
     } catch (_) {
       authorizedSession = null;
       panel.style.display = "none";
+      reopen.style.display = "none";
     }
   }
   async function freshStudentToken() {
