@@ -1698,15 +1698,19 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 #dashboardAlumno .caps-profile-section h3{font-size:.9rem;color:#1e4770;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #edf1f5}
 #dashboardAlumno .caps-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 14px}
 #dashboardAlumno .caps-profile-grid label{display:flex;flex-direction:column;gap:5px;font-size:.75rem;font-weight:750;color:#475569;min-width:0}
-#dashboardAlumno .caps-profile-grid input{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1e293b;padding:9px 10px;font:500 .84rem 'Segoe UI',sans-serif;outline:none}
-#dashboardAlumno .caps-profile-grid input:focus{border-color:#d6a640;box-shadow:0 0 0 3px rgba(214,166,64,.14)}
-#dashboardAlumno .caps-profile-grid input[readonly]{background:#f1f5f9;color:#64748b}
+#dashboardAlumno .caps-profile-grid input,#dashboardAlumno .caps-profile-grid select{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1e293b;padding:9px 10px;font:500 .84rem 'Segoe UI',sans-serif;outline:none}
+#dashboardAlumno .caps-profile-grid input:focus,#dashboardAlumno .caps-profile-grid select:focus{border-color:#d6a640;box-shadow:0 0 0 3px rgba(214,166,64,.14)}
+#dashboardAlumno .caps-profile-grid input[readonly],#dashboardAlumno .caps-profile-grid input:disabled,#dashboardAlumno .caps-profile-grid select:disabled{background:#f1f5f9;color:#64748b;opacity:1}
+#dashboardAlumno .caps-profile-label-text{display:block;line-height:1.35}
 #dashboardAlumno .caps-profile-wide{grid-column:1/-1}
 #dashboardAlumno .caps-optional{font-weight:500;color:#94a3b8}
 #dashboardAlumno .caps-profile-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 2px}
 #dashboardAlumno #capsProfileSaveStatus{font-size:.78rem;color:#64748b}
+#dashboardAlumno .caps-profile-action-buttons{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#dashboardAlumno #capsProfileEditButton{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;padding:11px 17px;font-weight:800;font-size:.82rem;cursor:pointer}
+#dashboardAlumno #capsProfileEditButton:hover{background:#f1f5f9;border-color:#94a3b8}
 #dashboardAlumno #capsProfileSaveButton{border:0;border-radius:8px;background:#F28C28;color:#fff;padding:12px 19px;font-weight:850;font-size:.82rem;cursor:pointer}
-#dashboardAlumno #capsProfileSaveButton:disabled{opacity:.55;cursor:wait}
+#dashboardAlumno #capsProfileSaveButton:disabled{opacity:.55;cursor:not-allowed}
 #dashboardAlumno .caps-profile-modal{display:none;position:fixed;inset:0;z-index:25000;align-items:center;justify-content:center;padding:18px;background:rgba(3,12,24,.78);backdrop-filter:blur(6px)}
 #dashboardAlumno .caps-profile-modal-card{position:relative;width:min(520px,100%);max-height:90vh;overflow:auto;padding:30px 28px 24px;border:1px solid rgba(214,166,64,.65);border-radius:17px;background:#fff;color:#263548;box-shadow:0 24px 80px rgba(0,0,0,.38);text-align:center}
 #dashboardAlumno .caps-profile-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:#64748b;font-size:1.5rem;cursor:pointer}
@@ -2021,14 +2025,14 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <label>CAPS ID<input id="capsProfileId" type="text" readonly></label>
       <label>Full Name<input id="capsProfileFullName" type="text" readonly></label>
       <label>Age<input id="capsProfileAge" type="number" min="1" max="120" step="1" required></label>
-      <label>Sex<input id="capsProfileSex" type="text" maxlength="40" required></label>
+      <label><span class="caps-profile-label-text">Sex</span><select id="capsProfileSex" required><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select></label>
       <label>Mother Tongue<input id="capsProfileMotherTongue" type="text" maxlength="160" required></label>
       <label>Other Languages<input id="capsProfileOtherLanguages" type="text" maxlength="500" placeholder="Enter languages or None" required></label>
-      <label>Current English Proficiency Level <span class="caps-optional">(optional)</span><input id="capsProfileEnglishLevel" type="text" maxlength="120"></label>
+      <label><span class="caps-profile-label-text">Current English Proficiency Level <span class="caps-optional">(optional)</span></span><input id="capsProfileEnglishLevel" type="text" maxlength="120"></label>
       <label>Current City of Residence<input id="capsProfileCurrentCity" type="text" maxlength="160" required></label>
       <label>Years Living in This City<input id="capsProfileYearsCurrent" type="number" min="0" max="120" step="0.5" required></label>
-      <label>Previous City of Residence <span class="caps-optional">(optional)</span><input id="capsProfilePreviousCity" type="text" maxlength="160"></label>
-      <label>Years Lived in That City <span class="caps-optional">(optional)</span><input id="capsProfileYearsPrevious" type="number" min="0" max="120" step="0.5"></label>
+      <label><span class="caps-profile-label-text">Previous City of Residence <span class="caps-optional">(optional)</span></span><input id="capsProfilePreviousCity" type="text" maxlength="160"></label>
+      <label><span class="caps-profile-label-text">Years Lived in That City <span class="caps-optional">(optional)</span></span><input id="capsProfileYearsPrevious" type="number" min="0" max="120" step="0.5"></label>
      </div></div>
      <div class="caps-profile-section"><h3>Father's Background</h3><div class="caps-profile-grid">
       <label>City of Birth<input id="capsProfileFatherCity" type="text" maxlength="160" required></label>
@@ -2040,7 +2044,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <label>Years Lived in That City<input id="capsProfileMotherYears" type="number" min="0" max="120" step="0.5" required></label>
       <label class="caps-profile-wide">Languages Exposed To<input id="capsProfileMotherLanguages" type="text" maxlength="500" required></label>
      </div></div>
-     <div class="caps-profile-actions"><p id="capsProfileSaveStatus" role="status" aria-live="polite">Your information will be stored securely in CAPS.</p><button type="submit" id="capsProfileSaveButton">Save Technical Profile</button></div>
+     <div class="caps-profile-actions"><p id="capsProfileSaveStatus" role="status" aria-live="polite">Your information will be stored securely in CAPS.</p><div class="caps-profile-action-buttons"><button type="button" id="capsProfileEditButton" hidden>Edit Profile</button><button type="submit" id="capsProfileSaveButton">Save Technical Profile</button></div></div>
     </form>
    </div>
   </section>
@@ -37907,7 +37911,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
  const dashboard=document.getElementById('dashboardAlumno');if(!dashboard)return;
  const tabs=[...dashboard.querySelectorAll('[data-caps-tab]')],panels=[...dashboard.querySelectorAll('[data-caps-panel]')];
  const iframe=document.getElementById('alumnoSpectrogram'),modal=document.getElementById('capsProfileModal');
- const form=document.getElementById('capsStudentProfileForm'),saveButton=document.getElementById('capsProfileSaveButton'),saveStatus=document.getElementById('capsProfileSaveStatus');
+ const form=document.getElementById('capsStudentProfileForm'),saveButton=document.getElementById('capsProfileSaveButton'),editButton=document.getElementById('capsProfileEditButton'),saveStatus=document.getElementById('capsProfileSaveStatus');
  const relayUrl=SUPABASE_URL+'/functions/v1/caps-relay';let profileLoaded=false,profileRequest=null,loadedProfileFor='';
  function setTab(name){
   tabs.forEach(t=>{const on=t.dataset.capsTab===name;t.classList.toggle('activo',on);t.setAttribute('aria-selected',on?'true':'false')});
@@ -37924,20 +37928,28 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   const response=await fetch(relayUrl,{method:'POST',headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,profile:profile||{}}),cache:'no-store',credentials:'omit'});
   const result=await response.json().catch(()=>({}));if(!response.ok||result?.ok!==true)throw Error(result?.error||'CAPS could not confirm the operation.');return result;
  }
+ function setProfileEditing(editing){
+  form?.querySelectorAll('input:not([readonly]),select').forEach(field=>{field.disabled=!editing});
+  saveButton.disabled=!editing;
+  editButton.hidden=!profileLoaded||!loadedProfileFor||editing===false&& !profileLoaded;
+  editButton.hidden=!profileLoaded||!loadedProfileFor;
+  editButton.disabled=editing;
+}
  function fillProfile(p){
   const code=String(currentStudentCode||'').trim().toUpperCase();
   document.getElementById('capsProfileId').value=p?.caps_id||('CAPS-'+code);
   document.getElementById('capsProfileFullName').value=p?.full_name||currentStudent?.nombre||'';
-  const fields={capsProfileAge:p?.age,capsProfileSex:p?.sex,capsProfileMotherTongue:p?.mother_tongue,capsProfileOtherLanguages:p?.other_languages,capsProfileEnglishLevel:p?.english_level,capsProfileCurrentCity:p?.current_city,capsProfileYearsCurrent:p?.years_in_current_city,capsProfilePreviousCity:p?.previous_city,capsProfileYearsPrevious:p?.years_in_previous_city,capsProfileFatherCity:p?.father_city_of_birth,capsProfileFatherYears:p?.father_years_in_birth_city,capsProfileFatherLanguages:p?.father_languages_exposed,capsProfileMotherCity:p?.mother_city_of_birth,capsProfileMotherYears:p?.mother_years_in_birth_city,capsProfileMotherLanguages:p?.mother_languages_exposed};
+  const fields={capsProfileAge:p?.age,capsProfileSex:String(p?.sex||'').toLowerCase(),capsProfileMotherTongue:p?.mother_tongue,capsProfileOtherLanguages:p?.other_languages,capsProfileEnglishLevel:p?.english_level,capsProfileCurrentCity:p?.current_city,capsProfileYearsCurrent:p?.years_in_current_city,capsProfilePreviousCity:p?.previous_city,capsProfileYearsPrevious:p?.years_in_previous_city,capsProfileFatherCity:p?.father_city_of_birth,capsProfileFatherYears:p?.father_years_in_birth_city,capsProfileFatherLanguages:p?.father_languages_exposed,capsProfileMotherCity:p?.mother_city_of_birth,capsProfileMotherYears:p?.mother_years_in_birth_city,capsProfileMotherLanguages:p?.mother_languages_exposed};
   Object.entries(fields).forEach(([id,v])=>document.getElementById(id).value=v??'');
  }
  async function loadProfile(force=false){
   const studentKey=String(currentStudentCode||'');if(profileRequest)return profileRequest;if(profileLoaded&&loadedProfileFor===studentKey&&!force)return;
   saveStatus.textContent='Loading your technical profile...';
-  profileRequest=(async()=>{try{const r=await relay('profile_get');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=studentKey;saveStatus.textContent=r.complete?'Your saved profile has been retrieved from CAPS.':'Complete all required fields and save your profile in CAPS.';saveStatus.style.color='#64748b'}catch(e){saveStatus.textContent=e.message||'Could not load your profile from CAPS.';saveStatus.style.color='#b91c1c';profileLoaded=false}finally{profileRequest=null}})();
+  profileRequest=(async()=>{try{const r=await relay('profile_get');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=studentKey;saveStatus.textContent=r.complete?'Your saved profile has been retrieved from CAPS.':'Complete all required fields and save your profile in CAPS.';saveStatus.style.color='#64748b';setProfileEditing(!r.complete)}catch(e){saveStatus.textContent=e.message||'Could not load your profile from CAPS.';saveStatus.style.color='#b91c1c';profileLoaded=false}finally{profileRequest=null}})();
   return profileRequest;
  }
  tabs.forEach(t=>t.addEventListener('click',()=>setTab(t.dataset.capsTab)));
+ editButton?.addEventListener('click',()=>{setProfileEditing(true);saveStatus.style.color='#64748b';saveStatus.textContent='Edit your information and save the changes to CAPS.';document.getElementById('capsProfileAge')?.focus()});
  document.getElementById('capsProfileModalGo')?.addEventListener('click',()=>{closeModal();setTab('profile')});
  document.getElementById('capsProfileModalClose')?.addEventListener('click',closeModal);
  document.getElementById('capsProfileModalLater')?.addEventListener('click',closeModal);
@@ -37947,9 +37959,9 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   e.preventDefault();if(!form.reportValidity())return;const v=id=>document.getElementById(id).value.trim();
   const p={age:v('capsProfileAge'),sex:v('capsProfileSex'),motherTongue:v('capsProfileMotherTongue'),otherLanguages:v('capsProfileOtherLanguages'),englishLevel:v('capsProfileEnglishLevel'),currentCity:v('capsProfileCurrentCity'),yearsInCurrentCity:v('capsProfileYearsCurrent'),previousCity:v('capsProfilePreviousCity'),yearsInPreviousCity:v('capsProfileYearsPrevious'),fatherCityOfBirth:v('capsProfileFatherCity'),fatherYearsInBirthCity:v('capsProfileFatherYears'),fatherLanguagesExposed:v('capsProfileFatherLanguages'),motherCityOfBirth:v('capsProfileMotherCity'),motherYearsInBirthCity:v('capsProfileMotherYears'),motherLanguagesExposed:v('capsProfileMotherLanguages')};
   saveButton.disabled=true;saveButton.textContent='Saving securely...';saveStatus.style.color='#64748b';saveStatus.textContent='Sending your information to CAPS...';
-  try{const r=await relay('profile_save',p);if(!r.complete)throw Error('CAPS did not confirm that your profile is complete.');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=String(currentStudentCode||'');saveStatus.style.color='#15803d';saveStatus.textContent='Your technical profile has been saved in CAPS.';setTab('spectrogram');const toast=document.createElement('div');toast.className='caps-profile-toast';toast.textContent='Your technical profile has been saved. Spectrogram recording is now available.';dashboard.appendChild(toast);setTimeout(()=>toast.remove(),4200)}
+  try{const r=await relay('profile_save',p);if(!r.complete)throw Error('CAPS did not confirm that your profile is complete.');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=String(currentStudentCode||'');setProfileEditing(false);saveStatus.style.color='#15803d';saveStatus.textContent='Your technical profile has been saved in CAPS.';setTab('spectrogram');const toast=document.createElement('div');toast.className='caps-profile-toast';toast.textContent='Your technical profile has been saved. Spectrogram recording is now available.';dashboard.appendChild(toast);setTimeout(()=>toast.remove(),4200)}
   catch(err){saveStatus.style.color='#b91c1c';saveStatus.textContent=err.message||'CAPS could not confirm your profile. Please try again.'}
-  finally{saveButton.disabled=false;saveButton.textContent='Save Technical Profile'}
+  finally{saveButton.disabled=!form.querySelector('input:not([readonly]):not(:disabled),select:not(:disabled)')?true:false;saveButton.textContent='Save Technical Profile'}
  });
  window.CAPSStudentProfileUI={open:()=>setTab('profile'),showCaptureNotice:showModal};setTab('spectrogram');
 })();
