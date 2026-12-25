@@ -527,6 +527,11 @@
     }
   });
 
+  window.addEventListener("message", event => {
+    if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== "caps:profile-saved") return;
+    profileIsComplete().catch(error => setStatus(error?.message || "Could not verify your technical profile.", true));
+  });
+
   syncStudentAccess();
   window.setInterval(syncStudentAccess, 1500);
   window.addEventListener("focus", syncStudentAccess);
