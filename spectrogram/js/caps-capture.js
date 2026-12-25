@@ -302,9 +302,19 @@
       const capturedAt = new Date().toISOString();
       recorder.start();
       spec.startRender();
+      const frameIntervalsMs = [];
+      let lastFrameTimestamp = null;
+      let frameObserverActive = true;
+      const observeAnalysisFrame = timestamp => {
+        if (lastFrameTimestamp !== null) frameIntervalsMs.push(timestamp - lastFrameTimestamp);
+        lastFrameTimestamp = timestamp;
+        if (frameObserverActive) window.requestAnimationFrame(observeAnalysisFrame);
+      };
+      window.requestAnimationFrame(observeAnalysisFrame);
       setStatus("Grabando voz y generando el espectrograma…");
       const imageReady = new Promise((resolve, reject) => {
         window.setTimeout(() => {
+          frameObserverActive = false;
           spec.stopRender();
           let pngPromise;
           try { pngPromise = canvasToPngBlob(); } catch (error) { pngPromise = Promise.reject(error); }
@@ -315,6 +325,14 @@
       const [audioBlob, imageBlob] = await Promise.all([audioReady, imageReady]);
       const canvas = document.getElementById("spectrogram");
       const analyser = spec.analyserView?.analyser;
+      const sortedIntervals = frameIntervalsMs.filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
+      const medianFrameIntervalMs = sortedIntervals.length
+        ? sortedIntervals[Math.floor(sortedIntervals.length / 2)]
+        : null;
+      const sampleRateHz = spec.player.context?.sampleRate ?? null;
+      const estimatedHopLengthSamples = sampleRateHz && medianFrameIntervalMs
+        ? Math.round(sampleRateHz * medianFrameIntervalMs / 1000)
+        : null;
       return {
         captureId: createCaptureId(),
         durationMs: 1500,
@@ -324,14 +342,17 @@
         phoneme: selectedPhoneme,
         capturedAt,
         technicalMetadata: {
-          sampleRateHz: spec.player.context?.sampleRate ?? null,
+          sampleRateHz,
           fftSize: analyser?.fftSize ?? null,
           windowSizeSamples: analyser?.fftSize ?? null,
           frequencyBinCount: analyser?.frequencyBinCount ?? null,
           smoothingTimeConstant: analyser?.smoothingTimeConstant ?? null,
           windowFunction: "Web Audio AnalyserNode default Blackman window",
           hopLengthSamples: null,
-          hopLengthMethod: "frame-driven requestAnimationFrame; variable interval",
+          estimatedHopLengthSamples,
+          medianFrameIntervalMs: medianFrameIntervalMs === null ? null : Math.round(medianFrameIntervalMs * 100) / 100,
+          observedFrameRateHz: medianFrameIntervalMs ? Math.round(100000 / medianFrameIntervalMs) / 100 : null,
+          hopLengthMethod: "No fixed hop; estimate from observed requestAnimationFrame interval",
           frequencyScale: "logarithmic",
           minimumFrequencyHz: spec.freqStart ?? 20,
           maximumFrequencyHz: spec.freqEnd ?? 20000,
