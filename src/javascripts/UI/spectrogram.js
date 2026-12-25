@@ -122,7 +122,7 @@ var spec3D = {
   },
 
   live: function() {
-    spec3D.player.live();
+    return spec3D.player.live();
   },
 
   userAudio: function(src) {
