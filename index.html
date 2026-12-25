@@ -37908,11 +37908,11 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
  const tabs=[...dashboard.querySelectorAll('[data-caps-tab]')],panels=[...dashboard.querySelectorAll('[data-caps-panel]')];
  const iframe=document.getElementById('alumnoSpectrogram'),modal=document.getElementById('capsProfileModal');
  const form=document.getElementById('capsStudentProfileForm'),saveButton=document.getElementById('capsProfileSaveButton'),saveStatus=document.getElementById('capsProfileSaveStatus');
- const relayUrl=SUPABASE_URL+'/functions/v1/caps-relay';let profileLoaded=false,profileRequest=null;
+ const relayUrl=SUPABASE_URL+'/functions/v1/caps-relay';let profileLoaded=false,profileRequest=null,loadedProfileFor='';
  function setTab(name){
   tabs.forEach(t=>{const on=t.dataset.capsTab===name;t.classList.toggle('activo',on);t.setAttribute('aria-selected',on?'true':'false')});
   panels.forEach(p=>p.classList.toggle('activo',p.dataset.capsPanel===name));
-  if(name==='profile')loadProfile(true);
+  if(name==='profile')loadProfile();
   if(name==='spectrogram'&&iframe?.contentWindow)iframe.contentWindow.postMessage('spectrogram:refresh',window.location.origin);
  }
  function showModal(){modal.style.display='flex';modal.setAttribute('aria-hidden','false');document.getElementById('capsProfileModalGo')?.focus()}
@@ -37932,9 +37932,9 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   Object.entries(fields).forEach(([id,v])=>document.getElementById(id).value=v??'');
  }
  async function loadProfile(force=false){
-  if(profileRequest)return profileRequest;if(profileLoaded&&!force)return;
+  const studentKey=String(currentStudentCode||'');if(profileRequest)return profileRequest;if(profileLoaded&&loadedProfileFor===studentKey&&!force)return;
   saveStatus.textContent='Loading your technical profile...';
-  profileRequest=(async()=>{try{const r=await relay('profile_get');fillProfile(r.profile);profileLoaded=true;saveStatus.textContent=r.complete?'Your saved profile has been retrieved from CAPS.':'Complete all required fields and save your profile in CAPS.';saveStatus.style.color='#64748b'}catch(e){saveStatus.textContent=e.message||'Could not load your profile from CAPS.';saveStatus.style.color='#b91c1c';profileLoaded=false}finally{profileRequest=null}})();
+  profileRequest=(async()=>{try{const r=await relay('profile_get');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=studentKey;saveStatus.textContent=r.complete?'Your saved profile has been retrieved from CAPS.':'Complete all required fields and save your profile in CAPS.';saveStatus.style.color='#64748b'}catch(e){saveStatus.textContent=e.message||'Could not load your profile from CAPS.';saveStatus.style.color='#b91c1c';profileLoaded=false}finally{profileRequest=null}})();
   return profileRequest;
  }
  tabs.forEach(t=>t.addEventListener('click',()=>setTab(t.dataset.capsTab)));
@@ -37947,7 +37947,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   e.preventDefault();if(!form.reportValidity())return;const v=id=>document.getElementById(id).value.trim();
   const p={age:v('capsProfileAge'),sex:v('capsProfileSex'),motherTongue:v('capsProfileMotherTongue'),otherLanguages:v('capsProfileOtherLanguages'),englishLevel:v('capsProfileEnglishLevel'),currentCity:v('capsProfileCurrentCity'),yearsInCurrentCity:v('capsProfileYearsCurrent'),previousCity:v('capsProfilePreviousCity'),yearsInPreviousCity:v('capsProfileYearsPrevious'),fatherCityOfBirth:v('capsProfileFatherCity'),fatherYearsInBirthCity:v('capsProfileFatherYears'),fatherLanguagesExposed:v('capsProfileFatherLanguages'),motherCityOfBirth:v('capsProfileMotherCity'),motherYearsInBirthCity:v('capsProfileMotherYears'),motherLanguagesExposed:v('capsProfileMotherLanguages')};
   saveButton.disabled=true;saveButton.textContent='Saving securely...';saveStatus.style.color='#64748b';saveStatus.textContent='Sending your information to CAPS...';
-  try{const r=await relay('profile_save',p);if(!r.complete)throw Error('CAPS did not confirm that your profile is complete.');fillProfile(r.profile);profileLoaded=true;saveStatus.style.color='#15803d';saveStatus.textContent='Your technical profile has been saved in CAPS.';setTab('spectrogram');const toast=document.createElement('div');toast.className='caps-profile-toast';toast.textContent='Your technical profile has been saved. Spectrogram recording is now available.';dashboard.appendChild(toast);setTimeout(()=>toast.remove(),4200)}
+  try{const r=await relay('profile_save',p);if(!r.complete)throw Error('CAPS did not confirm that your profile is complete.');fillProfile(r.profile);profileLoaded=true;loadedProfileFor=String(currentStudentCode||'');saveStatus.style.color='#15803d';saveStatus.textContent='Your technical profile has been saved in CAPS.';setTab('spectrogram');const toast=document.createElement('div');toast.className='caps-profile-toast';toast.textContent='Your technical profile has been saved. Spectrogram recording is now available.';dashboard.appendChild(toast);setTimeout(()=>toast.remove(),4200)}
   catch(err){saveStatus.style.color='#b91c1c';saveStatus.textContent=err.message||'CAPS could not confirm your profile. Please try again.'}
   finally{saveButton.disabled=false;saveButton.textContent='Save Technical Profile'}
  });
