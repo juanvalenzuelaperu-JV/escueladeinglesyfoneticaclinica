@@ -36,7 +36,7 @@
     metric(grid,'Segundo formante · F2','phF2','Hz');
     metric(grid,'Tercer formante · F3','phF3','Hz');
     panel.appendChild(grid);
-    var vowel=el('div','ph-vowel');vowel.appendChild(el('span','','Vocal inglesa acústicamente más cercana'));
+    var vowel=el('div','ph-vowel');vowel.appendChild(el('span','','Fonema inglés acústicamente más cercano'));
     var v=el('strong','','Esperando voz…');v.id='phVowel';vowel.appendChild(v);panel.appendChild(vowel);
     var chartWrap=el('div','ph-chart-wrap');chartWrap.appendChild(el('div','ph-chart-title','Espacio vocálico aproximado · F2 horizontal / F1 vertical'));
     var chart=document.createElement('canvas');chart.id='phVowelChart';chart.width=320;chart.height=190;chartWrap.appendChild(chart);panel.appendChild(chartWrap);
@@ -94,6 +94,115 @@
     }
     return score<4.8?best:null;
   }
+
+  // Inventario complementario SSBE: referencias descriptivas y reglas acústicas ligeras.
+  // Las consonantes se estiman por rasgos; no son umbrales clínicos ni pares mínimos entrenados.
+  var diphthongRefs = [
+    {ipa:'/eɪ/',name:'day',start:[530,1900],end:[300,2500]},
+    {ipa:'/aɪ/',name:'my',start:[750,1200],end:[300,2400]},
+    {ipa:'/ɔɪ/',name:'boy',start:[500,900],end:[300,2200]},
+    {ipa:'/əʊ/',name:'go',start:[500,1500],end:[330,900]},
+    {ipa:'/aʊ/',name:'now',start:[750,1200],end:[350,900]},
+    {ipa:'/ɪə/',name:'near',start:[430,2100],end:[500,1400]},
+    {ipa:'/eə/',name:'hair',start:[530,1900],end:[500,1400]},
+    {ipa:'/ʊə/',name:'tour',start:[470,1200],end:[500,1400]}
+  ];
+  var consonantRefs = [
+    {ipa:'/p/',name:'pen',kind:'plosive',voice:false,place:'bilabial'},
+    {ipa:'/b/',name:'book',kind:'plosive',voice:true,place:'bilabial'},
+    {ipa:'/t/',name:'tea',kind:'plosive',voice:false,place:'alveolar'},
+    {ipa:'/d/',name:'day',kind:'plosive',voice:true,place:'alveolar'},
+    {ipa:'/k/',name:'key',kind:'plosive',voice:false,place:'velar'},
+    {ipa:'/ɡ/',name:'go',kind:'plosive',voice:true,place:'velar'},
+    {ipa:'/f/',name:'fine',kind:'fricative',voice:false,place:'labiodental'},
+    {ipa:'/v/',name:'voice',kind:'fricative',voice:true,place:'labiodental'},
+    {ipa:'/θ/',name:'think',kind:'fricative',voice:false,place:'dental'},
+    {ipa:'/ð/',name:'this',kind:'fricative',voice:true,place:'dental'},
+    {ipa:'/s/',name:'see',kind:'fricative',voice:false,place:'alveolar'},
+    {ipa:'/z/',name:'zoo',kind:'fricative',voice:true,place:'alveolar'},
+    {ipa:'/ʃ/',name:'ship',kind:'fricative',voice:false,place:'postalveolar'},
+    {ipa:'/ʒ/',name:'measure',kind:'fricative',voice:true,place:'postalveolar'},
+    {ipa:'/h/',name:'house',kind:'fricative',voice:false,place:'glottal'},
+    {ipa:'/tʃ/',name:'chair',kind:'affricate',voice:false,place:'postalveolar'},
+    {ipa:'/dʒ/',name:'judge',kind:'affricate',voice:true,place:'postalveolar'},
+    {ipa:'/m/',name:'man',kind:'nasal',voice:true,place:'bilabial'},
+    {ipa:'/n/',name:'no',kind:'nasal',voice:true,place:'alveolar'},
+    {ipa:'/ŋ/',name:'sing',kind:'nasal',voice:true,place:'velar'},
+    {ipa:'/ɹ/',name:'red',kind:'approximant',voice:true,place:'postalveolar'},
+    {ipa:'/j/',name:'yes',kind:'approximant',voice:true,place:'palatal'},
+    {ipa:'/w/',name:'we',kind:'approximant',voice:true,place:'labial-velar'},
+    {ipa:'/l/',name:'leg',kind:'lateral',voice:true,place:'alveolar'}
+  ];
+  var formantTrail = [], energyTrail = [];
+  function acousticFeatures(time, spectrum, rate) {
+    var n=time.length, rms=0, crossings=0, i, prev=time[0]||0;
+    for(i=0;i<n;i++){rms+=time[i]*time[i];if(i&&((time[i]>=0&&prev<0)||(time[i]<0&&prev>=0)))crossings++;prev=time[i];}
+    rms=Math.sqrt(rms/n);
+    var zcr=crossings/n, hz=rate/(2*spectrum.length), total=0, weighted=0;
+    var low=0,mid=0,high=0, veryHigh=0;
+    for(i=1;i<spectrum.length;i++){
+      var db=spectrum[i]; if(!isFinite(db)||db<-110)continue;
+      var power=Math.pow(10,db/10), freq=i*hz;
+      total+=power;weighted+=power*freq;
+      if(freq<1000)low+=power;else if(freq<2500)mid+=power;else if(freq<5000)high+=power;else veryHigh+=power;
+    }
+    return {rms:rms,zcr:zcr,centroid:total?weighted/total:0,
+      low:total?low/total:0,mid:total?mid/total:0,high:total?high/total:0,
+      veryHigh:total?veryHigh/total:0};
+  }
+  function rememberFormants(f1,f2,features) {
+    formantTrail.push({f1:f1||0,f2:f2||0,rms:features.rms,centroid:features.centroid});
+    if(formantTrail.length>18)formantTrail.shift();
+    energyTrail.push(features.rms);if(energyTrail.length>8)energyTrail.shift();
+  }
+  function classifyDiphthong() {
+    if(formantTrail.length<8)return null;
+    var a=formantTrail[0],b=formantTrail[formantTrail.length-1];
+    if(!a.f1||!a.f2||!b.f1||!b.f2)return null;
+    var movement=Math.abs(b.f1-a.f1)+Math.abs(b.f2-a.f2);
+    if(movement<260)return null;
+    var best=null,score=Infinity;
+    for(var i=0;i<diphthongRefs.length;i++){
+      var d=diphthongRefs[i];
+      var e=Math.pow((a.f1-d.start[0])/360,2)+Math.pow((a.f2-d.start[1])/850,2)+
+        Math.pow((b.f1-d.end[0])/360,2)+Math.pow((b.f2-d.end[1])/850,2);
+      if(e<score){score=e;best=d;}
+    }
+    return score<12?best:null;
+  }
+  function classifyConsonant(x, voiced, burst) {
+    if(x.rms<.008)return null;
+    var c=null;
+    if(x.centroid>1700 && x.zcr>.055){
+      if(burst && x.centroid>2600)return consonantRefs[15+(voiced?1:0)];
+      if(x.centroid>3900)return voiced?consonantRefs[11]:consonantRefs[10]; // /z/ or /s/
+      if(x.centroid>2600)return voiced?consonantRefs[13]:consonantRefs[12]; // /ʒ/ or /ʃ/
+      if(x.centroid>1800)return voiced?consonantRefs[7]:consonantRefs[6]; // /v/ or /f/
+      return voiced?consonantRefs[9]:consonantRefs[8]; // /ð/ or /θ/
+    }
+    if(burst)return voiced?(x.centroid>1900?consonantRefs[5]:consonantRefs[3]):(x.centroid>1900?consonantRefs[4]:consonantRefs[0]);
+    if(voiced && x.low>.55 && x.centroid<1800){
+      if(x.centroid<650)return consonantRefs[17]; // /m/
+      if(x.centroid<1050)return consonantRefs[18]; // /n/
+      return consonantRefs[19]; // /ŋ/
+    }
+    if(voiced && x.centroid<2400){
+      if(x.centroid<850)return consonantRefs[22]; // /w/
+      if(x.centroid>1850)return consonantRefs[21]; // /j/
+      if(x.mid>.35 && x.high<.25)return consonantRefs[20]; // /ɹ/
+      return consonantRefs[23]; // /l/
+    }
+    if(!voiced && x.rms<.035 && x.centroid<2600)return consonantRefs[14]; // /h/
+    return c;
+  }
+  function classifyAll(f1,f2,features,voiced,burst) {
+    var dip=voiced?classifyDiphthong():null;
+    if(dip)return {ipa:dip.ipa,name:dip.name,kind:'diphthong'};
+    var vowel=voiced?classify(f1,f2):null;
+    if(vowel)return {ipa:vowel.ipa,name:vowel.name,kind:'vowel'};
+    var consonant=classifyConsonant(features,voiced,burst);
+    return consonant?{ipa:consonant.ipa,name:consonant.name,kind:consonant.kind}:null;
+  }
   function drawChart(f1,f2) {
     var c=document.getElementById('phVowelChart');if(!c)return;
     var ctx=c.getContext('2d'),w=c.width,h=c.height;
@@ -125,7 +234,7 @@
     var f1=peaks[0]&&peaks[0].db>-75?peaks[0].hz:0;
     var f2=peaks[1]&&peaks[1].db>-75?peaks[1].hz:0;
     var f3=peaks[2]&&peaks[2].db>-75?peaks[2].hz:0;
-    var voiced=pitch>0 && rms>.012;
+    var voiced=pitch>0 && rms>.012;\n    var features=acousticFeatures(timeData,freqData,sampleRate);\n    var previousEnergy=energyTrail.length?energyTrail[energyTrail.length-1]:features.rms;\n    var burst=energyTrail.length>=2 && features.rms>previousEnergy*1.75 && features.rms>.018;\n    rememberFormants(f1,f2,features);
     setText('phStatus',rms>.012?(voiced?'VOZ SONORA':'SONIDO ACTIVO'):'EN ESPERA');
     setText('phF0',voiced?Math.round(smooth('f0',pitch))+' Hz':'—');
     setText('phF1',voiced&&f1?Math.round(smooth('f1',f1))+' Hz':'—');
