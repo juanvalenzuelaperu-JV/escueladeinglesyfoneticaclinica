@@ -130,8 +130,39 @@
   });
 
   function setStatus(text, error = false) {
-    status.textContent = text;
+    status.replaceChildren(document.createTextNode(text));
     status.style.color = error ? "#ff9b9b" : "#b8c6d5";
+  }
+  function showTransferProgress() {
+    status.replaceChildren();
+    status.style.color = "#f4d38a";
+    status.style.display = "flex";
+    status.style.alignItems = "center";
+    status.style.gap = "9px";
+    const spinner = document.createElement("span");
+    spinner.setAttribute("aria-hidden", "true");
+    spinner.style.cssText = "display:inline-block;flex:0 0 17px;width:17px;height:17px;border:2px solid rgba(244,211,138,.25);border-top-color:#f4d38a;border-radius:50%;animation:capsTransferSpin .75s linear infinite";
+    const message = document.createElement("span");
+    message.textContent = "Enviando muestra a CAPS…";
+    status.append(spinner, message);
+  }
+  function showTransferSuccess(recordId) {
+    status.replaceChildren();
+    status.style.color = "#8ee0ad";
+    status.style.display = "block";
+    const heading = document.createElement("div");
+    heading.style.cssText = "font-weight:800;color:#8ee0ad;margin-bottom:3px";
+    heading.textContent = "✓ Muestra guardada en CAPS";
+    const identifier = document.createElement("div");
+    identifier.style.cssText = "font-size:10px;color:#c5d8ce;overflow-wrap:anywhere";
+    identifier.textContent = "ID CAPS: " + recordId;
+    status.append(heading, identifier);
+  }
+  if (!document.getElementById("capsTransferAnimation")) {
+    const style = document.createElement("style");
+    style.id = "capsTransferAnimation";
+    style.textContent = "@keyframes capsTransferSpin{to{transform:rotate(360deg)}}";
+    document.head.appendChild(style);
   }
   function setBusy(value, label) {
     busy = value;
@@ -430,6 +461,10 @@
     if (busy || !pendingCapture) return;
     setBusy(true, "ENVIANDO A CAPS…");
     sendButton.disabled = true;
+    tryAgainButton.disabled = true;
+    cancelButton.disabled = true;
+    sendButton.textContent = "ENVIANDO…";
+    showTransferProgress();
     try {
       const result = await sendPendingCapture();
       pendingCapture = null;
@@ -438,12 +473,15 @@
       clearPreview();
       showReview(false);
       setBusy(false, "CAPTURAR MUESTRA · 1.5 s");
-      setStatus("Muestra guardada en CAPS · ID " + result.research_id.slice(0, 8));
+      showTransferSuccess(result.research_id);
     } catch (error) {
       setBusy(false, "CAPTURAR MUESTRA · 1.5 s");
-      setStatus(error?.message || "No se pudo enviar la muestra.", true);
+      setStatus(error?.message || "No se pudo confirmar el envío. Conservamos la muestra para que puedas intentarlo nuevamente.", true);
     } finally {
       sendButton.disabled = false;
+      tryAgainButton.disabled = false;
+      cancelButton.disabled = false;
+      sendButton.textContent = "ENVIAR A CAPS";
     }
   });
 
