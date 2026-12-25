@@ -11325,7 +11325,7 @@ function abrirEditar(code, tipo) {
   document.getElementById("editPassword").value = "";
   const btnActualizarDni = document.getElementById("btnActualizarDniEdit");
   const inputDniPhoto = document.getElementById("editDniPhotoFile");
-  if (btnActualizarDni) btnActualizarDni.style.display = tipo === "alumno" ? "" : "none";
+  if (btnActualizarDni) btnActualizarDni.style.display = "";
   if (inputDniPhoto) inputDniPhoto.value = "";
   const telWrap = document.getElementById("editTelefonoWrap");
   const telInp = document.getElementById("editTelefono");
@@ -11420,29 +11420,37 @@ document.getElementById("btnVerDniEdit").addEventListener("click", () => {
   if (obj && obj.dniPhoto) showImageViewer(obj.dniPhoto); else alert("⚠️ Sin foto DNI.");
 });
 document.getElementById("btnActualizarDniEdit").addEventListener("click", () => {
-  if (document.getElementById("editTipo").value !== "alumno") return;
+  const tipo = document.getElementById("editTipo").value;
+  if (tipo !== "alumno" && tipo !== "docente") return;
   document.getElementById("editDniPhotoFile").click();
 });
 document.getElementById("editDniPhotoFile").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
+  const tipo = document.getElementById("editTipo").value;
   const code = document.getElementById("editCode").value;
-  if (!file || !code || document.getElementById("editTipo").value !== "alumno") return;
+  if (!file || !code || !["alumno", "docente"].includes(tipo)) return;
   if (!file.type.startsWith("image/")) { e.target.value = ""; alert("Selecciona un archivo de imagen."); return; }
   if (file.size > MAX_IMG_SIZE) { e.target.value = ""; alert("La imagen supera el límite permitido de 2 MB."); return; }
+  const bag = tipo === "alumno" ? state.students : state.teachers;
+  const bucket = tipo === "alumno" ? "dni-alumnos" : "dni-docentes";
   const button = document.getElementById("btnActualizarDniEdit");
+  const oldPhoto = bag[code]?.dniPhoto || null;
   button.disabled = true;
   const textoOriginal = button.textContent;
   button.textContent = "⏳ Subiendo foto…";
   try {
-    const photoUrl = await procesarImagen(file, "dni-alumnos");
-    if (!state.students[code]) throw new Error("No se encontró el registro del alumno.");
-    state.students[code].dniPhoto = photoUrl;
+    const photoUrl = await procesarImagen(file, bucket);
+    if (!bag[code]) throw new Error("No se encontró el registro.");
+    bag[code].dniPhoto = photoUrl;
     refreshAll();
     const saved = await saveStateRaw(state);
-    if (saved !== true) throw new Error("Supabase no confirmó el guardado de la nueva foto.");
+    if (saved !== true) {
+      bag[code].dniPhoto = oldPhoto;
+      throw new Error("Supabase no confirmó el guardado de la nueva foto.");
+    }
     alert("✅ Foto del DNI actualizada correctamente.");
   } catch (error) {
-    console.error("Error al actualizar foto DNI del alumno:", error);
+    console.error("Error al actualizar foto DNI:", error);
     alert("No se pudo actualizar la foto del DNI. Inténtalo nuevamente.");
   } finally {
     button.disabled = false;
@@ -18401,7 +18409,7 @@ console.log('Planilla lista y visible');
       </div>
       <div class="campo"><label>Usuario (no editable)</label><input type="text" id="editPadreUser" disabled style="background:#f1f5f9;"></div>
       <div class="campo"><label>Nueva contraseña <small style="color:var(--gris); font-weight:400;">(dejar vacío para no cambiar)</small></label><input type="text" id="editPadrePass" placeholder="••••••••"></div>
-      <div class="campo"><label>Foto del DNI</label><button type="button" class="btn btn-azul btn-mini" id="btnVerDniPadreEdit" style="width:100%;">📄 Ver Foto del DNI actual</button></div>
+      <div class="campo"><label>Evidencia de Identidad (DNI)</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-azul btn-mini" id="btnVerDniPadreEdit" style="flex:1;min-width:140px;">📄 Ver foto del DNI</button><button type="button" class="btn btn-slate btn-mini" id="btnActualizarDniPadreEdit" style="flex:1;min-width:140px;">📷 Actualizar foto</button></div><input type="file" id="editPadreDniPhotoFile" accept="image/*" hidden></div>
       <div class="tform-acciones" style="justify-content:flex-end; margin-top:10px;">
         <button type="button" class="btn btn-slate btn-mini" id="btnCancelarEditarPadre">Cancelar</button>
         <button type="submit" class="btn btn-verde btn-mini">Guardar cambios</button>
@@ -18431,6 +18439,13 @@ console.log('Planilla lista y visible');
     document.getElementById('editPadreNac').value     = p.fechaNac || '';
     document.getElementById('editPadreEdad').value    = p.edad || '';
     document.getElementById('editPadreDni').value     = p.dni || '';
+    const dniFileInput = document.getElementById('editPadreDniPhotoFile');
+    if (dniFileInput) dniFileInput.value = '';
+    const viewDniButton = document.getElementById('btnVerDniPadreEdit');
+    if (viewDniButton) {
+      viewDniButton.disabled = !p.dniPhoto;
+      viewDniButton.title = p.dniPhoto ? 'Ver foto del DNI actual' : 'No hay foto registrada';
+    }
     document.getElementById('editPadreUser').value    = user;
     document.getElementById('editPadrePass').value    = '';
     document.getElementById('editPadreDeFiltro').value = '';
@@ -18468,6 +18483,13 @@ console.log('Planilla lista y visible');
     if (t.id === 'btnCerrarEditarPadre' || t.id === 'btnCancelarEditarPadre') {
       e.preventDefault();
       document.getElementById('modalEditarPadre')?.classList.remove('visible');
+      return;
+    }
+
+    // 📷 Seleccionar nueva foto del DNI
+    if (t.id === 'btnActualizarDniPadreEdit') {
+      e.preventDefault();
+      document.getElementById('editPadreDniPhotoFile')?.click();
       return;
     }
 
@@ -18511,6 +18533,44 @@ console.log('Planilla lista y visible');
       e.preventDefault();
       window.abrirEditarPadre(t.dataset.editPadre);
       return;
+    }
+  });
+
+  // Actualizar foto DNI del padre/madre y confirmar el guardado remoto.
+  document.addEventListener('change', async function (e) {
+    if (e.target?.id !== 'editPadreDniPhotoFile') return;
+    const input = e.target;
+    const file = input.files?.[0];
+    const user = document.getElementById('editPadreUserOrig')?.value;
+    const p = state.padres?.[user];
+    if (!file || !p) return;
+    if (!file.type.startsWith('image/')) { input.value = ''; alert('Selecciona un archivo de imagen.'); return; }
+    if (file.size > MAX_IMG_SIZE) { input.value = ''; alert('La imagen supera el límite permitido de 2 MB.'); return; }
+    const button = document.getElementById('btnActualizarDniPadreEdit');
+    const previousPhoto = p.dniPhoto || null;
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = '⏳ Subiendo foto…';
+    try {
+      const photoUrl = await procesarImagen(file, 'dni-padres');
+      if (!state.padres?.[user]) throw new Error('No se encontró el registro del padre/madre.');
+      state.padres[user].dniPhoto = photoUrl;
+      const saved = await saveStateRaw(state);
+      if (saved !== true) {
+        state.padres[user].dniPhoto = previousPhoto;
+        throw new Error('Supabase no confirmó el guardado de la nueva foto.');
+      }
+      const viewButton = document.getElementById('btnVerDniPadreEdit');
+      if (viewButton) { viewButton.disabled = false; viewButton.title = 'Ver foto del DNI actual'; }
+      if (typeof renderAdminPadres === 'function') renderAdminPadres();
+      alert('✅ Foto del DNI actualizada correctamente.');
+    } catch (error) {
+      console.error('Error al actualizar foto DNI del padre/madre:', error);
+      alert('No se pudo actualizar la foto del DNI. Inténtalo nuevamente.');
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+      input.value = '';
     }
   });
 
