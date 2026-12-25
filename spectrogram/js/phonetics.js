@@ -41,11 +41,31 @@
     var v=el('strong','','Esperando voz…');v.id='phVowel';vowel.appendChild(v);panel.appendChild(vowel);
     var chartWrap=el('div','ph-chart-wrap');chartWrap.appendChild(el('div','ph-chart-title','Espacio vocálico aproximado · F2 horizontal / F1 vertical'));
     var chart=document.createElement('canvas');chart.id='phVowelChart';chart.width=320;chart.height=190;chartWrap.appendChild(chart);panel.appendChild(chartWrap);
-    panel.appendChild(el('div','ph-foot','Estimaciones acústicas orientativas. Los formantes se extraen mediante picos espectrales; no equivalen a una medición clínica LPC ni determinan por sí solos si la pronunciación es correcta.'));
+    var inventory=el('div','ph-library');
+    inventory.appendChild(el('div','ph-section-label ph-inventory-heading','BIBLIOTECA IPA · INGLÉS BRITÁNICO'));
+    inventory.appendChild(el('div','ph-inventory-note','Inventario de referencia con ejemplos léxicos. Selección visual de fonemas; sin controles adicionales.'));
+    function addGroup(label,items){
+      inventory.appendChild(el('div','ph-section-label',label));
+      var list=el('div','ph-inventory');
+      items.forEach(function(item){
+        var tile=el('div','ph-phone');
+        tile.appendChild(el('span','ph-phone-ipa',item.ipa));
+        tile.appendChild(el('span','ph-phone-word',item.name));
+        tile.setAttribute('title',item.ipa+' · '+item.name);
+        list.appendChild(tile);
+      });
+      inventory.appendChild(list);
+    }
+    addGroup('VOCALES · 12',vowelRefs);
+    addGroup('DIPTONGOS · 8',diphthongRefs);
+    addGroup('OCLUSIVAS · 6',consonantRefs.filter(function(x){return x.kind==='plosive';}));
+    addGroup('FRICATIVAS · 9',consonantRefs.filter(function(x){return x.kind==='fricative';}));
+    addGroup('AFRICADAS · 2',consonantRefs.filter(function(x){return x.kind==='affricate';}));
+    addGroup('NASales · 3',consonantRefs.filter(function(x){return x.kind==='nasal';}));
+    addGroup('APROXIMANTES Y LATERAL · 4',consonantRefs.filter(function(x){return x.kind==='approximant'||x.kind==='lateral';}));
+    panel.appendChild(inventory);
+    panel.appendChild(el('div','ph-foot','Estimaciones acústicas orientativas. La clasificación de consonantes y diptongos es experimental; no equivale a una evaluación clínica validada.'));
     document.body.appendChild(panel);
-    var toggle=el('button','','Fonética');toggle.id='phoneticsToggle';toggle.type='button';
-    toggle.addEventListener('click',function(){panel.classList.toggle('ph-hidden');});
-    document.body.appendChild(toggle);
     drawChart(0,0);
   }
   function smooth(key,value) {
@@ -211,7 +231,7 @@
     for(var x=35;x<w-12;x+=68){ctx.beginPath();ctx.moveTo(x,12);ctx.lineTo(x,h-24);ctx.stroke();}
     for(var y=18;y<h-20;y+=38){ctx.beginPath();ctx.moveTo(28,y);ctx.lineTo(w-10,y);ctx.stroke();}
     ctx.fillStyle='#aeb8c7';ctx.font='10px Roboto';ctx.fillText('F2 →',w-42,h-7);ctx.fillText('F1 ↓',4,12);
-    var refs=[[300,2500],[430,2100],[530,1900],[700,1750],[750,1100],[650,950],[500,900],[470,1200],[330,900],[600,1300],[500,1400]];
+    var refs=[[300,2500],[430,2100],[530,1900],[700,1750],[750,1100],[650,950],[500,900],[470,1200],[330,900],[600,1300],[500,1400],[500,1500]];
     ctx.font='10px Roboto';
     for(var i=0;i<refs.length;i++){
       var px=30+(refs[i][1]-700)/2100*(w-48), py=18+(refs[i][0]-250)/550*(h-48);
@@ -235,14 +255,15 @@
     var f1=peaks[0]&&peaks[0].db>-75?peaks[0].hz:0;
     var f2=peaks[1]&&peaks[1].db>-75?peaks[1].hz:0;
     var f3=peaks[2]&&peaks[2].db>-75?peaks[2].hz:0;
-    var voiced=pitch>0 && rms>.012;\n    var features=acousticFeatures(timeData,freqData,sampleRate);\n    var previousEnergy=energyTrail.length?energyTrail[energyTrail.length-1]:features.rms;\n    var burst=energyTrail.length>=2 && features.rms>previousEnergy*1.75 && features.rms>.018;\n    rememberFormants(f1,f2,features);
+    var voiced=pitch>0 && rms>.012;
+    var features=acousticFeatures(timeData,freqData,sampleRate);\n    var previousEnergy=energyTrail.length?energyTrail[energyTrail.length-1]:features.rms;\n    var burst=energyTrail.length>=2 && features.rms>previousEnergy*1.75 && features.rms>.018;\n    rememberFormants(f1,f2,features);
     setText('phStatus',rms>.012?(voiced?'VOZ SONORA':'SONIDO ACTIVO'):'EN ESPERA');
     setText('phF0',voiced?Math.round(smooth('f0',pitch))+' Hz':'—');
     setText('phF1',voiced&&f1?Math.round(smooth('f1',f1))+' Hz':'—');
     setText('phF2',voiced&&f2?Math.round(smooth('f2',f2))+' Hz':'—');
     setText('phF3',voiced&&f3?Math.round(smooth('f3',f3))+' Hz':'—');
-    var candidate=voiced?classify(values.f1||f1,values.f2||f2):null;
-    setText('phVowel',candidate?candidate.ipa+' · '+candidate.name:'No hay una vocal estable identificable');
+    var candidate=classifyAll(values.f1||f1,values.f2||f2,features,voiced,burst);
+    setText('phVowel',candidate?candidate.ipa+' · '+candidate.name:'Escuchando rasgos del fonema…');
     drawChart(voiced?values.f1:0,voiced?values.f2:0);
   }
   function init() {
