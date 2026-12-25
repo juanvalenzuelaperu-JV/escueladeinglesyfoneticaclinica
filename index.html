@@ -17839,48 +17839,50 @@ console.log('Planilla lista y visible');
     return (nombres[idx] || m) + ' ' + y;
   }
 
-  // Migración: filas antiguas sin "mes" → mes actual (solo una vez)
+  // Auditoría de periodos: nunca asignar automáticamente el mes actual
+  // a un registro histórico cuyo periodo no está documentado.
   function migrarMesSiFalta() {
     const bs = ensureCobros();
-    if (!bs || state.cobros._migratedMes) return;
-    const def = mesActual();
-    let n = 0;
-    Object.keys(bs).forEach(sc => {
-      (bs[sc].rows || []).forEach(r => {
-        if (!r.mes) { r.mes = def; n++; }
-      });
-    });
-    state.cobros._migratedMes = true;
-    if (n) {
-      try { saveState(); } catch (e) {}
-      console.log('📅 ' + n + ' fila(s) de cobro sin mes → asignadas a ' + def);
+    if (!bs) return;
+    const sinPeriodo = Object.values(bs).reduce((total, bucket) =>
+      total + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    if (sinPeriodo) {
+      console.warn('⚠️ Cobros: ' + sinPeriodo + ' registro(s) sin periodo identificable. Se conservan sin modificar.');
     }
   }
 
-  // Migración byGroup → byStudent (igual que antes)
+  // Migración conservadora byGroup → byStudent.
+  // Si existe al menos una fila sin periodo, se detiene toda la migración:
+  // no se inventa el mes y tampoco se marca como completada.
   function migrarByGroupSiExiste() {
-    if (!state || !state.cobros) return;
-    if (!state.cobros.byGroup) return;
-    if (state.cobros._migratedToStudents) return;
+    if (!state || !state.cobros || !state.cobros.byGroup || state.cobros._migratedToStudents) return;
+    const grupos = Object.values(state.cobros.byGroup);
+    const filas = grupos.flatMap(groupData => (groupData && groupData.rows) || []);
+    const sinPeriodo = filas.filter(row => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(row.mes || ''));
+    if (sinPeriodo.length) {
+      console.warn('⚠️ Migración byGroup detenida: ' + sinPeriodo.length + ' registro(s) históricos no tienen mes. No se modificó ningún registro.');
+      return;
+    }
     const bs = ensureCobros();
     if (!bs) return;
-    Object.values(state.cobros.byGroup).forEach(groupData => {
+    grupos.forEach(groupData => {
       (groupData.rows || []).forEach(row => {
         (row.studentCodes || []).forEach(sc => {
           let newId = row.id;
           if (newId && (newId.startsWith('row_parent_') || newId.startsWith('row_student_'))) {
-            newId = 'auto_' + sc + '_' + (row.mes || mesActual());
+            newId = 'auto_' + sc + '_' + row.mes;
           }
           if (!bs[sc]) bs[sc] = { rows: [] };
           if (!bs[sc].rows.some(r => r.id === newId)) {
-            bs[sc].rows.push({ ...row, id: newId, mes: row.mes || mesActual() });
+            bs[sc].rows.push({ ...row, id: newId, mes: row.mes });
           }
         });
       });
     });
     state.cobros._migratedToStudents = true;
     try { saveState(); } catch (e) {}
-    console.log('✅ Cobros migrados de byGroup → byStudent');
+    console.log('✅ Cobros con periodo identificado migrados de byGroup → byStudent');
   }
 
   // ══════════════════════════════════════════════════════════
@@ -17958,21 +17960,13 @@ console.log('Planilla lista y visible');
         }
       : auto;
 
-    // Solo manuales de este mes
+    // Solo mostrar cargos manuales cuyo periodo coincide exactamente.
+    // Los registros sin mes se conservan y se reportan aparte; no se replican
+    // visualmente en todos los meses ni se alteran durante el render.
     const manualRows = saved.rows.filter(r => {
       if (!r.id || r.id.startsWith('auto_')) return false;
-      return (r.mes || mes) === mes;
+      return r.mes === mes;
     });
-
-    // Asegurar que la auto esté en el bucket (sin borrar otros meses)
-    const sinEsteMes = saved.rows.filter(r => {
-      if (r.id && r.id.startsWith('auto_') && (r.mes === mes || r.id === auto.id || r.id === 'auto_' + studentCode)) {
-        return false;
-      }
-      if (r.id && !r.id.startsWith('auto_') && (r.mes || '') === mes) return false;
-      return true;
-    });
-    saved.rows = [...sinEsteMes, mergedAuto, ...manualRows];
 
     return [mergedAuto, ...manualRows];
   }
@@ -18008,8 +18002,7 @@ console.log('Planilla lista y visible');
     codesToShow.forEach(code => {
       const rows = mergeRowsForStudent(code, mes);
       rows.forEach(r => {
-        r._studentCode = code;
-        allRows.push(r);
+        allRows.push({ ...r, _studentCode: code });
       });
     });
 
@@ -18134,6 +18127,21 @@ console.log('Planilla lista y visible');
         <div class="et">Total del mes</div>
         <div class="val">S/ ${total.toFixed(2)}</div>
       </div>`;
+    const cobros = state.cobros || {};
+    const sinPeriodoAlumno = Object.values(cobros.byStudent || {}).reduce((n, bucket) =>
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    const sinPeriodoGrupo = Object.values(cobros.byGroup || {}).reduce((n, bucket) =>
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    const sinPeriodo = sinPeriodoAlumno + sinPeriodoGrupo;
+    if (sinPeriodo) {
+      cont.insertAdjacentHTML('beforeend', `
+        <div style="grid-column:1/-1;padding:12px 14px;border:1px solid #d97706;border-left:4px solid #d97706;border-radius:10px;background:#fffbeb;color:#78350f;font-size:.84rem;">
+          ⚠️ <strong>${sinPeriodo} registro(s) histórico(s) sin periodo identificado.</strong>
+          No se incluyen en los totales mensuales ni se asignarán automáticamente al mes actual. Requieren revisión antes de migrarlos.
+        </div>`);
+    }
   }
 
   function findRow(rowId, studentCode) {
@@ -18145,6 +18153,19 @@ console.log('Planilla lista y visible');
     for (const sc of Object.keys(bs)) {
       const found = (bs[sc].rows || []).find(r => r.id === rowId);
       if (found) return found;
+    }
+    // Las filas automáticas se materializan únicamente cuando el usuario
+    // ejecuta una acción sobre ellas, nunca por el simple renderizado.
+    if (studentCode && rowId && rowId.startsWith('auto_' + studentCode + '_')) {
+      const mes = rowId.slice(('auto_' + studentCode + '_').length);
+      if (/^\\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+        const bucket = getStudentCobros(studentCode);
+        const auto = generateAutoRow(studentCode, mes);
+        if (auto) {
+          bucket.rows.push(auto);
+          return auto;
+        }
+      }
     }
     return null;
   }
@@ -29440,13 +29461,14 @@ try {
 
     const rows = filasCobroAlumno(code).filter(r => mesDeFila(r) === mes);
 
-    const pagada = rows.find(r => r.estado === 'pagado');
-    if (pagada) {
+    // No permitir que una fila pagada oculte otros conceptos pendientes.
+    const pendiente = rows.find(r => !['pagado', 'permiso_extemporaneo'].includes(r.estado || 'pendiente'));
+    if (pendiente) {
       return {
-        mes, estado: 'pagado', row: pagada,
-        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null,
-        concepto: pagada.concepto || 'Mensualidad',
-        monto: pagada.monto
+        mes, estado: 'pendiente', row: pendiente,
+        sunat: (pendiente.sunat && pendiente.sunat.url) ? pendiente.sunat : null,
+        concepto: pendiente.concepto || 'Mensualidad',
+        monto: pendiente.monto
       };
     }
 
@@ -29457,6 +29479,16 @@ try {
         sunat: (permiso.sunat && permiso.sunat.url) ? permiso.sunat : null,
         concepto: permiso.concepto || 'Mensualidad',
         monto: permiso.monto
+      };
+    }
+
+    const pagada = rows.find(r => r.estado === 'pagado');
+    if (pagada) {
+      return {
+        mes, estado: 'pagado', row: pagada,
+        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null,
+        concepto: pagada.concepto || 'Mensualidad',
+        monto: pagada.monto
       };
     }
 
