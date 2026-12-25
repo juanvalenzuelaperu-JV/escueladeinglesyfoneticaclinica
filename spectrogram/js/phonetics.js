@@ -194,7 +194,8 @@
   function classifyConsonant(x, voiced, burst) {
     if(x.rms<.008)return null;
     var c=null;
-    if(!voiced && x.centroid<1700 && x.rms<.035)return consonantRefs[14]; // /h/\n    if(x.centroid>1700 && x.zcr>.055){
+    if(!voiced && x.centroid<1700 && x.rms<.035)return consonantRefs[14]; // /h/
+    if(x.centroid>1700 && x.zcr>.055){
       if(burst && x.centroid>2600)return consonantRefs[15+(voiced?1:0)];
       if(x.centroid>3900)return voiced?consonantRefs[11]:consonantRefs[10]; // /z/ or /s/
       if(x.centroid>2600)return voiced?consonantRefs[13]:consonantRefs[12]; // /ʒ/ or /ʃ/
@@ -256,7 +257,10 @@
     var f2=peaks[1]&&peaks[1].db>-75?peaks[1].hz:0;
     var f3=peaks[2]&&peaks[2].db>-75?peaks[2].hz:0;
     var voiced=pitch>0 && rms>.012;
-    var features=acousticFeatures(timeData,freqData,sampleRate);\n    var previousEnergy=energyTrail.length?energyTrail[energyTrail.length-1]:features.rms;\n    var burst=energyTrail.length>=2 && features.rms>previousEnergy*1.75 && features.rms>.018;\n    rememberFormants(f1,f2,features);
+    var features=acousticFeatures(timeData,freqData,sampleRate);
+    var previousEnergy=energyTrail.length?energyTrail[energyTrail.length-1]:features.rms;
+    var burst=energyTrail.length>=2 && features.rms>previousEnergy*1.75 && features.rms>.018;
+    rememberFormants(f1,f2,features);
     setText('phStatus',rms>.012?(voiced?'VOZ SONORA':'SONIDO ACTIVO'):'EN ESPERA');
     setText('phF0',voiced?Math.round(smooth('f0',pitch))+' Hz':'—');
     setText('phF1',voiced&&f1?Math.round(smooth('f1',f1))+' Hz':'—');
