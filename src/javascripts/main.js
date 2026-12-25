@@ -33,6 +33,7 @@ window.requestAnimFrame = (function(){
 
 // -~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~
 var spec3D = require('./UI/spectrogram');
+window.schoolSpectrogram = spec3D;
 // -~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~-~
 
 $(function(){
