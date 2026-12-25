@@ -100,10 +100,27 @@ Deno.serve(async (req: Request) => {
     const form = await req.formData();
     const captureId = String(form.get("capture_id") ?? "").trim();
     const durationMs = Number(form.get("duration_ms") ?? 0);
+    const category = String(form.get("category") ?? "").trim();
+    const phoneme = String(form.get("phoneme") ?? "").trim();
+    const capturedAt = String(form.get("captured_at") ?? "").trim();
+    const rawTechnical = String(form.get("technical_metadata") ?? "{}");
     const audio = form.get("audio");
     const image = form.get("spectrogram");
+    const allowedPhonemes: Record<string, string[]> = {
+      vocales: ["ɪ","e","æ","ʌ","ɒ","ʊ","ə","iː","ɑː","ɔː","uː","ɜː"],
+      diptongos: ["eɪ","aɪ","ɔɪ","əʊ","aʊ","ɪə","eə","ʊə"],
+      consonantes: ["p","b","t","d","k","ɡ","f","v","θ","ð","s","z","ʃ","ʒ","h","tʃ","dʒ","m","n","ŋ","l","ɹ","j","w"]
+    };
     if (!validUuid(captureId)) return json({ error: "Identificador de captura inválido." }, 400, origin);
+    if (!Object.prototype.hasOwnProperty.call(allowedPhonemes, category) || !allowedPhonemes[category].includes(phoneme)) {
+      return json({ error: "Selecciona una categoría y un fonema IPA válidos." }, 400, origin);
+    }
     if (durationMs !== 1500) return json({ error: "La captura debe durar exactamente 1.5 segundos." }, 400, origin);
+    if (rawTechnical.length > 12000) return json({ error: "Los parámetros técnicos superan el tamaño permitido." }, 400, origin);
+    let technical: Record<string, unknown>;
+    try { technical = JSON.parse(rawTechnical); } catch { return json({ error: "Los parámetros técnicos no son válidos." }, 400, origin); }
+    if (!technical || typeof technical !== "object" || Array.isArray(technical)) return json({ error: "Los parámetros técnicos no son válidos." }, 400, origin);
+    const captureTimestamp = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt).toISOString() : new Date().toISOString();
     if (!(audio instanceof File) || !(image instanceof File)) return json({ error: "Se necesitan el audio y su espectrograma." }, 400, origin);
     if (audio.size < 1 || audio.size > MAX_FILE_SIZE) return json({ error: "El audio debe pesar como máximo 2 MB." }, 413, origin);
     if (image.size < 1 || image.size > MAX_FILE_SIZE || image.type.toLowerCase() !== "image/png") {
@@ -113,15 +130,30 @@ Deno.serve(async (req: Request) => {
     const audioExt = audioExtension(audioMime);
     if (!audioExt) return json({ error: "El formato de audio no es compatible." }, 400, origin);
 
-    // CAPS receives a stable pseudonymous participant code, never the student's portal code or name.
+    // CAPS receives pseudonymous student and group references, never names or portal codes.
     const participantCode = "S-" + (await hmacHex(ingestKey, "school-student:" + portalCode)).slice(0, 24);
+    const { data: appState, error: appStateError } = await admin.from("app_state").select("data").eq("id", "main").maybeSingle();
+    if (appStateError) throw appStateError;
+    const schoolGroups = Array.isArray(appState?.data?.groups) ? appState.data.groups : [];
+    const assignedGroups = schoolGroups.filter((group: Record<string, unknown>) =>
+      group && group.cerrado !== true && Array.isArray(group.studentCodes) &&
+      group.studentCodes.some((code: unknown) => String(code).trim().toUpperCase() === portalCode)
+    );
+    const groupCodes = await Promise.all(assignedGroups
+      .filter((group: Record<string, unknown>) => typeof group.id === "string" && group.id.trim())
+      .map(async (group: Record<string, unknown>) => "G-" + (await hmacHex(ingestKey, "school-group:" + String(group.id))).slice(0, 24)));
     const payload = new FormData();
     payload.append("capture_id", captureId);
     payload.append("participant_code", participantCode);
     payload.append("duration_ms", "1500");
+    payload.append("category", category);
+    payload.append("phoneme", phoneme);
+    payload.append("group_codes", JSON.stringify(groupCodes));
+    payload.append("captured_at", captureTimestamp);
+    payload.append("technical_metadata", JSON.stringify(technical));
     payload.append("capture_source", "school_portal");
     payload.append("recorded_at", limaDate());
-    payload.append("language", "es-PE");
+    payload.append("language", "en-GB");
     payload.append("audio", new File([audio], "voice." + audioExt, { type: audioMime }));
     payload.append("spectrogram", new File([image], "spectrogram.png", { type: "image/png" }));
 
