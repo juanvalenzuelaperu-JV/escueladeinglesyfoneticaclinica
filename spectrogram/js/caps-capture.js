@@ -16,6 +16,87 @@
   panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><div id="capsCountdown" aria-live="assertive" style="display:none;text-align:center;color:#f4c96b;font-size:42px;font-weight:800;line-height:1.2;padding:8px 0">3</div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR MUESTRA · 1.5 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Audio e imagen se enviarán juntos a CAPS.</div><div id="capsReview" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)"><div style="font-size:11px;font-weight:700;color:#f4f6fa;margin-bottom:6px">REVISA TU PRONUNCIACIÓN</div><audio id="capsPreviewAudio" controls preload="metadata" style="width:100%;height:34px;margin-bottom:9px"></audio><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="capsTryAgain" type="button" style="border:1px solid #d9b66b;border-radius:7px;background:transparent;color:#f4d38a;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">TRY AGAIN</button><button id="capsCancel" type="button" style="border:1px solid rgba(255,255,255,.3);border-radius:7px;background:rgba(255,255,255,.08);color:#e2e8f0;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">CANCELAR</button><button id="capsSend" type="button" style="border:0;border-radius:7px;background:#4ca879;color:#071b13;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">ENVIAR A CAPS</button></div></div>';
   document.body.appendChild(panel);
 
+  const PHONEMES = {
+    vocales: ["ɪ","e","æ","ʌ","ɒ","ʊ","ə","iː","ɑː","ɔː","uː","ɜː"],
+    diptongos: ["eɪ","aɪ","ɔɪ","əʊ","aʊ","ɪə","eə","ʊə"],
+    consonantes: ["p","b","t","d","k","ɡ","f","v","θ","ð","s","z","ʃ","ʒ","h","tʃ","dʒ","m","n","ŋ","l","ɹ","j","w"]
+  };
+  let selectedCategory = null;
+  let selectedPhoneme = null;
+  const phonemeModal = document.createElement("div");
+  phonemeModal.id = "capsPhonemeModal";
+  phonemeModal.setAttribute("role", "dialog");
+  phonemeModal.setAttribute("aria-modal", "true");
+  phonemeModal.setAttribute("aria-labelledby", "capsPhonemeTitle");
+  phonemeModal.style.cssText = "display:none;position:fixed;inset:0;z-index:10000;align-items:center;justify-content:center;padding:16px;background:rgba(2,8,16,.82);backdrop-filter:blur(7px);font:14px/1.45 Arial,sans-serif";
+  phonemeModal.innerHTML = '<div style="width:min(540px,100%);max-height:88vh;overflow:auto;padding:20px;background:#102239;border:1px solid rgba(217,182,107,.7);border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.55);color:#f4f6fa"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div style="color:#d9b66b;font-size:10px;font-weight:800;letter-spacing:2px">CAPS · MUESTRA DE ALUMNO</div><h2 id="capsPhonemeTitle" style="font-size:20px;margin:5px 0">Selecciona el fonema que vas a grabar</h2><p style="color:#aab7c8;font-size:12px;margin:0 0 16px">Primero elige una categoría y después un único fonema IPA británico.</p></div><button id="capsPhonemeClose" type="button" aria-label="Cerrar" style="border:1px solid rgba(255,255,255,.2);border-radius:7px;background:rgba(255,255,255,.07);color:#fff;padding:7px 10px;cursor:pointer">✕</button></div><div style="font-size:10px;color:#aab7c8;letter-spacing:1.5px;margin-bottom:8px">PASO 1 · CATEGORÍA</div><div id="capsPhonemeCategories" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><button data-category="vocales" type="button" style="border:1px solid rgba(255,255,255,.18);border-radius:7px;background:#172e49;color:#e8edf4;padding:12px 5px;font-size:10px;font-weight:800;cursor:pointer">VOCALES</button><button data-category="diptongos" type="button" style="border:1px solid rgba(255,255,255,.18);border-radius:7px;background:#172e49;color:#e8edf4;padding:12px 5px;font-size:10px;font-weight:800;cursor:pointer">DIPTONGOS</button><button data-category="consonantes" type="button" style="border:1px solid rgba(255,255,255,.18);border-radius:7px;background:#172e49;color:#e8edf4;padding:12px 5px;font-size:10px;font-weight:800;cursor:pointer">CONSONANTES</button></div><div style="font-size:10px;color:#aab7c8;letter-spacing:1.5px;margin:18px 0 8px">PASO 2 · FONEMA IPA</div><div id="capsPhonemeChoices" style="display:flex;flex-wrap:wrap;gap:8px;min-height:48px;padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(0,0,0,.14)"><span style="color:#aab7c8;font-size:12px">Selecciona primero una categoría.</span></div><div id="capsPhonemeSelected" aria-live="polite" style="margin-top:12px;padding:10px 12px;border:1px solid rgba(103,214,229,.25);border-radius:7px;background:rgba(103,214,229,.07);color:#67d6e5;font-size:12px">Todavía no has seleccionado un fonema.</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px"><button id="capsPhonemeCancel" type="button" style="border:1px solid rgba(255,255,255,.22);border-radius:7px;background:transparent;color:#e8edf4;padding:11px 14px;font-size:10px;font-weight:800;cursor:pointer">CANCELAR</button><button id="capsPhonemeContinue" type="button" disabled style="border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 16px;font-size:10px;font-weight:900;cursor:pointer;opacity:.45">CONTINUAR A CAPTURA</button></div></div>';
+  document.body.appendChild(phonemeModal);
+  const phonemeChoices = phonemeModal.querySelector("#capsPhonemeChoices");
+  const phonemeSelected = phonemeModal.querySelector("#capsPhonemeSelected");
+  const phonemeContinue = phonemeModal.querySelector("#capsPhonemeContinue");
+  function closePhonemeSelector(reset = false) {
+    phonemeModal.style.display = "none";
+    if (reset) { selectedCategory = null; selectedPhoneme = null; }
+  }
+  function renderPhonemeChoices(category) {
+    selectedCategory = category;
+    selectedPhoneme = null;
+    phonemeContinue.disabled = true;
+    phonemeContinue.style.opacity = ".45";
+    phonemeSelected.textContent = "Todavía no has seleccionado un fonema.";
+    phonemeModal.querySelectorAll("[data-category]").forEach(button => {
+      const active = button.dataset.category === category;
+      button.style.borderColor = active ? "#d9b66b" : "rgba(255,255,255,.18)";
+      button.style.background = active ? "rgba(217,182,107,.18)" : "#172e49";
+      button.style.color = active ? "#f4d38a" : "#e8edf4";
+    });
+    phonemeChoices.replaceChildren();
+    PHONEMES[category].forEach(phoneme => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = phoneme;
+      choice.style.cssText = "min-width:48px;border:1px solid rgba(255,255,255,.18);border-radius:7px;background:#091827;color:#f4f6fa;padding:10px 12px;font-size:19px;cursor:pointer";
+      choice.addEventListener("click", () => {
+        selectedPhoneme = phoneme;
+        phonemeChoices.querySelectorAll("button").forEach(item => {
+          const active = item === choice;
+          item.style.borderColor = active ? "#d9b66b" : "rgba(255,255,255,.18)";
+          item.style.background = active ? "rgba(217,182,107,.2)" : "#091827";
+          item.style.color = active ? "#f5d58d" : "#f4f6fa";
+        });
+        phonemeSelected.textContent = "Fonema seleccionado: /" + phoneme + "/";
+        phonemeContinue.disabled = false;
+        phonemeContinue.style.opacity = "1";
+      });
+      phonemeChoices.appendChild(choice);
+    });
+  }
+  function openPhonemeSelector() {
+    if (busy) return;
+    selectedCategory = null;
+    selectedPhoneme = null;
+    phonemeModal.querySelectorAll("[data-category]").forEach(button => {
+      button.style.borderColor = "rgba(255,255,255,.18)";
+      button.style.background = "#172e49";
+      button.style.color = "#e8edf4";
+    });
+    phonemeChoices.innerHTML = '<span style="color:#aab7c8;font-size:12px">Selecciona primero una categoría.</span>';
+    phonemeSelected.textContent = "Todavía no has seleccionado un fonema.";
+    phonemeContinue.disabled = true;
+    phonemeContinue.style.opacity = ".45";
+    phonemeModal.style.display = "flex";
+  }
+  phonemeModal.querySelectorAll("[data-category]").forEach(button => {
+    button.addEventListener("click", () => renderPhonemeChoices(button.dataset.category));
+  });
+  phonemeModal.querySelector("#capsPhonemeClose").addEventListener("click", () => closePhonemeSelector(true));
+  phonemeModal.querySelector("#capsPhonemeCancel").addEventListener("click", () => closePhonemeSelector(true));
+  phonemeContinue.addEventListener("click", () => {
+    if (!selectedCategory || !selectedPhoneme) return;
+    closePhonemeSelector(false);
+    captureForReview();
+  });
+
   const reopen = document.createElement("button");
   reopen.id = "capsCaptureReopen";
   reopen.type = "button";
@@ -84,6 +165,7 @@
   }
   async function captureForReview() {
     if (busy) return;
+    if (!selectedCategory || !selectedPhoneme) { openPhonemeSelector(); return; }
     setBusy(true, "PREPARANDO…");
     showReview(false);
     try {
@@ -230,11 +312,36 @@
         }, 1500);
       });
       const [audioBlob, imageBlob] = await Promise.all([audioReady, imageReady]);
+      const canvas = document.getElementById("spectrogram");
+      const analyser = spec.analyserView?.analyser;
+      const capturedAt = new Date().toISOString();
       return {
         captureId: createCaptureId(),
         durationMs: 1500,
         audioBlob,
-        imageBlob
+        imageBlob,
+        category: selectedCategory,
+        phoneme: selectedPhoneme,
+        capturedAt,
+        technicalMetadata: {
+          sampleRateHz: spec.player.context?.sampleRate ?? null,
+          fftSize: analyser?.fftSize ?? null,
+          windowSizeSamples: analyser?.fftSize ?? null,
+          frequencyBinCount: analyser?.frequencyBinCount ?? null,
+          smoothingTimeConstant: analyser?.smoothingTimeConstant ?? null,
+          windowFunction: "Web Audio AnalyserNode default Blackman window",
+          hopLengthSamples: null,
+          hopLengthMethod: "frame-driven requestAnimationFrame; variable interval",
+          frequencyScale: "logarithmic",
+          minimumFrequencyHz: spec.freqStart ?? 20,
+          maximumFrequencyHz: spec.freqEnd ?? 20000,
+          spectrogramCanvasWidthPx: canvas?.width ?? null,
+          spectrogramCanvasHeightPx: canvas?.height ?? null,
+          exportedImageWidthPx: Math.min(canvas?.width ?? 0, MAX_WIDTH),
+          exportedImageHeightPx: canvas?.width ? Math.round(canvas.height * Math.min(1, MAX_WIDTH / canvas.width)) : null,
+          analysisUpdateMethod: "requestAnimationFrame",
+          captureDurationMs: 1500
+        }
       };
     } finally {
       spec.stopRender();
@@ -254,6 +361,10 @@
     const form = new FormData();
     form.append("capture_id", pendingCapture.captureId);
     form.append("duration_ms", "1500");
+    form.append("category", pendingCapture.category);
+    form.append("phoneme", pendingCapture.phoneme);
+    form.append("captured_at", pendingCapture.capturedAt);
+    form.append("technical_metadata", JSON.stringify(pendingCapture.technicalMetadata));
     form.append("audio", pendingCapture.audioBlob, "voice-recording");
     form.append("spectrogram", pendingCapture.imageBlob, "spectrogram.png");
     const response = await fetch(RELAY_URL, {
@@ -273,11 +384,13 @@
     return result;
   }
 
-  button.addEventListener("click", captureForReview);
+  button.addEventListener("click", openPhonemeSelector);
 
   cancelButton.addEventListener("click", () => {
     if (busy) return;
     pendingCapture = null;
+    selectedCategory = null;
+    selectedPhoneme = null;
     clearPreview();
     showReview(false);
     setStatus("Captura cancelada. No se envió ninguna muestra a CAPS.");
@@ -299,9 +412,11 @@
     try {
       const result = await sendPendingCapture();
       pendingCapture = null;
+      selectedCategory = null;
+      selectedPhoneme = null;
       clearPreview();
       showReview(false);
-      setBusy(false, "CAPTURAR OTRA MUESTRA · 1.5 s");
+      setBusy(false, "CAPTURAR MUESTRA · 1.5 s");
       setStatus("Muestra guardada en CAPS · ID " + result.research_id.slice(0, 8));
     } catch (error) {
       setBusy(false, "CAPTURAR MUESTRA · 1.5 s");
