@@ -4758,6 +4758,33 @@ function saveState() {
    UTILIDADES
    ============================================================ */
 function formatearFecha(iso) { if (!iso) return "—"; const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; }
+function obtenerInstanteOficialPeru() {
+  const ms = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  return Number.isFinite(ms) ? new Date(ms) : null;
+}
+function fechaHoyPeru() {
+  const ahora = obtenerInstanteOficialPeru();
+  if (!ahora) return null;
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(ahora);
+  const p = Object.fromEntries(partes.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+function fechaISOCalendario(fecha) {
+  if (!(fecha instanceof Date) || !Number.isFinite(fecha.getTime())) return '';
+  return `${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}`;
+}
+function horaActual() {
+  const ahora = obtenerInstanteOficialPeru();
+  return ahora ? ahora.toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : 'Sin sincronizar';
+}
+function jvVencimientoVigente(vence) {
+  const ahora = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  return Number.isFinite(ahora) && Number.isFinite(vence) && vence > ahora;
+}
+function jvVencimientoCumplido(vence) {
+  const ahora = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  return Number.isFinite(ahora) && Number.isFinite(vence) && vence <= ahora;
+}
 function claseNota(n) { if (n >= 16) return "alta"; if (n >= 12) return "media"; return "baja"; }
 function claseEstadoAsistencia(e) { const val = e ? e.toLowerCase() : ""; if (val === "present") return "estado-present"; if (val === "late") return "estado-late"; if (val === "absent") return "estado-absent"; return ""; }
 function horaActual() { return new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
@@ -5251,7 +5278,7 @@ document.getElementById("btnMatricularExistente").addEventListener("click", () =
 
   const cursoLabel = getInscCourseLabel(courseId);
   if (!Array.isArray(state.registrations)) state.registrations = [];
-  const fechaMatricula = new Date().toISOString().slice(0, 10);
+  const fechaMatricula = fechaHoyPeru();
   const registroMatricula = {
     id: "reg_" + Date.now(),
     scheduleId: courseId,
@@ -5348,7 +5375,7 @@ document.getElementById("btnTerminarPreInsc").addEventListener("click", async ()
   try {
   const dniPhoto = await procesarImagen(dniFile, "dni-alumnos");
   const voucher = await procesarImagen(voucherFile, "vouchers");
-  state.registrations.push({ id: "reg_" + Date.now(), scheduleId: courseId, programa: course ? course.programa : "—", nombre: nombres + " " + apellidos, email: email || "—", telefono, fecha: new Date().toISOString().slice(0, 10), tipo: "preinscripcion", origen: "web_nuevo", dni, dniPhoto, voucher });
+  state.registrations.push({ id: "reg_" + Date.now(), scheduleId: courseId, programa: course ? course.programa : "—", nombre: nombres + " " + apellidos, email: email || "—", telefono, fecha: fechaHoyPeru(), tipo: "preinscripcion", origen: "web_nuevo", dni, dniPhoto, voucher });
     saveState();
     document.getElementById("inscPasoNuevo").style.display = "none";
     document.getElementById("inscExito").style.display = "block";
@@ -5363,7 +5390,7 @@ document.getElementById('formMatricula').addEventListener('submit', (e) => {
   e.preventDefault();
   const nombre = document.getElementById('matNombre').value.trim(); const email = document.getElementById('matEmail').value.trim(); const telefono = document.getElementById('matTelefono').value.trim();
   if (!nombre || !email || !telefono) { alert("Completa todos los campos."); return; }
-  state.registrations.push({ id: "reg_" + Date.now(), scheduleId: document.getElementById('matSchId').value, programa: document.getElementById('matPrograma').value, nombre, email, telefono, fecha: new Date().toISOString().slice(0, 10), tipo: "matricula" });
+  state.registrations.push({ id: "reg_" + Date.now(), scheduleId: document.getElementById('matSchId').value, programa: document.getElementById('matPrograma').value, nombre, email, telefono, fecha: fechaHoyPeru(), tipo: "matricula" });
   saveState();
   document.getElementById('matMsg').classList.add('visible');
   setTimeout(() => { document.getElementById('modalMatricula').classList.remove('visible'); document.getElementById('matMsg').classList.remove('visible'); document.getElementById('formMatricula').reset(); }, 2500);
@@ -6313,7 +6340,7 @@ function renderStudentCalendario() {
   const first = new Date(yy, mm - 1, 1);
   const last = new Date(yy, mm, 0);
   const startDay = first.getDay();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = fechaHoyPeru();
 
   // Leyenda simple
   if (leyenda) {
@@ -6414,7 +6441,7 @@ document.getElementById('btnAlumnoCalHoy')?.addEventListener('click', () => {
   const mesInp = document.getElementById('alumnoCalMes');
   if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   renderStudentCalendario();
-  openStudentCalDay(d.toISOString().slice(0, 10));
+  openStudentCalDay(fechaISOCalendario(d));
 });
 document.getElementById('btnAlumnoCalCerrarDia')?.addEventListener('click', () => {
   alumnoCalSelectedDate = null;
@@ -6530,7 +6557,8 @@ function jvPuedeRealizarSegundoIntento(result) {
   if (!fechaFin) return false;
   const finMs = new Date(fechaFin).getTime();
   if (!Number.isFinite(finMs)) return false;
-  const ahoraMs = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : Date.now();
+  const ahoraMs = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  if (!Number.isFinite(ahoraMs)) return false;
   return ahoraMs >= finMs && ahoraMs - finMs < 24 * 60 * 60 * 1000;
 }
 
@@ -6546,7 +6574,7 @@ function jvPuedeRealizarSegundoIntento(result) {
       return;
     }
     // 2. El examen debe estar publicado
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaHoyPeru();
     if (exam.fechaPublicacion && exam.fechaPublicacion > hoy) {
       alert('📅 Este examen aún no está disponible. Estará disponible desde el ' + formatearFecha(exam.fechaPublicacion) + '.');
       return;
@@ -7350,7 +7378,7 @@ const historial = [
     correctas,
     total,
     sinResp: sinRespuesta,
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: fechaHoyPeru(),
     horaInicioOficial: horaInicioISOJv,
     horaFinOficial: horaFinISOJv,
     zonaHoraria: 'America/Lima'
@@ -7377,7 +7405,7 @@ state.examResults[examId][studentCode] = {
   correctas,
   total,
   sinResp: sinRespuesta,
-  fecha: new Date().toISOString().slice(0, 10),
+  fecha: fechaHoyPeru(),
   horaInicioOficial: horaInicioISOJv,
   horaFinOficial: horaFinISOJv,
   zonaHoraria: 'America/Lima',
@@ -7639,7 +7667,7 @@ function renderStudentMatriculaCursos() {
    try {
   const voucher = await procesarImagen(fileInput.files[0], "vouchers");
   const course = state.courses.find(c => c.id === courseId);
-  state.registrations.push({ id: "reg_alum_" + Date.now(), scheduleId: courseId, programa: course ? course.programa : "—", nombre: currentStudent.nombre, email: currentStudent.email, telefono: "—", fecha: new Date().toISOString().slice(0, 10), tipo: "matricula", origen: "portal_alumno", codigoAlumno: currentStudentCode, voucher });
+  state.registrations.push({ id: "reg_alum_" + Date.now(), scheduleId: courseId, programa: course ? course.programa : "—", nombre: currentStudent.nombre, email: currentStudent.email, telefono: "—", fecha: fechaHoyPeru(), tipo: "matricula", origen: "portal_alumno", codigoAlumno: currentStudentCode, voucher });
       saveState();
       alert("✅ ¡Matrícula enviada! La escuela se contactará contigo.");
       document.getElementById("matriculaInicio").style.display = "block";
@@ -8130,7 +8158,7 @@ function nombreCursoCierre(group) {
 }
 function buildComprobanteEntregaHTML(group, historialEntry) {
   const teacher = state.teachers[group.teacherCode] || {};
-  const fecha = historialEntry.fechaCierre || new Date().toISOString().slice(0, 10);
+  const fecha = historialEntry.fechaCierre || fechaHoyPeru();
   const alumnos = (group.studentCodes || []).map(code => {
     const s = state.students[code];
     const prom = typeof promedioGeneral === 'function' ? promedioGeneral(code) : null;
@@ -8192,7 +8220,7 @@ function ejecutarCierreCurso() {
   if (!groupId) return;
   const group = state.groups.find(g => g.id === groupId);
   if (!group) return;
-  const fechaCierre = new Date().toISOString().slice(0, 10);
+  const fechaCierre = fechaHoyPeru();
   group.cerrado = true;
   group.fechaCierre = fechaCierre;
   group.cerradoPor = group.teacherCode;
@@ -8447,7 +8475,7 @@ function renderTeacherAsistencia() {
   const lista = document.getElementById("dAsisLista");
   const btnGuardar = document.getElementById("dBtnGuardarAsistencia");
   if (!lista || !btnGuardar) return; // UI nueva sin lista clásica
-  if (fi && !fi.value) fi.value = new Date().toISOString().slice(0, 10);
+  if (fi && !fi.value) fi.value = fechaHoyPeru();
   lista.innerHTML = "";
   if (!groupId) { lista.innerHTML = `<p style="padding:20px;text-align:center;color:#6b7280;">Selecciona un grupo.</p>`; btnGuardar.disabled = true; return; }
   if (!state || !state.groups) { lista.innerHTML = `<p style="padding:20px;text-align:center;color:#6b7280;">Cargando...</p>`; return; }
@@ -8455,7 +8483,7 @@ function renderTeacherAsistencia() {
   if (!group || !(group.studentCodes || []).length) { lista.innerHTML = `<p style="padding:20px;text-align:center;color:#6b7280;">Grupo sin alumnos.</p>`; btnGuardar.disabled = true; return; }
   if (group.cerrado) { lista.innerHTML = `<p style="padding:20px;text-align:center;color:var(--rojo);">🔒 Curso cerrado.</p>`; btnGuardar.disabled = true; return; }
   btnGuardar.disabled = false;
-  const fechaVal = fi ? fi.value : new Date().toISOString().slice(0, 10);
+  const fechaVal = fi ? fi.value : fechaHoyPeru();
   const claseNombre = `${group.nombre} - ${typeof formatearFecha === 'function' ? formatearFecha(fechaVal) : fechaVal}`;
   const existentes = {};
   (Array.isArray(state.attendance) ? state.attendance : []).filter(a => a.fecha === fechaVal && String(a.clase || '').includes(group.nombre)).forEach(a => { existentes[a.studentCode] = a.estado; });
@@ -8558,7 +8586,7 @@ document.getElementById("btnGenerateRC")?.addEventListener("click", () => {
     : "—";
 
   // 4. DATOS DEL REPORT CARD
-  const date = new Date().toISOString().slice(0, 10);
+  const date = fechaHoyPeru();
 
   currentRcData = {
     id: "rc_" + Date.now(),
@@ -8979,7 +9007,7 @@ document.getElementById("btnDescargarBoleta").addEventListener("click", () => {
 
 </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' }); const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `Boleta_${currentTeacherCode}_${new Date().toISOString().slice(0,10)}.html`;
+  const a = document.createElement('a'); a.href = url; a.download = `Boleta_${currentTeacherCode}_${fechaHoyPeru()}.html`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
 });
 
@@ -9716,7 +9744,7 @@ readerText: readerText
 
     } else {
       // ═══════ CASO B: crear nueva evaluación para cada grupo ═══════
-      const fechaPub = new Date().toISOString().slice(0, 10);
+      const fechaPub = fechaHoyPeru();
 
       grupoIds.forEach((grupoId, idx) => {
         const examId = 'exam_' + (Date.now() + idx);
@@ -11622,7 +11650,7 @@ function buildBoletaPagoHTML(teacherCode) {
       <p><strong>Docente:</strong> ${t.nombre}</p>
       <p><strong>Código:</strong> ${teacherCode}</p>
       <p><strong>Área:</strong> ${t.area || '—'}</p>
-      <p><strong>Fecha:</strong> ${formatearFecha(new Date().toISOString().slice(0,10))}</p>
+      <p><strong>Fecha:</strong> ${formatearFecha(fechaHoyPeru())}</p>
       <p><strong>Base por hora:</strong> S/ ${c.base.toFixed(2)}</p>
       <p><strong>Horas pedagógicas:</strong> ${c.p.horasPed} h</p>
       <p><strong>Horas extras:</strong> ${c.p.horasExt} h × S/ ${(c.p.pagoHoraExtra||0).toFixed(2)}</p>
@@ -11740,7 +11768,7 @@ document.getElementById('admPagoDescargar')?.addEventListener('click', () => {
 
 </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Boleta_${tc}_${new Date().toISOString().slice(0,10)}.html`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Boleta_${tc}_${fechaHoyPeru()}.html`;
   a.click();
 });
 
@@ -11887,7 +11915,7 @@ function cargarEventosReapertura(gid) {
 
       const vence = new Date(u.expiresAt).getTime();
 
-      return Number.isFinite(vence) && vence > Date.now();
+      return jvVencimientoVigente(vence);
     });
   }
    // 3B. Comprobar si el evento tiene un desbloqueo vencido.
@@ -11902,7 +11930,7 @@ function cargarEventosReapertura(gid) {
 
       const vence = new Date(u.expiresAt).getTime();
 
-      return Number.isFinite(vence) && vence <= Date.now();
+      return jvVencimientoCumplido(vence);
     });
   }
 
@@ -12175,7 +12203,7 @@ document.getElementById('formSolicitudDocente')?.addEventListener('submit', asyn
     tipo,
     mensaje,
     archivo: archivoUrl,
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: fechaHoyPeru(),
     ...datosReapertura
   };
 
@@ -12254,7 +12282,7 @@ function renderSolicitudesDocente() {
                       ⏳ Pendiente de respuesta
                     </span>
                   `;
-                } else if (Number.isFinite(vence) && vence > Date.now()) {
+                } else if (jvVencimientoVigente(vence)) {
                   estadoHTML = `
                     <span style="display:inline-block;margin-top:5px;padding:4px 9px;border-radius:20px;background:#dcfce7;color:#166534;font-size:.78rem;font-weight:700;">
                       ✓ Edición habilitada
@@ -12796,7 +12824,7 @@ document.getElementById('btnConfirmarCarga')?.addEventListener('click', () => {
     mesLabel: getNextMonthLabel(),
     items,
     confirmado: true,
-    fecha: new Date().toISOString().slice(0, 10)
+    fecha: fechaHoyPeru()
   };
   saveState();
   alert('✅ Carga horaria confirmada. El docente podrá verla en su portal.');
@@ -13117,7 +13145,7 @@ function renderAdminAsignaciones() {
   sorted.forEach(a => {
     const crit = CRITERIOS.find(x => x.id === a.criterio) || { nombre: a.criterio };
     const g = a.grupoId ? state.groups.find(x => x.id === a.grupoId) : null;
-    const vencida = a.fechaFin && a.fechaFin < new Date().toISOString().slice(0, 10);
+    const vencida = a.fechaFin && a.fechaFin < fechaHoyPeru();
     html += `<tr>
       <td><span class="asg-badge ${a.criterio}">${crit.nombre}</span></td>
       <td><strong>${a.nombre}</strong></td>
@@ -13800,7 +13828,7 @@ renderCalDocenteInfo();
   let html = dias.map(d => `<div style="text-align:center;font-weight:700;font-size:.78rem;color:var(--gris);padding:8px 4px;">${d}</div>`).join('');
   for (let i = 0; i < startDay; i++) html += '<div></div>';
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = fechaHoyPeru();
   for (let day = 1; day <= last.getDate(); day++) {
     const key = `${yy}-${String(mm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const evs = getEventosFiltrados(key);
@@ -14045,7 +14073,7 @@ document.getElementById('btnCalHoy')?.addEventListener('click', () => {
   const mesInp = document.getElementById('calMesSelect');
   if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   renderCalendarizacion();
-  openCalDay(d.toISOString().slice(0, 10));
+  openCalDay(fechaISOCalendario(d));
 });
 document.getElementById('btnCalResumen')?.addEventListener('click', () => {
   const cont = document.getElementById('calMesResumen');
@@ -14228,16 +14256,22 @@ function fillReporteTeacherSelect() {
 function updateReporteDeadlineBanner(fecha) {
   const el = document.getElementById('reporteDiaDeadline');
   if (!el) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = fechaHoyPeru();
+  const nowMs = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  if (!today || !Number.isFinite(nowMs)) {
+    el.textContent = 'Esperando sincronización del reloj institucional para determinar el cierre del día.';
+    el.style.background = '#fffbeb';
+    el.style.color = '#92400e';
+    return;
+  }
   if (fecha < today) {
     el.innerHTML = '<span class="punto-live" style="background:#64748b;"></span> Día cerrado · El plazo de medianoche ya venció. Se muestra el estado final del día.';
     el.style.background = '#f1f5f9';
     el.style.color = '#475569';
   } else if (fecha === today) {
-    const now = new Date();
-    const midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 0);
-    const leftMs = midnight - now;
+    const [anio, mes, dia] = today.split('-').map(Number);
+    const medianochePeruMs = Date.UTC(anio, mes - 1, dia + 1, 5, 0, 0);
+    const leftMs = medianochePeruMs - nowMs;
     const h = Math.floor(leftMs / 3600000);
     const m = Math.floor((leftMs % 3600000) / 60000);
     el.innerHTML = `<span class="punto-live"></span> Plazo hasta medianoche · Quedan <strong>${h}h ${m}min</strong> para que los docentes guarden asistencia y notas del día.`;
@@ -14274,7 +14308,7 @@ function collectReporteDiaData(fecha, teacherFilter) {
 function renderReporteDia() {
   const fechaInp = document.getElementById('reporteDiaFecha');
   if (!fechaInp) return;
-  if (!fechaInp.value) fechaInp.value = new Date().toISOString().slice(0, 10);
+  if (!fechaInp.value) fechaInp.value = fechaHoyPeru();
   const fecha = fechaInp.value;
   const teacherFilter = document.getElementById('reporteDiaTeacher')?.value || '';
   fillReporteTeacherSelect();
@@ -14483,12 +14517,12 @@ document.getElementById('reporteDiaFecha')?.addEventListener('change', renderRep
 document.getElementById('reporteDiaTeacher')?.addEventListener('change', renderReporteDia);
 document.getElementById('btnReporteHoy')?.addEventListener('click', () => {
   const inp = document.getElementById('reporteDiaFecha');
-  if (inp) inp.value = new Date().toISOString().slice(0, 10);
+  if (inp) inp.value = fechaHoyPeru();
   renderReporteDia();
 });
 document.getElementById('btnReporteRefresh')?.addEventListener('click', renderReporteDia);
 document.getElementById('btnReporteExportar')?.addEventListener('click', () => {
-  const fecha = document.getElementById('reporteDiaFecha')?.value || new Date().toISOString().slice(0, 10);
+  const fecha = document.getElementById('reporteDiaFecha')?.value || fechaHoyPeru();
   const html = buildReporteDiaHTML(fecha);
   if (typeof window.descargarComoPDF === 'function') {
     window.descargarComoPDF(html, 'Reporte_dia_' + fecha);
@@ -15425,7 +15459,7 @@ function renderTeacherCalendario() {
   const first = new Date(yy, mm - 1, 1);
   const last = new Date(yy, mm, 0);
   const startDay = first.getDay();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = fechaHoyPeru();
 
   if (leyenda) {
     const items = [['#6366f1', 'Evaluaciones'], ['#16a34a', 'Inicio de curso'], ['#dc2626', 'Fin de curso'], ['#f59e0b', 'Otros eventos'], ['#dc2626', 'Feriados nacionales'], ['#B7791F', 'Cumpleaños y aniversario']];
@@ -15508,7 +15542,7 @@ document.getElementById('btnDCalHoy')?.addEventListener('click', () => {
   const mesInp = document.getElementById('dCalMes');
   if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   renderTeacherCalendario();
-  openTeacherCalDay(d.toISOString().slice(0, 10));
+  openTeacherCalDay(fechaISOCalendario(d));
 });
 document.getElementById('btnDCalCerrarDia')?.addEventListener('click', () => {
   dCalSelected = null;
@@ -15921,7 +15955,7 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
     const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     let html = dias.map(d => '<div style="text-align:center;font-weight:700;font-size:.78rem;color:var(--gris);padding:8px 4px;">' + d + '</div>').join('');
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = fechaHoyPeru();
     const cells = buildCellsWithNeighbors(yy, mm);
 
     cells.forEach(cell => {
@@ -17016,7 +17050,7 @@ console.log('Planilla lista y visible');
     const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     let html = dias.map(d => '<div style="text-align:center;font-weight:700;font-size:.78rem;color:var(--gris);padding:8px 4px;">' + d + '</div>').join('');
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = fechaHoyPeru();
     buildCells(yy, mm).forEach(cell => {
       const evs = window.getEventosFiltrados(cell.iso);
       const isToday = cell.iso === todayIso;
@@ -19637,7 +19671,7 @@ try {
             nombre: currentStudent.nombre,
             email: currentStudent.email || "—",
             telefono: currentStudent.telefono || "—",
-            fecha: new Date().toISOString().slice(0, 10),
+            fecha: fechaHoyPeru(),
             tipo: "matricula",
             origen: "portal_alumno",
             codigoAlumno: currentStudentCode,
@@ -19794,7 +19828,7 @@ try {
     if (!ccGroupId) { grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Selecciona un grupo.</div>'; return; }
 
     const [yy, mm] = ccMonth.split('-').map(Number);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = fechaHoyPeru();
     const dias = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
     let html = dias.map(d =>
@@ -20397,7 +20431,7 @@ try {
     }
 
     const cursoLabel = typeof getInscCourseLabel === 'function' ? getInscCourseLabel(courseId) : 'el curso';
-    const fechaMatricula = new Date().toISOString().slice(0, 10);
+    const fechaMatricula = fechaHoyPeru();
     const numComprobante = 'MAT-' + Date.now().toString().slice(-8);
 
     if (!Array.isArray(state.registrations)) state.registrations = [];
@@ -22741,7 +22775,7 @@ function renderStudentOnlineWorkbook() {
     return;
   }
 
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = fechaHoyPeru();
   const grades = state.grades[currentStudentCode] || {};
 
   let completados = 0, pendientes = 0, vencidos = 0, suma = 0, conNota = 0;
@@ -23225,7 +23259,7 @@ document.querySelectorAll(
     if (!grupo) { wrap.style.display = 'none'; return; }
 
     const tipoExamen = document.querySelector('input[name="docTipoExamen"]:checked')?.value || 'final_exam';
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaHoyPeru();
 
     // ═══════════════════════════════════════════════════
     // CASO ESPECIAL: READERS → solo eventos Readers 1, 2 y 3 del calendario
@@ -24597,7 +24631,7 @@ if (tipoExamen === 'readers') {
     throw new Error('No se pudo guardar la portada de Readers.');
   }
 }
-      const fechaPub = new Date().toISOString().slice(0, 10);
+      const fechaPub = fechaHoyPeru();
       const preguntasFinales = JSON.parse(JSON.stringify(preguntasGeneradas));
 
       if (!state.examResults) state.examResults = {};
@@ -25152,7 +25186,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         return;
       }
 
-      const hoy = new Date().toISOString().slice(0, 10);
+      const hoy = fechaHoyPeru();
       const grades = state.grades[currentStudentCode] || {};
       let completados = 0, pendientes = 0, vencidos = 0, suma = 0, conNota = 0;
       let tarjetas = "";
@@ -27270,7 +27304,7 @@ if (input.value !== '') return;
     if (!cont) return;
 
     // Obtener la fecha de hoy en formato YYYY-MM-DD
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaHoyPeru();
 
     // Buscar todos los botones de "Iniciar" o "Reintentar"
     cont.querySelectorAll('[data-start-exam], [data-ow-start-exam], [data-retake-exam], [data-ow-retake-exam]').forEach(btn => {
@@ -28617,7 +28651,7 @@ state.examResults[exam.id][code] = {
     : {}),
 
   nota: n,
-  fecha: new Date().toISOString().slice(0, 10),
+  fecha: fechaHoyPeru(),
 
   // Conservar el origen inicial y registrar la modificación docente
   origen: resultadoAnterior.origen || 'docente_manual',
@@ -29948,7 +29982,7 @@ window.saveStateRaw = function (s) {
       const d = new Date();
       document.getElementById('pCalMes').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       render();
-      abrirDia(d.toISOString().slice(0, 10));
+      abrirDia(fechaISOCalendario(d));
     });
     document.getElementById('pCalPrev').addEventListener('click', () => cambiarMes(-1));
     document.getElementById('pCalNext').addEventListener('click', () => cambiarMes(1));
@@ -30009,7 +30043,7 @@ window.saveStateRaw = function (s) {
       mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     }
     const [yy, mm] = mesInp.value.split('-').map(Number);
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaHoyPeru();
 
     const ley = document.getElementById('pCalLeyenda');
     if (ley) {
@@ -30674,13 +30708,7 @@ timerNube = setTimeout(() => {
 
   let timerNube = null;
 
-  function hora() {
-  return new Date().toLocaleTimeString('es-PE',  { 
-   hour: '2-digit',
-   minute: '2-digit',
-   second: '2-digit'
-   });
-  }
+  function hora() { return horaActual(); }
 
   function crearBarra() {
     document.getElementById('barraAutoguardado')?.remove();
@@ -33030,7 +33058,7 @@ const construirNotasOriginal = window.buildNotasTableFromCalendar;
                   ? { notaOriginalPortal: resultadoAnterior.nota }
                   : {}),
                 nota: n,
-                fecha: new Date().toISOString().slice(0, 10),
+                fecha: fechaHoyPeru(),
                 origen: resultadoAnterior.origen || 'docente_manual',
                 ultimaModificacion: 'docente_manual'
               };
