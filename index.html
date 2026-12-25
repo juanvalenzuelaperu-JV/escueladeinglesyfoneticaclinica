@@ -12293,7 +12293,7 @@ function renderSolicitudesDocente() {
                       ✓ Edición habilitada
                     </span>
                     <div style="font-size:.76rem;color:#64748b;margin-top:3px;">
-                      Habilitada hasta: ${new Date(vence).toLocaleString()}
+                      Habilitada hasta: ${formatearInstantePeru(vence)}
                     </div>
                   `;
                 } else {
@@ -14881,7 +14881,7 @@ function getBirthdayList() {
       let anio = anioHoy; if (month < mesHoy || (month === mesHoy && day < diaHoy)) anio++;
     const next = new Date(Date.UTC(anio, month - 1, day));
     return { nombre: person.nombre, tipo: person.tipo, code: person.code,
-      next: new Date(`${anio}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}T12:00:00`),
+      next: new Date(Date.UTC(anio, month - 1, day, 17)),
       diff: Math.round((Date.UTC(anio, month - 1, day) - Date.UTC(anioHoy, mesHoy - 1, diaHoy)) / 86400000) };
     })
     .sort((a, b) => a.diff - b.diff);
@@ -15194,7 +15194,7 @@ async function descargarRegistroNotasExcel() {
   wb.creator = 'Escuela de Inglés y Fonética Clínica Jotavalenzuela';
   wb.subject = 'Registro de notas docentes';
   wb.title = 'Registro de Notas - ' + nombreGrupo;
-  wb.created = new Date();
+  wb.created = obtenerInstanteOficialPeru() || new Date();
 
   const ws = wb.addWorksheet('Registro de Notas', {
     views: [{ state: 'frozen', xSplit: 1, ySplit: 5, topLeftCell: 'B6', showGridLines: false }]
@@ -28784,10 +28784,7 @@ try {
 
     const titulo = document.createElement('h3');
     titulo.textContent = 'Mis notas – ' +
-      ahora.toLocaleDateString('es-PE', {
-        month: 'long',
-        year: 'numeric'
-      });
+      new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', month: 'long', year: 'numeric' }).format(obtenerInstanteOficialPeru());
     titulo.style.cssText = 'margin:0 0 12px;font-size:1rem;';
     panel.appendChild(titulo);
 
@@ -31069,9 +31066,8 @@ if (!state.calendarEvents[fecha]) state.calendarEvents[fecha] = [];
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement('a');
 
-      const fecha = new Date()
-        .toISOString()
-        .replace(/[:.]/g, '-');
+      const instanteBackup = obtenerInstanteOficialPeru();
+      const fecha = (instanteBackup || new Date()).toISOString().replace(/[:.]/g, '-');
 
       enlace.href = url;
       enlace.download = `backup_portal_${fecha}.json`;
