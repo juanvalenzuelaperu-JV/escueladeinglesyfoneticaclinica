@@ -2606,7 +2606,10 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
           <div class="panel activo" id="adm-panel-alumnos">
           <div class="tform admin-form">
-  <h4>➕ Crear nueva cuenta de alumno</h4>
+  <button type="button" id="btnToggleCrearAlumno" class="btn btn-slate btn-mini" aria-expanded="false" aria-controls="panelCrearAlumno" style="width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+    <span>➕ Crear nueva cuenta de alumno</span><span id="iconToggleCrearAlumno" aria-hidden="true">▾</span>
+  </button>
+  <div id="panelCrearAlumno" hidden>
   <form id="admNewAlumnoForm" class="tform-grid">
     <div class="campo"><label>Nombre completo <span class="req">*</span></label><input type="text" id="admAlumnoNombre" placeholder="Ej: María López" required></div>
     <div class="campo"><label>Email</label><input type="email" id="admAlumnoEmail" placeholder="maria@escuela.com"></div>
@@ -2642,6 +2645,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <div class="campo completo" id="admAlumnoCamposExtra"></div>
     <div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">Crear cuenta</button></div></div>
   </form>
+  </div>
   <div class="cred-box" id="credAlumno">
     <strong>✅ Cuenta creada:</strong>
     <div class="cred-row"><span>Usuario:</span><code id="credUserAlumno">—</code><button data-copy="credUserAlumno">📋</button></div>
@@ -11086,6 +11090,18 @@ document.getElementById("btnUploadPhoto").addEventListener("click", async () => 
 document.querySelectorAll("[data-gen-user]").forEach(btn => btn.addEventListener("click", () => { const tipo = btn.dataset.genUser; const year = document.getElementById(tipo === "alumno" ? "admAlumnoYear" : "admDocenteYear").value; const month = document.getElementById(tipo === "alumno" ? "admAlumnoMonth" : "admDocenteMonth").value; const day = document.getElementById(tipo === "alumno" ? "admAlumnoDay" : "admDocenteDay").value; const userInput = document.getElementById(tipo === "alumno" ? "admAlumnoUser" : "admDocenteUser"); const existing = tipo === "alumno" ? state.students : state.teachers; userInput.value = genUsernameByDate(year, month, day, existing); }));
 document.querySelectorAll("[data-gen-pass]").forEach(btn => btn.addEventListener("click", () => { const tipo = btn.dataset.genPass; const dni = document.getElementById(tipo === "alumno" ? "admAlumnoDni" : "admDocenteDni").value; document.getElementById(tipo === "alumno" ? "admAlumnoPass" : "admDocentePass").value = dni || ""; }));
 document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", async () => { const text = document.getElementById(btn.dataset.copy).textContent; try { await navigator.clipboard.writeText(text); const orig = btn.textContent; btn.textContent = "✅"; setTimeout(() => btn.textContent = orig, 1500); } catch (err) { alert(text); } }));
+
+const btnToggleCrearAlumno = document.getElementById("btnToggleCrearAlumno");
+if (btnToggleCrearAlumno) {
+  btnToggleCrearAlumno.addEventListener("click", () => {
+    const panel = document.getElementById("panelCrearAlumno");
+    const abierto = panel.hidden;
+    panel.hidden = !abierto;
+    btnToggleCrearAlumno.setAttribute("aria-expanded", String(abierto));
+    const icono = document.getElementById("iconToggleCrearAlumno");
+    if (icono) icono.textContent = abierto ? "▴" : "▾";
+  });
+}
 
 /* ============================================================
    SUBMIT ALUMNO/DOCENTE
