@@ -37931,7 +37931,6 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
  function setProfileEditing(editing){
   form?.querySelectorAll('input:not([readonly]),select').forEach(field=>{field.disabled=!editing});
   saveButton.disabled=!editing;
-  editButton.hidden=!profileLoaded||!loadedProfileFor||editing===false&& !profileLoaded;
   editButton.hidden=!profileLoaded||!loadedProfileFor;
   editButton.disabled=editing;
 }
