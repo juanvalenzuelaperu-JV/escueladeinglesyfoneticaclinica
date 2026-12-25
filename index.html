@@ -17845,7 +17845,7 @@ console.log('Planilla lista y visible');
     const bs = ensureCobros();
     if (!bs) return;
     const sinPeriodo = Object.values(bs).reduce((total, bucket) =>
-      total + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+      total + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
     );
     if (sinPeriodo) {
       console.warn('⚠️ Cobros: ' + sinPeriodo + ' registro(s) sin periodo identificable. Se conservan sin modificar.');
@@ -17859,7 +17859,7 @@ console.log('Planilla lista y visible');
     if (!state || !state.cobros || !state.cobros.byGroup || state.cobros._migratedToStudents) return;
     const grupos = Object.values(state.cobros.byGroup);
     const filas = grupos.flatMap(groupData => (groupData && groupData.rows) || []);
-    const sinPeriodo = filas.filter(row => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(row.mes || ''));
+    const sinPeriodo = filas.filter(row => !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.mes || ''));
     if (sinPeriodo.length) {
       console.warn('⚠️ Migración byGroup detenida: ' + sinPeriodo.length + ' registro(s) históricos no tienen mes. No se modificó ningún registro.');
       return;
@@ -18129,10 +18129,10 @@ console.log('Planilla lista y visible');
       </div>`;
     const cobros = state.cobros || {};
     const sinPeriodoAlumno = Object.values(cobros.byStudent || {}).reduce((n, bucket) =>
-      n + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
     );
     const sinPeriodoGrupo = Object.values(cobros.byGroup || {}).reduce((n, bucket) =>
-      n + ((bucket && bucket.rows) || []).filter(r => !/^\\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
     );
     const sinPeriodo = sinPeriodoAlumno + sinPeriodoGrupo;
     if (sinPeriodo) {
@@ -18158,7 +18158,7 @@ console.log('Planilla lista y visible');
     // ejecuta una acción sobre ellas, nunca por el simple renderizado.
     if (studentCode && rowId && rowId.startsWith('auto_' + studentCode + '_')) {
       const mes = rowId.slice(('auto_' + studentCode + '_').length);
-      if (/^\\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
         const bucket = getStudentCobros(studentCode);
         const auto = generateAutoRow(studentCode, mes);
         if (auto) {
