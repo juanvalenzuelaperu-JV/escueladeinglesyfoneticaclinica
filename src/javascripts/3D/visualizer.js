@@ -93,7 +93,7 @@ AnalyserView.prototype.getAvailableContext = function(canvas, contextList) {
 	if (canvas.getContext) {
 		for(var i = 0; i < contextList.length; ++i) {
 			try {
-				var context = canvas.getContext(contextList[i], { antialias:true });
+				var context = canvas.getContext(contextList[i], { antialias:true, preserveDrawingBuffer:true });
 				if(context !== null)
 					return context;
 			} catch(ex) { }
