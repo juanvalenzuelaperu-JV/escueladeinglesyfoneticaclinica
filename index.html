@@ -11159,21 +11159,20 @@ function abrirEditar(code, tipo) {
   document.getElementById("editDay").value = obj.day || ""; document.getElementById("editBirthDate").value = obj.birthDate || ""; document.getElementById("editDni").value = obj.dni || "";
   document.getElementById("editPassword").value = "";
   const telWrap = document.getElementById("editTelefonoWrap");
+  const telInp = document.getElementById("editTelefono");
+  if (telWrap) telWrap.style.display = "";
+  if (telInp) telInp.value = obj.telefono || "";
   if (tipo === "alumno") {
     document.getElementById("editProgramaWrap").style.display = "";
     document.getElementById("editAreaWrap").style.display = "none";
     document.getElementById("editPagoHoraWrap").style.display = "none";
-    if (telWrap) telWrap.style.display = "none";
     document.getElementById("editPrograma").value = (obj.programa && obj.programa !== "—") ? obj.programa : "";
   } else {
     document.getElementById("editProgramaWrap").style.display = "none";
     document.getElementById("editAreaWrap").style.display = "";
     document.getElementById("editPagoHoraWrap").style.display = "";
-    if (telWrap) telWrap.style.display = "";
     document.getElementById("editArea").value = (obj.area && obj.area !== "—") ? obj.area : "";
     document.getElementById("editPagoHora").value = obj.pagoHora != null ? obj.pagoHora : "";
-    const telInp = document.getElementById("editTelefono");
-    if (telInp) telInp.value = obj.telefono || "";
   }
   try { renderCustomFieldsInto("editCamposExtra", tipo, obj.custom || {}); } catch(e) {}
   document.getElementById("modalEditar").classList.add("visible");
@@ -11203,6 +11202,7 @@ document.getElementById("formEditar").addEventListener("submit", (e) => {
   });
   if (tipo === "alumno") {
     updated.programa = (document.getElementById("editPrograma").value || "").trim() || "—";
+    updated.telefono = (document.getElementById("editTelefono")?.value || "").trim();
   } else {
     updated.area = (document.getElementById("editArea").value || "").trim() || "—";
     updated.pagoHora = parseFloat(document.getElementById("editPagoHora").value) || 0;
