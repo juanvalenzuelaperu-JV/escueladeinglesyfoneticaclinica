@@ -4851,7 +4851,7 @@ async function procesarImagen(file, carpeta = "general") {
     return await fileToBase64(file);
   }
 }
-function fechaFinDeMes() { const d = new Date(); const ultimoDia = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return `${String(ultimoDia).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
+function fechaFinDeMes() { const mes = mesActualPeru(); if (!mes) return 'Sin sincronizar'; const [anio, numeroMes] = mes.split('-').map(Number); const ultimoDia = new Date(anio, numeroMes, 0).getDate(); return `${String(ultimoDia).padStart(2,'0')}/${String(numeroMes).padStart(2,'0')}/${anio}`; }
 
 /* ============================================================
    ICONOS
@@ -12516,7 +12516,7 @@ function renderAdminEstadosGrupos() {
       const tName = teacher ? teacher.nombre : (g.teacherCode || '—');
       const n = (g.studentCodes || []).length;
       const quien = g.cerradoPor ? ((state.teachers[g.cerradoPor] || {}).nombre || g.cerradoPor) : '—';
-      const hora = g.cerradoEn ? new Date(g.cerradoEn).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : '—';
+      const hora = g.cerradoEn ? new Date(g.cerradoEn).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }) : '—';
       html += `<tr>
         <td><strong>${g.nombre || '—'}</strong></td>
         <td>${g.programa || '—'}</td>
@@ -12792,7 +12792,7 @@ function buildCargaHorariaHTML(teacherCode) {
       <p><strong>Área:</strong> ${t.area || '—'}</p>
       <p><strong>Teléfono:</strong> ${t.telefono || '—'}</p>
       <p><strong>Turnos programados:</strong> ${items.length}</p>
-      <p><strong>Fecha de emisión:</strong> ${new Date().toLocaleDateString('es')}</p>
+      <p><strong>Fecha de emisión:</strong> ${obtenerInstanteOficialPeru()?.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) || '—'}</p>
     </div>
     <div class="tabla-wrap" style="box-shadow:none;border:1px solid #e2e8f0;margin-bottom:14px;">
       <table style="min-width:100%;width:100%;border-collapse:collapse;">
@@ -14346,7 +14346,7 @@ function renderReporteDia() {
         </tr></thead><tbody>`;
     rows.forEach(r => {
       const savedAt = r.asisData?.savedAt
-        ? new Date(r.asisData.savedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+        ? new Date(r.asisData.savedAt).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' })
         : '—';
       const nReg = r.asisData?.registros ? Object.keys(r.asisData.registros).length : 0;
       html += `<tr>
@@ -14464,7 +14464,7 @@ function renderReporteDia() {
               <td style="padding:8px;text-align:center;"><span class="estado ${mapClass[st] || ''}">${mapEstado[st] || 'Sin marca'}</span></td></tr>`;
           });
           t += '</tbody></table>';
-          if (asis.savedAt) t += `<p style="font-size:.8rem;color:var(--gris);margin-top:8px;">Guardado: ${new Date(asis.savedAt).toLocaleString('es')}</p>`;
+          if (asis.savedAt) t += `<p style="font-size:.8rem;color:var(--gris);margin-top:8px;">Guardado: ${new Date(asis.savedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>`;
           box.innerHTML = t;
         }
         box.style.display = 'block';
@@ -14481,7 +14481,7 @@ function buildReporteDiaHTML(fecha) {
   rows.forEach(r => { if (r.asisOk) asisOk++; else asisPend++; });
   const eventos = getEventosDelDia(fecha);
   let rowsHtml = rows.map(r => {
-    const savedAt = r.asisData?.savedAt ? new Date(r.asisData.savedAt).toLocaleString('es') : '—';
+    const savedAt = r.asisData?.savedAt ? new Date(r.asisData.savedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' }) : '—';
     return `<tr>
       <td>${r.group.nombre || r.group.id}</td>
       <td>${r.teacher ? r.teacher.nombre : '—'}</td>
@@ -14495,7 +14495,7 @@ function buildReporteDiaHTML(fecha) {
     <div style="text-align:center;margin-bottom:16px;">
       <h2 style="color:#004aad;margin:0;">Reporte del día</h2>
       <p style="color:#6b7280;margin:4px 0;">Escuela de Inglés y Fonética Clínica Jotavalenzuela</p>
-      <p><strong>Fecha:</strong> ${fecha} · Generado: ${new Date().toLocaleString('es')}</p>
+      <p><strong>Fecha:</strong> ${fecha} · Generado: ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>
     </div>
     <p><strong>Resumen:</strong> Asistencias cumplidas ${asisOk} · Pendientes ${asisPend} · Eventos ${eventos.length}</p>
     <table style="width:100%;border-collapse:collapse;margin-top:12px;">
@@ -15013,7 +15013,7 @@ function renderAsisHistorial() {
   cont.innerHTML = keys.map(key => {
     const rec = state.asistenciaDiaria[key];
     const n = rec.registros ? Object.keys(rec.registros).length : 0;
-    const saved = rec.savedAt ? new Date(rec.savedAt).toLocaleString('es') : '—';
+    const saved = rec.savedAt ? new Date(rec.savedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' }) : '—';
     return `<div class="exam-link-card">
       <div class="exam-link-info">
         <h4>📅 ${rec.fecha || key}</h4>
@@ -15230,7 +15230,7 @@ async function descargarRegistroNotasExcel() {
   const meta = ws.getCell('A3');
   meta.value = 'DOCENTE: ' + nombreDocente + '     |     GRUPO: ' + nombreGrupo +
     (ciclo ? '     |     CICLO: ' + ciclo : '') +
-    '     |     EMISIÓN: ' + new Date().toLocaleDateString('es-PE');
+    '     |     EMISIÓN: ' + obtenerInstanteOficialPeru()?.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) || '—';
   meta.font = { name: 'Aptos', size: 10, color: { argb: slate } };
   meta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
   meta.alignment = { vertical: 'middle', wrapText: true, indent: 1 };
@@ -35267,7 +35267,7 @@ cont.appendChild(tarjeta);
   // NUMERACIÓN CORRELATIVA DE MEMORANDOS ACADÉMICOS
   // ------------------------------------------------------------
 
-  function generarNumeroMemoAcademico(anio = new Date().getFullYear()) {
+  function generarNumeroMemoAcademico(anio = Number((fechaHoyPeru() || '').slice(0, 4)) || 0) {
     const prefijo = `MEMO-ACA-`;
     const sufijo = `-${anio}`;
 
