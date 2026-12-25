@@ -2679,7 +2679,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
           <div class="panel" id="adm-panel-docentes">
             <div class="tform admin-form">
-              <h4>➕ Crear nueva cuenta de docente</h4>
+              <button type="button" class="btn btn-slate btn-mini" id="btnToggleCrearDocente" aria-expanded="false" aria-controls="panelCrearDocente" style="width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;"><span>➕ Crear nueva cuenta de docente</span><span id="iconToggleCrearDocente">▾</span></button><div id="panelCrearDocente" hidden>
               <form id="admNewDocenteForm" class="tform-grid">
                 <div class="campo"><label>Nombre completo <span class="req">*</span></label><input type="text" id="admDocenteNombre" placeholder="Ej: Laura Chen" required></div>
                 <div class="campo"><label>Email</label><input type="email" id="admDocenteEmail" placeholder="laura@escuela.com"></div>
@@ -2704,7 +2704,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
                 <div class="campo"><label>Contraseña <span class="req">*</span></label><div class="input-with-btn"><input type="text" id="admDocentePass" placeholder="Auto-generado" required><button type="button" class="btn-icon" title="Generar contraseña" data-gen-pass="docente">🎲</button></div></div>
                 <div class="campo completo" id="admDocenteCamposExtra"></div>
                 <div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">Crear cuenta</button></div></div>
-              </form>
+              </form></div>
               <div class="cred-box" id="credDocente">
                 <strong>✅ Cuenta creada:</strong>
                 <div class="cred-row"><span>Usuario:</span><code id="credUserDocente">—</code><button data-copy="credUserDocente">📋</button></div>
@@ -2712,12 +2712,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
               </div>
             </div>
             <h4 style="color:var(--slate);margin-bottom:14px;font-size:1rem;font-weight:800;">Docentes registrados</h4>
-            <div class="tabla-wrap" style="box-shadow:none;border:1px solid var(--borde);">
-              <table class="admin-table" style="min-width:1200px;">
-                <thead><tr><th>Usuario</th><th>Nombre</th><th>Email</th><th>Teléfono</th><th>Área</th><th>Pago/Hora</th><th>Grupos</th><th>DNI</th><th>Evidencia</th><th>Contraseña</th><th>Acciones</th></tr></thead>
-                <tbody id="admDocentesBody"></tbody>
-              </table>
-            </div>
+            <div id="admDocentesBody" class="adm-alumnos-explorer"></div>
           </div>
 
          <div class="panel" id="adm-panel-grupos">
@@ -3452,7 +3447,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <h4 style="color:var(--slate);margin-bottom:10px;font-size:1rem;font-weight:800;">👨‍👩‍👧 Padres de familia</h4>
             <p style="color:var(--gris);font-size:.88rem;margin-bottom:18px;">Crea cuentas de padres/madres vinculadas a alumnos. Ellos podrán ingresar al Portal Padres de Familia.</p>
             <div class="tform admin-form">
-              <h4>➕ Crear cuenta de padre/madre</h4>
+              <button type="button" class="btn btn-slate btn-mini" id="btnToggleCrearPadre" aria-expanded="false" aria-controls="panelCrearPadre" style="width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;"><span>➕ Crear cuenta de padre/madre</span><span id="iconToggleCrearPadre">▾</span></button><div id="panelCrearPadre" hidden>
               <form id="admNewPadreForm" class="tform-grid">
                 <div class="campo"><label>Nombre completo <span class="req">*</span></label><input type="text" id="admPadreNombre" required placeholder="Ej: Ana García"></div>
                 <div class="campo"><label>Número de celular <span class="req">*</span></label><input type="tel" id="admPadreCelular" required placeholder="51999111222"></div>
@@ -3469,7 +3464,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
                 <div class="campo"><label>Usuario <span class="req">*</span></label><div class="input-with-btn"><input type="text" id="admPadreUser" required><button type="button" class="btn-icon" id="btnGenPadreUser">🎲</button></div></div>
                 <div class="campo"><label>Contraseña <span class="req">*</span></label><div class="input-with-btn"><input type="text" id="admPadrePass" required><button type="button" class="btn-icon" id="btnGenPadrePass">🎲</button></div></div>
                 <div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">Crear cuenta padre/madre</button></div></div>
-              </form>
+              </form></div>
               <div class="cred-box" id="credPadre"><strong>✅ Cuenta creada:</strong>
                 <div class="cred-row"><span>Usuario:</span><code id="credUserPadre">—</code><button data-copy="credUserPadre">📋</button></div>
                 <div class="cred-row"><span>Contraseña:</span><code id="credPassPadre">—</code><button data-copy="credPassPadre">📋</button></div>
@@ -9461,21 +9456,26 @@ function renderAdminAlumnos() {
   });
 }
 function renderAdminDocentes() {
-  const body = document.getElementById("admDocentesBody"); body.innerHTML = "";
-  const codes = Object.keys(state.teachers);
-  if (!codes.length) { body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:#6b7280;">No hay docentes.</td></tr>`; return; }
-  codes.forEach(code => {
-    const t = state.teachers[code]; const misGrupos = getTeacherGroups(code);
-    const gruposHtml = misGrupos.length ? misGrupos.map(g => { const n = getNivelInfo(g.nivel); return `<span class="group-nivel ${n.clase}" style="margin-right:4px;">${g.nombre}</span>`; }).join("") : `<span style="color:var(--gris);font-size:.82rem;">Sin grupos</span>`;
-    const evidenciaBtn = t.dniPhoto ? `<button class="btn btn-mini btn-azul" onclick="showImageViewer('${t.dniPhoto}')">📄 Ver DNI</button>` : `<span style="color:var(--rojo);font-size:.8rem;">Pendiente</span>`;
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td><code>${code}</code></td><td>${t.nombre}</td><td>${t.email || "—"}</td><td>${t.telefono || "—"}</td><td>${t.area || "—"}</td><td><strong style="color:var(--morado);">S/ ${(parseFloat(t.pagoHora) || 0).toFixed(2)}</strong></td><td>${gruposHtml}</td><td>${t.dni || "—"}</td><td>${evidenciaBtn}</td><td><div class="pwd-cell"><span class="pwd-hidden" data-pwd-t="${code}">••••••••</span><button class="eye-btn" data-toggle-pwd-t="${code}">👁️</button></div></td><td><div class="acciones-cell"><button class="btn btn-mini btn-azul" data-reset-pwd-t="${code}">🔑</button><button class="btn btn-mini btn-morado" data-edit-docente="${code}">✏️ Editar</button><button class="btn btn-mini btn-rojo" data-del-docente="${code}">🗑️</button></div></td>`;
-    body.appendChild(tr);
-  });
-  body.querySelectorAll("[data-toggle-pwd-t]").forEach(btn => btn.addEventListener("click", () => { const code = btn.dataset.togglePwdT; const span = body.querySelector(`[data-pwd-t="${code}"]`); if (span.classList.contains("pwd-hidden")) { span.textContent = state.teachers[code].password; span.className = "pwd-visible"; } else { span.textContent = "••••••••"; span.className = "pwd-hidden"; } }));
-  body.querySelectorAll("[data-reset-pwd-t]").forEach(btn => btn.addEventListener("click", () => { const code = btn.dataset.resetPwdT; const nueva = genPassword(); if (confirm(`¿Resetear contraseña?`)) { state.teachers[code].password = nueva; saveState(); alert(`Nueva: ${nueva}`); } }));
-  body.querySelectorAll("[data-edit-docente]").forEach(btn => btn.addEventListener("click", () => abrirEditar(btn.dataset.editDocente, "docente")));
-  body.querySelectorAll("[data-del-docente]").forEach(btn => btn.addEventListener("click", () => { const code = btn.dataset.delDocente; const grupos = getTeacherGroups(code); if (grupos.length > 0) { alert(`No puedes eliminar, tiene grupos.`); return; } if (confirm(`¿Eliminar?`)) { delete state.teachers[code]; delete state.signatures[code]; saveState(); } }));
+ const body=document.getElementById("admDocentesBody");if(!body)return;body.innerHTML="";
+ const codes=Object.keys(state.teachers||{}),safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ if(!codes.length){body.innerHTML='<div style="grid-column:1/-1;text-align:center;color:#6b7280;padding:22px;">No hay docentes registrados.</div>';return;}
+ const grid=document.createElement("div");grid.className="adm-alumnos-grid";
+ codes.forEach(code=>{const t=state.teachers[code]||{},x=document.createElement("button");x.type="button";x.className="adm-alumno-name";x.dataset.openDocente=code;x.setAttribute("aria-expanded","false");x.innerHTML='<span class="adm-alumno-chevron">›</span><span>'+safe(t.nombre||code)+'</span>';grid.appendChild(x);});
+ const detail=document.createElement("section");detail.className="adm-alumno-detail";detail.hidden=true;detail.setAttribute("aria-live","polite");body.append(grid,detail);
+ function show(code){const t=state.teachers[code];if(!t)return;const gs=getTeacherGroups(code),gh=gs.length?gs.map(g=>'<span class="group-nivel">'+safe(g.nombre||g.programa||g.id)+'</span>').join(" "):'<span style="color:var(--gris);">Sin grupos</span>';
+ grid.querySelectorAll("[data-open-docente]").forEach(x=>{const on=x.dataset.openDocente===code;x.classList.toggle("activo",on);x.setAttribute("aria-expanded",String(on));const ar=x.querySelector(".adm-alumno-chevron");if(ar)ar.textContent=on?"⌄":"›";});
+ detail.hidden=false;detail.dataset.recordCode=code;
+ detail.innerHTML='<div class="adm-alumno-detail-head"><div><span class="adm-alumno-detail-kicker">FICHA DEL DOCENTE</span><h5>'+safe(t.nombre||code)+'</h5></div><button type="button" class="btn-icon" data-close-record>✕</button></div><div class="adm-alumno-fields"><div><small>Usuario / código</small><strong><code>'+safe(code)+'</code></strong></div><div><small>Correo electrónico</small><strong>'+safe(t.email)+'</strong></div><div><small>Teléfono</small><strong>'+safe(t.telefono)+'</strong></div><div><small>Área</small><strong>'+safe(t.area)+'</strong></div><div><small>Pago por hora pedagógica</small><strong>S/ '+safe((parseFloat(t.pagoHora)||0).toFixed(2))+'</strong></div><div><small>Grupo(s)</small><strong class="adm-alumno-groups">'+gh+'</strong></div><div><small>DNI</small><strong>'+safe(t.dni)+'</strong></div><div><small>Foto del DNI</small><strong>'+(t.dniPhoto?'<span class="adm-alumno-evidence-ok">Disponible</span>':'<span class="adm-alumno-evidence-pending">Pendiente</span>')+'</strong></div><div><small>Contraseña</small><strong><span class="pwd-hidden" data-record-password>••••••••</span> <button type="button" class="eye-btn" data-toggle-record-password>👁️</button></strong></div></div><div class="adm-alumno-actions">'+(t.dniPhoto?'<button type="button" class="btn btn-mini btn-azul" data-view-docente-dni>📄 Ver DNI</button>':'')+'<button type="button" class="btn btn-mini btn-azul" data-reset-docente>🔑 Restablecer contraseña</button><button type="button" class="btn btn-mini btn-morado" data-edit-docente-record>✏️ Editar</button><button type="button" class="btn btn-mini btn-rojo" data-delete-docente>🗑️ Eliminar</button></div>';
+ }
+ grid.addEventListener("click",e=>{const x=e.target.closest("[data-open-docente]");if(!x)return;const code=x.dataset.openDocente;if(detail.dataset.recordCode===code&&!detail.hidden){detail.hidden=true;detail.dataset.recordCode="";x.classList.remove("activo");x.setAttribute("aria-expanded","false");const ar=x.querySelector(".adm-alumno-chevron");if(ar)ar.textContent="›";}else show(code);});
+ detail.addEventListener("click",e=>{const x=e.target.closest("button");if(!x)return;const code=detail.dataset.recordCode,t=state.teachers[code];if(!t)return;
+ if(x.hasAttribute("data-close-record")){detail.hidden=true;grid.querySelectorAll("[data-open-docente]").forEach(y=>{y.classList.remove("activo");y.setAttribute("aria-expanded","false");const ar=y.querySelector(".adm-alumno-chevron");if(ar)ar.textContent="›";});detail.dataset.recordCode="";return;}
+ if(x.hasAttribute("data-toggle-record-password")){const sp=detail.querySelector("[data-record-password]"),hide=sp.classList.toggle("pwd-hidden");sp.textContent=hide?"••••••••":(t.password||"—");return;}
+ if(x.hasAttribute("data-view-docente-dni")){if(t.dniPhoto)showImageViewer(t.dniPhoto);return;}
+ if(x.hasAttribute("data-reset-docente")){if(!confirm("¿Restablecer la contraseña de este docente?"))return;const pwd=genPassword();t.password=pwd;saveState();alert("Nueva contraseña: "+pwd);show(code);return;}
+ if(x.hasAttribute("data-edit-docente-record")){abrirEditar(code,"docente");return;}
+ if(x.hasAttribute("data-delete-docente")){if(getTeacherGroups(code).length){alert("No puedes eliminar este docente porque tiene grupos asignados.");return;}if(!confirm("¿Eliminar esta cuenta de docente?"))return;delete state.teachers[code];delete state.signatures[code];saveState();renderAdminDocentes();}
+ });
 }
 /* ===== Creación de grupos por Año y Mes ===== */
 function initGroupAnioSelect() {
@@ -11237,6 +11237,9 @@ document.querySelectorAll("[data-gen-user]").forEach(btn => btn.addEventListener
 document.querySelectorAll("[data-gen-pass]").forEach(btn => btn.addEventListener("click", () => { const tipo = btn.dataset.genPass; const dni = document.getElementById(tipo === "alumno" ? "admAlumnoDni" : "admDocenteDni").value; document.getElementById(tipo === "alumno" ? "admAlumnoPass" : "admDocentePass").value = dni || ""; }));
 document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", async () => { const text = document.getElementById(btn.dataset.copy).textContent; try { await navigator.clipboard.writeText(text); const orig = btn.textContent; btn.textContent = "✅"; setTimeout(() => btn.textContent = orig, 1500); } catch (err) { alert(text); } }));
 
+function conectarPanelContraido(buttonId,panelId,iconId){const b=document.getElementById(buttonId),p=document.getElementById(panelId),i=document.getElementById(iconId);if(!b||!p)return;b.addEventListener("click",()=>{const open=p.hidden;p.hidden=!open;b.setAttribute("aria-expanded",String(open));if(i)i.textContent=open?"▴":"▾";});}
+conectarPanelContraido("btnToggleCrearDocente","panelCrearDocente","iconToggleCrearDocente");
+conectarPanelContraido("btnToggleCrearPadre","panelCrearPadre","iconToggleCrearPadre");
 const btnToggleCrearAlumno = document.getElementById("btnToggleCrearAlumno");
 if (btnToggleCrearAlumno) {
   btnToggleCrearAlumno.addEventListener("click", () => {
@@ -13751,79 +13754,24 @@ document.getElementById('admNewPadreForm')?.addEventListener('submit', async (e)
   e.target.reset(); padreHijosSel = []; renderPadreHijosChips(); renderAdminPadres();
 });
 function renderAdminPadres() {
-  const cont = document.getElementById('admPadresLista');
-  if (!cont) return;
-  const keys = Object.keys(state.padres || {});
-  if (!keys.length) {
-    cont.innerHTML = '<div class="empty-state">Sin padres registrados.</div>';
-    return;
-  }
-  let html = '<div class="tabla-wrap" style="box-shadow:none;border:1px solid var(--borde);"><table class="admin-table" style="min-width:1000px;"><thead><tr><th>Usuario</th><th>Nombre</th><th>Celular</th><th>Hijos</th><th>DNI</th><th>Contraseña</th><th>Acciones</th></tr></thead><tbody>';
-  keys.forEach(u => {
-    const p = state.padres[u];
-    const hijos = (p.hijos || []).map(c => state.students[c]?.nombre || c).join(', ');
-    html += `<tr>
-      <td><code>${u}</code></td>
-      <td>${p.nombre}</td>
-      <td>${p.celular || '—'}</td>
-      <td>${hijos || '—'}</td>
-      <td>${p.dni || '—'}</td>
-      <td><div class="pwd-cell"><span class="pwd-hidden" data-pwd-padre="${u}">••••••••</span><button class="eye-btn" data-toggle-pwd-padre="${u}" type="button" title="Ver contraseña">👁️</button></div></td>
-      <td><div class="acciones-cell">
-        <button type="button" class="btn btn-mini btn-azul" data-reset-pwd-padre="${u}" title="Resetear contraseña">🔑</button>
-        <button type="button" class="btn btn-mini btn-morado" data-edit-padre="${u}" title="Editar datos">✏️ Editar</button>
-        <button type="button" class="btn btn-mini btn-rojo" data-del-padre="${u}" title="Eliminar cuenta">🗑️</button>
-      </div></td>
-    </tr>`;
-  });
-  cont.innerHTML = html + '</tbody></table></div>';
-
-  // Ver/ocultar contraseña
-  cont.querySelectorAll('[data-toggle-pwd-padre]').forEach(btn => btn.addEventListener('click', () => {
-    const u = btn.dataset.togglePwdPadre;
-    const span = cont.querySelector(`[data-pwd-padre="${u}"]`);
-    if (!span || !state.padres[u]) return;
-    if (span.classList.contains('pwd-hidden')) {
-      span.textContent = state.padres[u].password;
-      span.className = 'pwd-visible';
-    } else {
-      span.textContent = '••••••••';
-      span.className = 'pwd-hidden';
-    }
-  }));
-
-  // Resetear contraseña
-  cont.querySelectorAll('[data-reset-pwd-padre]').forEach(btn => btn.addEventListener('click', () => {
-    const u = btn.dataset.resetPwdPadre;
-    if (!state.padres[u]) return;
-    if (!confirm(`¿Resetear contraseña de ${state.padres[u].nombre || u}?`)) return;
-    const nueva = typeof genPassword === 'function' ? genPassword() : Math.random().toString(36).slice(-8);
-    state.padres[u].password = nueva;
-    saveState();
-    alert(`🔑 Nueva contraseña de ${state.padres[u].nombre || u}:\n\n${nueva}`);
-    renderAdminPadres();
-  }));
-
-  // Editar
-  cont.querySelectorAll('[data-edit-padre]').forEach(btn => btn.addEventListener('click', () => {
-    abrirEditarPadre(btn.dataset.editPadre);
-  }));
-
-  // Eliminar
-  cont.querySelectorAll('[data-del-padre]').forEach(btn => btn.addEventListener('click', () => {
-    const u = btn.dataset.delPadre;
-    const p = state.padres[u];
-    if (!p) return;
-    const hijos = (p.hijos || []).map(c => state.students[c]?.nombre || c).join(', ');
-    const msg = `¿Eliminar la cuenta de ${p.nombre || u}?\n\n` +
-      (hijos ? `Hijo(s) vinculado(s): ${hijos}\n\n` : '') +
-      `Los alumnos seguirán en el sistema, pero este padre/madre perderá acceso al Portal Padres de Familia.\n\n⛔ Esta acción no se puede deshacer.`;
-    if (!confirm(msg)) return;
-    delete state.padres[u];
-    saveState();
-    renderAdminPadres();
-    alert('✅ Cuenta de padre/madre eliminada.');
-  }));
+ const cont=document.getElementById("admPadresLista");if(!cont)return;const keys=Object.keys(state.padres||{}),safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ cont.innerHTML="";if(!keys.length){cont.innerHTML='<div style="text-align:center;color:#6b7280;padding:22px;">Sin padres registrados.</div>';return;}
+ const grid=document.createElement("div");grid.className="adm-alumnos-grid";
+ keys.forEach(u=>{const p=state.padres[u]||{},x=document.createElement("button");x.type="button";x.className="adm-alumno-name";x.dataset.openPadre=u;x.setAttribute("aria-expanded","false");x.innerHTML='<span class="adm-alumno-chevron">›</span><span>'+safe(p.nombre||u)+'</span>';grid.appendChild(x);});
+ const detail=document.createElement("section");detail.className="adm-alumno-detail";detail.hidden=true;detail.setAttribute("aria-live","polite");cont.append(grid,detail);
+ function show(u){const p=state.padres[u];if(!p)return;const kids=(p.hijos||[]).map(c=>state.students[c]?.nombre||c),kh=kids.length?kids.map(n=>'<span class="group-nivel">'+safe(n)+'</span>').join(" "):'<span style="color:var(--gris);">Sin alumnos vinculados</span>';
+ grid.querySelectorAll("[data-open-padre]").forEach(x=>{const on=x.dataset.openPadre===u;x.classList.toggle("activo",on);x.setAttribute("aria-expanded",String(on));const ar=x.querySelector(".adm-alumno-chevron");if(ar)ar.textContent=on?"⌄":"›";});
+ detail.hidden=false;detail.dataset.recordCode=u;
+ detail.innerHTML='<div class="adm-alumno-detail-head"><div><span class="adm-alumno-detail-kicker">FICHA DEL PADRE / MADRE</span><h5>'+safe(p.nombre||u)+'</h5></div><button type="button" class="btn-icon" data-close-record>✕</button></div><div class="adm-alumno-fields"><div><small>Usuario / código</small><strong><code>'+safe(u)+'</code></strong></div><div><small>Celular</small><strong>'+safe(p.celular)+'</strong></div><div><small>Correo electrónico</small><strong>'+safe(p.email)+'</strong></div><div><small>Fecha de nacimiento</small><strong>'+safe(p.fechaNac)+'</strong></div><div><small>Edad</small><strong>'+safe(p.edad)+'</strong></div><div><small>DNI</small><strong>'+safe(p.dni)+'</strong></div><div><small>Hijo(s) vinculado(s)</small><strong class="adm-alumno-groups">'+kh+'</strong></div><div><small>Contraseña</small><strong><span class="pwd-hidden" data-record-password>••••••••</span> <button type="button" class="eye-btn" data-toggle-record-password>👁️</button></strong></div></div><div class="adm-alumno-actions"><button type="button" class="btn btn-mini btn-azul" data-reset-padre>🔑 Restablecer contraseña</button><button type="button" class="btn btn-mini btn-morado" data-edit-padre-record>✏️ Editar</button><button type="button" class="btn btn-mini btn-rojo" data-delete-padre>🗑️ Eliminar</button></div>';
+ }
+ grid.addEventListener("click",e=>{const x=e.target.closest("[data-open-padre]");if(!x)return;const u=x.dataset.openPadre;if(detail.dataset.recordCode===u&&!detail.hidden){detail.hidden=true;detail.dataset.recordCode="";x.classList.remove("activo");x.setAttribute("aria-expanded","false");const ar=x.querySelector(".adm-alumno-chevron");if(ar)ar.textContent="›";}else show(u);});
+ detail.addEventListener("click",e=>{const x=e.target.closest("button");if(!x)return;const u=detail.dataset.recordCode,p=state.padres[u];if(!p)return;
+ if(x.hasAttribute("data-close-record")){detail.hidden=true;grid.querySelectorAll("[data-open-padre]").forEach(y=>{y.classList.remove("activo");y.setAttribute("aria-expanded","false");const ar=y.querySelector(".adm-alumno-chevron");if(ar)ar.textContent="›";});detail.dataset.recordCode="";return;}
+ if(x.hasAttribute("data-toggle-record-password")){const sp=detail.querySelector("[data-record-password]"),hide=sp.classList.toggle("pwd-hidden");sp.textContent=hide?"••••••••":(p.password||"—");return;}
+ if(x.hasAttribute("data-reset-padre")){if(!confirm("¿Restablecer la contraseña de "+(p.nombre||u)+"?"))return;const pwd=genPassword();p.password=pwd;saveState();alert("🔑 Nueva contraseña de "+(p.nombre||u)+":\n\n"+pwd);show(u);return;}
+ if(x.hasAttribute("data-edit-padre-record")){abrirEditarPadre(u);return;}
+ if(x.hasAttribute("data-delete-padre")){const kids=(p.hijos||[]).map(c=>state.students[c]?.nombre||c).join(", "),msg="¿Eliminar la cuenta de "+(p.nombre||u)+"?\n\n"+(kids?"Hijo(s) vinculado(s): "+kids+"\n\n":"")+"Los alumnos seguirán en el sistema, pero esta cuenta perderá acceso al Portal Padres de Familia.\n\n⛔ Esta acción no se puede deshacer.";if(!confirm(msg))return;delete state.padres[u];saveState();renderAdminPadres();alert("✅ Cuenta de padre/madre eliminada.");}
+ });
 }
 document.getElementById('formEditarPadre')?.addEventListener('submit', (e) => {
   e.preventDefault();
