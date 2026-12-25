@@ -144,7 +144,7 @@
     var f2=peaks[1]&&peaks[1].db>-75?peaks[1].hz:0;
     var f3=peaks[2]&&peaks[2].db>-75?peaks[2].hz:0;
     var voiced=pitch>0 && rms>.012;
-    setText('phStatus',rms>.012?(voiced?'VOZ SONORA':'SONIDO ACTIVO'):'EN ESPERA');
+    if(!recognitionActive)setText('phStatus',rms>.012?(voiced?'VOZ SONORA':'SONIDO ACTIVO'):'EN ESPERA');
     setText('phF0',voiced?Math.round(smooth('f0',pitch))+' Hz':'—');
     setText('phF1',voiced&&f1?Math.round(smooth('f1',f1))+' Hz':'—');
     setText('phF2',voiced&&f2?Math.round(smooth('f2',f2))+' Hz':'—');
