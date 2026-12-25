@@ -137,3 +137,27 @@ html, body {
   #phoneticsPanel .ph-foot {font-size:9px}
 }
 /* ===== FIN DEL LABORATORIO DE INTERPRETACIÓN FONÉTICA ===== */
+
+/* ===== INVENTARIO COMPLETO DE FONEMAS ===== */
+#phoneticsPanel .ph-section-label{margin:13px 0 7px;color:#ffd27a;font-size:9px;font-weight:600;letter-spacing:.12em}
+#phoneticsPanel .ph-inventory-heading{padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+#phoneticsPanel .ph-inventory-note{font-size:10px;color:#aeb8c7;line-height:1.4;margin-bottom:8px}
+#phoneticsPanel .ph-search{display:block;width:100%;padding:9px 10px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.07);color:#fff;font:12px Roboto,sans-serif;outline:none}
+#phoneticsPanel .ph-search::placeholder{color:#8792a2}
+#phoneticsPanel .ph-filters{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+#phoneticsPanel .ph-filter{border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:6px 8px;background:transparent;color:#cbd3df;font:10px Roboto,sans-serif;cursor:pointer}
+#phoneticsPanel .ph-filter.active{background:#f0b95e;border-color:#f0b95e;color:#20232a}
+#phoneticsPanel .ph-inventory{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#phoneticsPanel .ph-phone{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:rgba(255,255,255,.055);color:#fff;cursor:pointer}
+#phoneticsPanel .ph-phone.selected{border-color:#ffd27a;background:rgba(255,210,122,.16)}
+#phoneticsPanel .ph-phone-ipa{font-size:17px;font-weight:500}
+#phoneticsPanel .ph-phone-word{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aeb8c7;font-size:8px}
+#phoneticsPanel .ph-empty{grid-column:1/-1;padding:12px;text-align:center;color:#aeb8c7;font-size:11px}
+#phoneticsPanel .ph-detail{margin-top:8px;padding:10px;border:1px solid rgba(255,210,122,.25);border-radius:8px;background:rgba(255,210,122,.07)}
+#phoneticsPanel .ph-detail-top{font-size:15px;font-weight:600;color:#ffd27a}
+#phoneticsPanel .ph-detail-meta{margin-top:4px;color:#bfc8d5;font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+#phoneticsPanel .ph-detail-word{margin-top:7px;color:#fff;font-size:11px}
+#phoneticsPanel .ph-detail-tip{margin-top:5px;color:#c4ccd7;font-size:10px;line-height:1.45}
+#phoneticsPanel .ph-detail-placeholder{color:#9da8b8;font-size:10px}
+@media(max-width:600px){#phoneticsPanel .ph-inventory{grid-template-columns:repeat(5,minmax(0,1fr))}#phoneticsPanel .ph-phone{padding:6px 1px}#phoneticsPanel .ph-phone-ipa{font-size:15px}#phoneticsPanel .ph-filter{padding:6px 7px}}
+/* ===== FIN DEL INVENTARIO ===== */
