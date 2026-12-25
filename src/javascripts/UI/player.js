@@ -108,30 +108,29 @@ Player.prototype.playHelper_ = function(src) {
 };
 
 Player.prototype.live = function() {
-	// The AudioContext may be in a suspended state prior to the page receiving a user
-	// gesture. If it is, resume it.
-	if (this.context.state === 'suspended') {
-		this.context.resume();
+	if (this.context.state === 'suspended') this.context.resume();
+	if (window.isIOS) {
+		window.parent.postMessage('error2', '*');
+		return Promise.resolve(null);
 	}
-	if(window.isIOS){
-		window.parent.postMessage('error2','*');
-		console.log("cant use mic on ios");
-	}else{
-		if (this.input) {
-			this.input.disconnect();
-			this.input = null;
-			return;
-		}
-
-		var self = this;
-    navigator.mediaDevices.getUserMedia({audio: true}).then(function(stream) {
-      self.onStream_(stream);
-		}).catch(function() {
-      self.onStreamError(this);
-		});
-
-		this.filterGain.gain.value = 0;
+	if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+		return Promise.resolve(null);
 	}
+	if (this.input) {
+		this.input.disconnect();
+		this.input = null;
+		if (this.stream) this.stream.getTracks().forEach(function(track) { track.stop(); });
+		this.stream = null;
+	}
+	var self = this;
+	this.filterGain.gain.value = 0;
+	return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+		self.onStream_(stream);
+		return stream;
+	}).catch(function(error) {
+		self.onStreamError_(error);
+		return null;
+	});
 };
 
 Player.prototype.onStream_ = function(stream) {
