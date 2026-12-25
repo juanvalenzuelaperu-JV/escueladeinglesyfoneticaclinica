@@ -18236,16 +18236,20 @@ console.log('Planilla lista y visible');
             if (file.size > (typeof MAX_IMG_SIZE === 'number' ? MAX_IMG_SIZE : 5 * 1024 * 1024)) {
               throw new Error('El archivo supera el tamaño máximo permitido.');
             }
-            if (!window.supabase?.storage) throw new Error('Supabase Storage no está disponible.');
-            const nombreSeguro = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-70) || 'comprobante';
-            const ruta = 'cobros/' + Date.now() + '_' + Math.random().toString(36).slice(2, 9) + '_' + nombreSeguro;
-            const { error: uploadError } = await window.supabase.storage
-              .from('evidencias')
-              .upload(ruta, file, { cacheControl: '3600', upsert: false, contentType: file.type });
-            if (uploadError) throw uploadError;
-            const { data: publicData } = window.supabase.storage.from('evidencias').getPublicUrl(ruta);
-            const url = publicData?.publicUrl;
-            if (!url) throw new Error('Storage no devolvió una dirección válida para el comprobante.');
+            let url;
+            if (esImagen && typeof procesarImagen === 'function') {
+              url = await procesarImagen(file, 'cobros');
+            } else if (typeof fileToBase64 === 'function') {
+              // Mantener compatibilidad de PDF con el formato ya existente.
+              // La exposición de app_state/Storage se resolverá en la etapa de seguridad.
+              url = await fileToBase64(file);
+            } else {
+              throw new Error('No existe un método persistente disponible para guardar el comprobante.');
+            }
+            if (!url || url.startsWith('blob:')) {
+              throw new Error('El comprobante no obtuvo una ubicación persistente.');
+            }
+            const ruta = null;
             const row = findRow(rowId, sc);
             if (!row) throw new Error('No se encontró el registro de cobro al que pertenece el archivo.');
             const anterior = row[tipo];
@@ -21830,9 +21834,6 @@ try {
       try {
         if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
           throw new Error('Supabase todavía no está listo. No se confirmó ningún cambio.');
-        }
-        if (typeof window.cancelarBorradorPendiente === 'function') {
-          await window.cancelarBorradorPendiente();
         }
         const resultado = await window.saveStateRaw(state);
         if (resultado !== true) throw new Error('Supabase no confirmó el guardado.');
