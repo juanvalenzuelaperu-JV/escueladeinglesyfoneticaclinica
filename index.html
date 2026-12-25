@@ -11272,7 +11272,7 @@ document.getElementById("editDniPhotoFile").addEventListener("change", async (e)
     const photoUrl = await procesarImagen(file, "dni-alumnos");
     if (!state.students[code]) throw new Error("No se encontró el registro del alumno.");
     state.students[code].dniPhoto = photoUrl;
-    const saved = saveState();
+    const saved = await saveState();
     if (saved === false) throw new Error("No se pudo guardar el cambio en Supabase.");
     alert("✅ Foto del DNI actualizada correctamente.");
   } catch (error) {
