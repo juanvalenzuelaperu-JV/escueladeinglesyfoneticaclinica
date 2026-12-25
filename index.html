@@ -18181,9 +18181,18 @@ console.log('Planilla lista y visible');
         const rowId = btn.dataset.rowId;
         const sc = btn.dataset.student;
         const bucket = getStudentCobros(sc);
-        bucket.rows = (bucket.rows || []).filter(r => r.id !== rowId);
-        saveState();
-        renderCobro();
+        const anteriores = (bucket.rows || []).slice();
+        bucket.rows = anteriores.filter(r => r.id !== rowId);
+        btn.disabled = true;
+        try {
+          const resultado = await window.saveStateRaw(state);
+          if (resultado !== true) throw new Error('Supabase no confirmó la eliminación.');
+          renderCobro();
+        } catch (error) {
+          bucket.rows = anteriores;
+          alert('No se pudo eliminar el cobro. Se restauró el registro: ' + (error.message || error));
+          btn.disabled = false;
+        }
       };
     });
 
@@ -18199,21 +18208,34 @@ console.log('Planilla lista y visible');
           const file = input.files && input.files[0];
           if (!file) return;
           try {
-            let url;
-            if (typeof procesarImagen === 'function' && file.type.startsWith('image/')) {
-              url = await procesarImagen(file, 'cobros');
-            } else if (typeof fileToBase64 === 'function') {
-              url = await fileToBase64(file);
-            } else {
-              url = URL.createObjectURL(file);
+            const esImagen = file.type.startsWith('image/');
+            const esPdf = file.type === 'application/pdf' || /\\.pdf$/i.test(file.name);
+            if (!esImagen && !esPdf) throw new Error('Solo se permiten imágenes o documentos PDF.');
+            if (file.size > (typeof MAX_IMG_SIZE === 'number' ? MAX_IMG_SIZE : 5 * 1024 * 1024)) {
+              throw new Error('El archivo supera el tamaño máximo permitido.');
             }
+            if (!window.supabase?.storage) throw new Error('Supabase Storage no está disponible.');
+            const nombreSeguro = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-70) || 'comprobante';
+            const ruta = 'cobros/' + Date.now() + '_' + Math.random().toString(36).slice(2, 9) + '_' + nombreSeguro;
+            const { error: uploadError } = await window.supabase.storage
+              .from('evidencias')
+              .upload(ruta, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+            if (uploadError) throw uploadError;
+            const { data: publicData } = window.supabase.storage.from('evidencias').getPublicUrl(ruta);
+            const url = publicData?.publicUrl;
+            if (!url) throw new Error('Storage no devolvió una dirección válida para el comprobante.');
             const row = findRow(rowId, sc);
-            if (row) {
-              row[tipo] = { url, name: file.name, at: obtenerMarcaTemporalOficialISO() };
-              if (!row.mes) row.mes = getMesSeleccionado();
-              saveState();
-              renderCobro();
+            if (!row) throw new Error('No se encontró el registro de cobro al que pertenece el archivo.');
+            const anterior = row[tipo];
+            row[tipo] = { url, path: ruta, name: file.name, at: obtenerMarcaTemporalOficialISO() };
+            try {
+              const resultado = await window.saveStateRaw(state);
+              if (resultado !== true) throw new Error('Supabase no confirmó el registro del comprobante.');
+            } catch (saveError) {
+              row[tipo] = anterior || null;
+              throw saveError;
             }
+            renderCobro();
           } catch (e) {
             alert('Error al subir archivo: ' + (e.message || e));
           }
@@ -18234,13 +18256,25 @@ console.log('Planilla lista y visible');
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-file').forEach(btn => {
-      btn.onclick = () => {
-        if (!confirm('¿Eliminar este archivo?')) return;
+      btn.onclick = async () => {
+        if (!confirm('¿Retirar este comprobante del registro? El archivo almacenado no se eliminará automáticamente.')) return;
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
-        if (row) { row[tipo] = null; saveState(); renderCobro(); }
+        if (!row) return;
+        const anterior = row[tipo];
+        row[tipo] = null;
+        btn.disabled = true;
+        try {
+          const resultado = await window.saveStateRaw(state);
+          if (resultado !== true) throw new Error('Supabase no confirmó el cambio.');
+          renderCobro();
+        } catch (error) {
+          row[tipo] = anterior;
+          alert('No se pudo retirar el comprobante: ' + (error.message || error));
+          btn.disabled = false;
+        }
       };
     });
   }
@@ -21765,25 +21799,34 @@ try {
     // Insertar justo después de la tabla, antes de "Resumen de caja"
     tableWrap.parentNode.insertBefore(btnWrap, tableWrap.nextSibling);
     
-    // Lógica del botón
-    document.getElementById('btnGuardarCobro').addEventListener('click', function() {
-      // 1. Forzar guardado en Supabase/LocalStorage
-      if (typeof saveState === 'function') {
-        saveState();
-      }
-      
-      // 2. Mostrar notificación (Toast)
-      const toast = document.createElement('div');
-      toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:14px 26px;border-radius:50px;font-weight:700;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:999999;font-size:.95rem;';
-      toast.textContent = '✅ Cambios de cobro guardados correctamente.';
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
-      
-      // 3. Refrescar el resumen visualmente por si acaso
-      const select = document.getElementById('cobroGroupSelect');
-      if (select) {
-        // Forzamos el re-render disparando el evento change
-        select.dispatchEvent(new Event('change', { bubbles: true }));
+    // Guardado explícito: solo confirmar después de recibir respuesta positiva de Supabase.
+    document.getElementById('btnGuardarCobro').addEventListener('click', async function() {
+      const btn = this;
+      const textoOriginal = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Guardando…';
+      try {
+        if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
+          throw new Error('Supabase todavía no está listo. No se confirmó ningún cambio.');
+        }
+        if (typeof window.cancelarBorradorPendiente === 'function') {
+          await window.cancelarBorradorPendiente();
+        }
+        const resultado = await window.saveStateRaw(state);
+        if (resultado !== true) throw new Error('Supabase no confirmó el guardado.');
+        const toast = document.createElement('div');
+        toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:14px 26px;border-radius:50px;font-weight:700;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:999999;font-size:.95rem;';
+        toast.textContent = '✅ Cobros guardados y confirmados en Supabase.';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+        const select = document.getElementById('cobroGroupSelect');
+        if (select) select.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (error) {
+        console.error('Error guardando Cobros:', error);
+        alert('❌ No se pudieron confirmar los cambios de Cobro en Supabase. ' + (error.message || error));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
       }
     });
   }
