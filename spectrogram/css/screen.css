@@ -192,3 +192,6 @@ html, body {
   }
 }
 /* ===== FIN DEL PANEL CAPS ===== */
+
+/* La biblioteca es una referencia visual, no un conjunto de botones. */
+#phoneticsPanel .ph-phone { cursor: default; }
