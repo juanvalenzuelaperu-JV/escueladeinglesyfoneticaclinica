@@ -197,6 +197,12 @@
   async function captureForReview() {
     if (busy) return;
     if (!selectedCategory || !selectedPhoneme) { openPhonemeSelector(); return; }
+    try {
+      if (!(await profileIsComplete())) return;
+    } catch (error) {
+      setStatus(error?.message || "Could not verify your technical profile.", true);
+      return;
+    }
     setBusy(true, "PREPARANDO…");
     showReview(false);
     try {
@@ -257,6 +263,31 @@
     authorizedSession = data.session;
     return data.session.access_token;
   }
+  async function profileIsComplete() {
+    const token = await freshStudentToken();
+    const response = await fetch(RELAY_URL, {
+      method: "POST",
+      headers: {
+        "apikey": SCHOOL_PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ action: "profile_get" }),
+      cache: "no-store",
+      credentials: "omit"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result?.ok !== true) {
+      throw new Error(result?.error || "Could not verify your Student Technical Profile. Try again.");
+    }
+    if (result.complete === true) return true;
+    setStatus("Complete your Student Technical Profile before recording your voice.", true);
+    try {
+      window.parent.postMessage({ type: "caps:profile-required" }, window.location.origin);
+    } catch (_) {}
+    return false;
+  }
+
   function clearSpectrogramHistory(spec) {
     const view = spec?.analyserView;
     const gl = view?.gl;
@@ -409,6 +440,7 @@
   }
   async function sendPendingCapture() {
     if (!pendingCapture) throw new Error("No hay una muestra pendiente para enviar.");
+    if (!(await profileIsComplete())) throw new Error("Complete your Student Technical Profile before sending a sample.");
     const token = await freshStudentToken();
     const form = new FormData();
     form.append("capture_id", pendingCapture.captureId);
@@ -436,7 +468,14 @@
     return result;
   }
 
-  button.addEventListener("click", openPhonemeSelector);
+  button.addEventListener("click", async () => {
+    if (busy) return;
+    try {
+      if (await profileIsComplete()) openPhonemeSelector();
+    } catch (error) {
+      setStatus(error?.message || "Could not verify your technical profile.", true);
+    }
+  });
 
   cancelButton.addEventListener("click", () => {
     if (busy) return;
