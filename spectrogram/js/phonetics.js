@@ -156,7 +156,7 @@
     energyTrail.push(features.rms);if(energyTrail.length>8)energyTrail.shift();
   }
   function classifyDiphthong() {
-    if(formantTrail.length<8)return null;
+    if(formantTrail.length<4)return null;
     var a=formantTrail[0],b=formantTrail[formantTrail.length-1];
     if(!a.f1||!a.f2||!b.f1||!b.f2)return null;
     var movement=Math.abs(b.f1-a.f1)+Math.abs(b.f2-a.f2);
@@ -173,14 +173,14 @@
   function classifyConsonant(x, voiced, burst) {
     if(x.rms<.008)return null;
     var c=null;
-    if(x.centroid>1700 && x.zcr>.055){
+    if(!voiced && x.centroid<1700 && x.rms<.035)return consonantRefs[14]; // /h/\n    if(x.centroid>1700 && x.zcr>.055){
       if(burst && x.centroid>2600)return consonantRefs[15+(voiced?1:0)];
       if(x.centroid>3900)return voiced?consonantRefs[11]:consonantRefs[10]; // /z/ or /s/
       if(x.centroid>2600)return voiced?consonantRefs[13]:consonantRefs[12]; // /ʒ/ or /ʃ/
       if(x.centroid>1800)return voiced?consonantRefs[7]:consonantRefs[6]; // /v/ or /f/
       return voiced?consonantRefs[9]:consonantRefs[8]; // /ð/ or /θ/
     }
-    if(burst)return voiced?(x.centroid>1900?consonantRefs[5]:consonantRefs[3]):(x.centroid>1900?consonantRefs[4]:consonantRefs[0]);
+    if(burst){var place=x.centroid<900?0:(x.centroid<1900?1:2);return voiced?consonantRefs[[1,3,5][place]]:consonantRefs[[0,2,4][place]];}
     if(voiced && x.low>.55 && x.centroid<1800){
       if(x.centroid<650)return consonantRefs[17]; // /m/
       if(x.centroid<1050)return consonantRefs[18]; // /n/
