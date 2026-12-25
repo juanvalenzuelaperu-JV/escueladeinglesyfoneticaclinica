@@ -121,6 +121,7 @@ Player.prototype.live = function() {
 		this.input = null;
 		if (this.stream) this.stream.getTracks().forEach(function(track) { track.stop(); });
 		this.stream = null;
+		return Promise.resolve(null);
 	}
 	var self = this;
 	this.filterGain.gain.value = 0;
