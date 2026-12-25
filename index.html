@@ -18176,7 +18176,7 @@ console.log('Planilla lista y visible');
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-row').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         if (!confirm('¿Eliminar esta fila de cobro?')) return;
         const rowId = btn.dataset.rowId;
         const sc = btn.dataset.student;
