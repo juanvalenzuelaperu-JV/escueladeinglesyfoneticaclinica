@@ -13,7 +13,8 @@
     {ipa:'/ʊ/',name:'foot',f1:470,f2:1200},
     {ipa:'/uː/',name:'goose',f1:330,f2:900},
     {ipa:'/ʌ/',name:'strut',f1:600,f2:1300},
-    {ipa:'/ɜː/',name:'nurse',f1:500,f2:1400}
+    {ipa:'/ɜː/',name:'nurse',f1:500,f2:1400},
+    {ipa:'/ə/',name:'about',f1:500,f2:1500}
   ];
   function el(tag, cls, text) {
     var node=document.createElement(tag);
