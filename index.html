@@ -18148,7 +18148,8 @@ console.log('Planilla lista y visible');
     const bs = ensureCobros();
     if (!bs) return null;
     if (studentCode && bs[studentCode]) {
-      return (bs[studentCode].rows || []).find(r => r.id === rowId) || null;
+      const found = (bs[studentCode].rows || []).find(r => r.id === rowId);
+      if (found) return found;
     }
     for (const sc of Object.keys(bs)) {
       const found = (bs[sc].rows || []).find(r => r.id === rowId);
@@ -18230,7 +18231,7 @@ console.log('Planilla lista y visible');
           if (!file) return;
           try {
             const esImagen = file.type.startsWith('image/');
-            const esPdf = file.type === 'application/pdf' || /\\.pdf$/i.test(file.name);
+            const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
             if (!esImagen && !esPdf) throw new Error('Solo se permiten imágenes o documentos PDF.');
             if (file.size > (typeof MAX_IMG_SIZE === 'number' ? MAX_IMG_SIZE : 5 * 1024 * 1024)) {
               throw new Error('El archivo supera el tamaño máximo permitido.');
