@@ -95,6 +95,25 @@ Deno.serve(async (req: Request) => {
       return json({ error: "La cuenta del alumno ya no está habilitada para esta operación." }, 403, origin);
     }
 
+
+    if ((req.headers.get("Content-Type") ?? "").includes("application/json")) {
+      const body = await req.json().catch(() => ({}));
+      const action = typeof body?.action === "string" ? body.action : "";
+      if (action !== "profile_get" && action !== "profile_save") return json({ error: "Acción de ficha técnica no reconocida." }, 400, origin);
+      const { data: profileState, error: profileStateError } = await admin.from("app_state").select("data").eq("id", "main").maybeSingle();
+      if (profileStateError) throw profileStateError;
+      const students = profileState?.data?.students && typeof profileState.data.students === "object" ? profileState.data.students as Record<string, Record<string, unknown>> : {};
+      const student = students[portalCode] ?? Object.entries(students).find(([code]) => code.trim().toUpperCase() === portalCode)?.[1];
+      const officialName = typeof student?.nombre === "string" ? student.nombre.trim() : "";
+      if (officialName.length < 2) return json({ error: "No se pudo verificar el nombre oficial de tu cuenta escolar." }, 403, origin);
+      const participantCode = "S-" + (await hmacHex(ingestKey, "school-student:" + portalCode)).slice(0, 24);
+      const gatewayBody = { action: action === "profile_get" ? "student_profile_get" : "student_profile_save", participant_code: participantCode, caps_id: "CAPS-" + portalCode, full_name: officialName, profile: body.profile ?? {} };
+      const capsResponse = await fetch(CAPS_URL + "/functions/v1/caps-gateway", { method: "POST", headers: { "apikey": CAPS_PUBLISHABLE_KEY, "x-caps-ingest-key": ingestKey, "Content-Type": "application/json" }, body: JSON.stringify(gatewayBody), cache: "no-store" });
+      const capsResult = await capsResponse.json().catch(() => ({}));
+      if (!capsResponse.ok || capsResult?.ok !== true) return json({ error: capsResult?.error || "CAPS no confirmó la operación de la ficha técnica." }, capsResponse.status >= 400 && capsResponse.status < 600 ? capsResponse.status : 502, origin);
+      return json({ ok: true, complete: capsResult.complete === true, profile: capsResult.profile ?? null }, 200, origin);
+    }
+
     const declaredLength = Number(req.headers.get("Content-Length") ?? "0");
     if (declaredLength > 5 * 1024 * 1024) return json({ error: "La muestra supera el tamaño permitido." }, 413, origin);
     const form = await req.formData();
