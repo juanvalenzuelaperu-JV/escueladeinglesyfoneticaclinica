@@ -4304,7 +4304,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <div class="campo"><label>DNI</label><input type="text" id="editDni" maxlength="8"></div>
       <div id="editCamposExtra"></div>
       <div class="campo"><label>Nueva contraseña <small style="color:var(--gris); font-weight:400;">(dejar vacío para no cambiar)</small></label><input type="text" id="editPassword" placeholder="••••••••"></div>
-      <div class="campo"><label>Evidencia de Identidad (DNI)</label><button type="button" class="btn btn-azul btn-mini" id="btnVerDniEdit" style="width:100%;">📄 Ver Foto del DNI</button></div>
+      <div class="campo"><label>Evidencia de Identidad (DNI)</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-azul btn-mini" id="btnVerDniEdit" style="flex:1;min-width:140px;">📄 Ver foto del DNI</button><button type="button" class="btn btn-slate btn-mini" id="btnActualizarDniEdit" style="flex:1;min-width:140px;display:none;">📷 Actualizar foto</button></div><input type="file" id="editDniPhotoFile" accept="image/*" hidden></div>
       <div class="tform-acciones" style="justify-content:flex-end; margin-top:10px;">
         <button type="button" class="btn btn-slate btn-mini" onclick="document.getElementById('modalEditar').classList.remove('visible')">Cancelar</button>
         <button type="submit" class="btn btn-verde btn-mini">Guardar cambios</button>
@@ -11158,6 +11158,10 @@ function abrirEditar(code, tipo) {
   document.getElementById("editYear").value = obj.year || ""; document.getElementById("editMonth").value = obj.month || 1;
   document.getElementById("editDay").value = obj.day || ""; document.getElementById("editBirthDate").value = obj.birthDate || ""; document.getElementById("editDni").value = obj.dni || "";
   document.getElementById("editPassword").value = "";
+  const btnActualizarDni = document.getElementById("btnActualizarDniEdit");
+  const inputDniPhoto = document.getElementById("editDniPhotoFile");
+  if (btnActualizarDni) btnActualizarDni.style.display = tipo === "alumno" ? "" : "none";
+  if (inputDniPhoto) inputDniPhoto.value = "";
   const telWrap = document.getElementById("editTelefonoWrap");
   const telInp = document.getElementById("editTelefono");
   if (telWrap) telWrap.style.display = "";
@@ -11249,6 +11253,36 @@ document.getElementById("btnVerDniEdit").addEventListener("click", () => {
   const tipo = document.getElementById("editTipo").value; const code = document.getElementById("editCode").value; if (!tipo || !code) return;
   const obj = tipo === "alumno" ? state.students[code] : state.teachers[code];
   if (obj && obj.dniPhoto) showImageViewer(obj.dniPhoto); else alert("⚠️ Sin foto DNI.");
+});
+document.getElementById("btnActualizarDniEdit").addEventListener("click", () => {
+  if (document.getElementById("editTipo").value !== "alumno") return;
+  document.getElementById("editDniPhotoFile").click();
+});
+document.getElementById("editDniPhotoFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  const code = document.getElementById("editCode").value;
+  if (!file || !code || document.getElementById("editTipo").value !== "alumno") return;
+  if (!file.type.startsWith("image/")) { e.target.value = ""; alert("Selecciona un archivo de imagen."); return; }
+  if (file.size > MAX_IMG_SIZE) { e.target.value = ""; alert("La imagen supera el límite permitido de 2 MB."); return; }
+  const button = document.getElementById("btnActualizarDniEdit");
+  button.disabled = true;
+  const textoOriginal = button.textContent;
+  button.textContent = "⏳ Subiendo foto…";
+  try {
+    const photoUrl = await procesarImagen(file, "dni-alumnos");
+    if (!state.students[code]) throw new Error("No se encontró el registro del alumno.");
+    state.students[code].dniPhoto = photoUrl;
+    const saved = saveState();
+    if (saved === false) throw new Error("No se pudo guardar el cambio en Supabase.");
+    alert("✅ Foto del DNI actualizada correctamente.");
+  } catch (error) {
+    console.error("Error al actualizar foto DNI del alumno:", error);
+    alert("No se pudo actualizar la foto del DNI. Inténtalo nuevamente.");
+  } finally {
+    button.disabled = false;
+    button.textContent = textoOriginal;
+    e.target.value = "";
+  }
 });
 
 function actualizarPreviewPortadaGrupo(inputId, previewId) {
