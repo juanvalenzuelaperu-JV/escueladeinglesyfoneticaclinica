@@ -15190,11 +15190,13 @@ async function descargarRegistroNotasExcel() {
   const nombreDocente = docente?.nombre || currentTeacherCode || 'Docente';
   const nombreGrupo = grupo.nombre || grupo.programa || 'Grupo';
   const ciclo = grupo.ciclo || grupo.cicloActual || grupo.periodo || '';
+  const instanteOficial = obtenerInstanteOficialPeru();
+  if (!instanteOficial) { alert('La hora institucional de Perú aún no está sincronizada. Inténtalo nuevamente.'); return; }
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Escuela de Inglés y Fonética Clínica Jotavalenzuela';
   wb.subject = 'Registro de notas docentes';
   wb.title = 'Registro de Notas - ' + nombreGrupo;
-  wb.created = obtenerInstanteOficialPeru() || new Date();
+  wb.created = instanteOficial;
 
   const ws = wb.addWorksheet('Registro de Notas', {
     views: [{ state: 'frozen', xSplit: 1, ySplit: 5, topLeftCell: 'B6', showGridLines: false }]
