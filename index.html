@@ -4769,6 +4769,15 @@ function fechaHoyPeru() {
   const p = Object.fromEntries(partes.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
 }
+function fechaCalendarioHoyPeru() {
+  const hoy = fechaHoyPeru();
+  return hoy ? new Date(hoy + 'T12:00:00') : null;
+}
+function mesActualPeru() { const hoy = fechaHoyPeru(); return hoy ? hoy.slice(0, 7) : null; }
+function formatearInstantePeru(valor, opciones = {}) {
+  if (!valor) return '—'; const fecha = new Date(valor);
+  return Number.isFinite(fecha.getTime()) ? fecha.toLocaleString('es-PE', { timeZone: 'America/Lima', ...opciones }) : '—';
+}
 function fechaISOCalendario(fecha) {
   if (!(fecha instanceof Date) || !Number.isFinite(fecha.getTime())) return '';
   return `${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}`;
@@ -6333,8 +6342,9 @@ function renderStudentCalendario() {
   const leyenda = document.getElementById('alumnoCalLeyenda');
   if (!mesInp || !grid) return;
   if (!mesInp.value) {
-    const d = new Date();
-    mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const mesOficial = mesActualPeru();
+    if (!mesOficial) return;
+    mesInp.value = mesOficial;
   }
   const [yy, mm] = mesInp.value.split('-').map(Number);
   const first = new Date(yy, mm - 1, 1);
@@ -8642,8 +8652,8 @@ function normalizarTelefonoWA(tel) {
 
 function mensajeAvisoRC(student, studentCode, rc) {
   const nombre = (student && student.nombre) ? student.nombre : studentCode;
-  const d = new Date();
-  const fechaEnvio = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  const hoy = fechaHoyPeru();
+  const fechaEnvio = hoy ? formatearFecha(hoy) : 'pendiente de sincronización';
   const urlPlataforma = (typeof location !== 'undefined' && location.origin)
     ? (location.origin + (location.pathname || '/'))
     : 'https://jotavalenzuela.com';
@@ -11851,12 +11861,8 @@ function cargarEventosReapertura(gid) {
     return;
   }
 
-  const hoy = new Date();
-  const hoyISO = [
-    hoy.getFullYear(),
-    String(hoy.getMonth() + 1).padStart(2, '0'),
-    String(hoy.getDate()).padStart(2, '0')
-  ].join('-');
+  const hoyISO = fechaHoyPeru();
+  if (!hoyISO) { solReaperturaEventos.innerHTML = '<p class="empty-state">Esperando sincronización de la hora institucional de Perú.</p>'; return; }
 
   const eventos = [];
 
@@ -12563,14 +12569,14 @@ function fillPagoGrupos(teacherCode) {
 
 
 function getNextMonthLabel() {
-  const d = new Date();
-  d.setMonth(d.getMonth() + 1);
+  const mes = mesActualPeru(); if (!mes) return null;
+  const [anio, numeroMes] = mes.split('-').map(Number); const d = new Date(anio, numeroMes, 1);
   const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   return meses[d.getMonth()] + ' ' + d.getFullYear();
 }
 function getNextMonthKey() {
-  const d = new Date();
-  d.setMonth(d.getMonth() + 1);
+  const mes = mesActualPeru(); if (!mes) return null;
+  const [anio, numeroMes] = mes.split('-').map(Number); const d = new Date(anio, numeroMes, 1);
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
 }
 function renderDisponibilidadGrid() {
@@ -12668,14 +12674,11 @@ document.querySelectorAll('#dashboardDocente [data-dtab]').forEach(tab => {
 
 /* === DISPONIBILIDAD ADMIN + CARGA HORARIA === */
 function getNextMonthLabel() {
-  const d = new Date(); d.setMonth(d.getMonth() + 1);
-  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  return meses[d.getMonth()] + ' ' + d.getFullYear();
+  const mes = mesActualPeru(); if (!mes) return 'Sin sincronizar';
+  const [anio, numeroMes] = mes.split('-').map(Number); const d = new Date(anio, numeroMes, 1);
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']; return meses[d.getMonth()] + ' ' + d.getFullYear();
 }
-function getNextMonthKey() {
-  const d = new Date(); d.setMonth(d.getMonth() + 1);
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-}
+function getNextMonthKey() { const mes = mesActualPeru(); if (!mes) return ''; const [anio, numeroMes] = mes.split('-').map(Number); const d = new Date(anio, numeroMes, 1); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
 
 function renderAdminDispDocentes() {
   const cont = document.getElementById('admDispDocentesLista');
@@ -13472,7 +13475,8 @@ document.getElementById('btnVerProgresoHijo')?.addEventListener('click', () => {
 document.getElementById('admPadreNac')?.addEventListener('change', () => {
   const v = document.getElementById('admPadreNac').value;
   if (!v) return;
-  const birth = new Date(v), today = new Date();
+  const hoy = fechaHoyPeru(); if (!hoy) return;
+  const birth = new Date(v + 'T12:00:00'), today = new Date(hoy + 'T12:00:00');
   let age = today.getFullYear() - birth.getFullYear();
   const m = today.getMonth() - birth.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
@@ -13809,8 +13813,9 @@ function renderCalendarizacion() {
   const mesInp = document.getElementById('calMesSelect');
   if (!mesInp) return;
   if (!mesInp.value) {
-    const d = new Date();
-    mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const mesOficial = mesActualPeru();
+    if (!mesOficial) return;
+    mesInp.value = mesOficial;
   }
   const [yy, mm] = mesInp.value.split('-').map(Number);
   const first = new Date(yy, mm - 1, 1);
@@ -14648,8 +14653,7 @@ function buildAsisTableFromCal() {
 </div>
 
 ${col.fecha === (() => {
-  const h = new Date();
-  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+  return fechaHoyPeru() || '';
 })() ? `
   <div
     data-contador-asistencia="${idx}"
@@ -14870,20 +14874,18 @@ function getBirthdayRecords() {
 }
 
 function getBirthdayList() {
-  const now = new Date();
+  const hoy = fechaHoyPeru(); if (!hoy) return [];
+  const [anioHoy, mesHoy, diaHoy] = hoy.split('-').map(Number);
+  const now = new Date(Date.UTC(anioHoy, mesHoy - 1, diaHoy));
   return getBirthdayRecords()
     .filter(person => person.tipo !== 'Padre de familia')
     .map(person => {
       const [, month, day] = person.fechaNac.split('-').map(Number);
-      let next = new Date(now.getFullYear(), month - 1, day);
-      if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-        next = new Date(now.getFullYear() + 1, month - 1, day);
-      }
-      return {
-        nombre: person.nombre, tipo: person.tipo, code: person.code, next,
-        diff: Math.round((new Date(next.getFullYear(), next.getMonth(), next.getDate()) -
-          new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-      };
+      let anio = anioHoy; if (month < mesHoy || (month === mesHoy && day < diaHoy)) anio++;
+    const next = new Date(Date.UTC(anio, month - 1, day));
+    return { nombre: person.nombre, tipo: person.tipo, code: person.code,
+      next: new Date(`${anio}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}T12:00:00`),
+      diff: Math.round((Date.UTC(anio, month - 1, day) - Date.UTC(anioHoy, mesHoy - 1, diaHoy)) / 86400000) };
     })
     .sort((a, b) => a.diff - b.diff);
 }
@@ -15360,8 +15362,7 @@ function buildNotasTableFromCalendar() {
 </div>
 
 ${col.fecha === (() => {
-  const h = new Date();
-  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+  return fechaHoyPeru() || '';
 })() && ['class_participation', 'speaking', 'final_exam'].includes(col.tipo) ? `
   <div
     data-contador-evaluacion="${idx}"
@@ -15452,8 +15453,9 @@ function renderTeacherCalendario() {
   if (!mesInp || !grid) return;
   fillDCalGrupos();
   if (!mesInp.value) {
-    const d = new Date();
-    mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const mesOficial = mesActualPeru();
+    if (!mesOficial) return;
+    mesInp.value = mesOficial;
   }
   const [yy, mm] = mesInp.value.split('-').map(Number);
   const first = new Date(yy, mm - 1, 1);
@@ -15940,8 +15942,9 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
     const mesInp = document.getElementById('calMesSelect');
     if (!mesInp) return;
     if (!mesInp.value) {
-      const d = new Date();
-      mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const mesOficial = mesActualPeru();
+      if (!mesOficial) return;
+      mesInp.value = mesOficial;
     }
     const parts = mesInp.value.split('-').map(Number);
     const yy = parts[0], mm = parts[1];
@@ -17036,8 +17039,9 @@ console.log('Planilla lista y visible');
     if (!mesInp || !grid) return;
 
     if (!mesInp.value) {
-      const d = new Date();
-      mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const mesOficial = mesActualPeru();
+      if (!mesOficial) return;
+      mesInp.value = mesOficial;
     }
     if (!state.calendarEvents) state.calendarEvents = {};
 
@@ -17534,13 +17538,7 @@ console.log('Planilla lista y visible');
 (function () {
   'use strict';
 
-  function getPeriodoActual() {
-    const d = new Date();
-    return {
-      anio: String(d.getFullYear()),
-      mes: String(d.getMonth() + 1).padStart(2, '0')
-    };
-  }
+  function getPeriodoActual() { const mes = mesActualPeru(); if (!mes) return { anio: '', mes: '' }; const [anio, numeroMes] = mes.split('-'); return { anio, mes: numeroMes }; }
 
   function getGrupoPeriodo(g) {
     // Usa anio/mes explícitos si existen
@@ -17661,10 +17659,7 @@ console.log('Planilla lista y visible');
     return bs[studentCode];
   }
 
-  function mesActual() {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  }
+  function mesActual() { return mesActualPeru() || ''; }
 
   function getMesSeleccionado() {
     const inp = document.getElementById('cobroMesSelect');
@@ -18429,7 +18424,8 @@ console.log('Planilla lista y visible');
     if (!e.target || e.target.id !== 'editPadreNac') return;
     const v = e.target.value;
     if (!v) return;
-    const birth = new Date(v), today = new Date();
+    const hoy = fechaHoyPeru(); if (!hoy) return;
+  const birth = new Date(v + 'T12:00:00'), today = new Date(hoy + 'T12:00:00');
     let age = today.getFullYear() - birth.getFullYear();
     const m = today.getMonth() - birth.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
@@ -28741,11 +28737,7 @@ try {
     if (!cont || !currentStudentCode || !state) return;
 
     // Ciclo académico correspondiente al mes actual
-    const ahora = new Date();
-    const ciclo = [
-      ahora.getFullYear(),
-      String(ahora.getMonth() + 1).padStart(2, '0')
-    ].join('-');
+    const ciclo = mesActualPeru(); if (!ciclo) return;
 
     const grupos = typeof getStudentGroups === 'function'
       ? getStudentGroups(currentStudentCode).filter(g => !g.cerrado)
@@ -30039,8 +30031,9 @@ window.saveStateRaw = function (s) {
     if (!mesInp || !grid) return;
     llenarHijos();
     if (!mesInp.value) {
-      const d = new Date();
-      mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const mesOficial = mesActualPeru();
+      if (!mesOficial) return;
+      mesInp.value = mesOficial;
     }
     const [yy, mm] = mesInp.value.split('-').map(Number);
     const hoy = fechaHoyPeru();
@@ -37121,9 +37114,8 @@ document.addEventListener('visibilitychange', async () => {
   const esVisible = ex => !!ex && ex.visibleParaAlumnos !== false;
 
   function fechaPeruPartes() {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date());
+    const instante = obtenerInstanteOficialPeru(); if (!instante) return { year: 0, month: 0, day: 0 };
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instante);
     const get = type => Number(parts.find(p => p.type === type)?.value || 0);
     return { year: get('year'), month: get('month'), day: get('day') };
   }
