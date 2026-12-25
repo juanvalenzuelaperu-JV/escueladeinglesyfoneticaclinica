@@ -299,6 +299,7 @@
       });
 
       await runCountdown();
+      const capturedAt = new Date().toISOString();
       recorder.start();
       spec.startRender();
       setStatus("Grabando voz y generando el espectrograma…");
@@ -314,7 +315,6 @@
       const [audioBlob, imageBlob] = await Promise.all([audioReady, imageReady]);
       const canvas = document.getElementById("spectrogram");
       const analyser = spec.analyserView?.analyser;
-      const capturedAt = new Date().toISOString();
       return {
         captureId: createCaptureId(),
         durationMs: 1500,
