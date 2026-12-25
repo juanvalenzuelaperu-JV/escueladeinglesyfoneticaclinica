@@ -18100,13 +18100,15 @@ console.log('Planilla lista y visible');
     const cont = document.getElementById('cobroResumen');
     if (!cont) return;
 
-    let pagado = 0, pendiente = 0, numPagado = 0, numPendiente = 0;
+    let pagado = 0, pendiente = 0, permiso = 0;
+    let numPagado = 0, numPendiente = 0, numPermiso = 0;
     rows.forEach(r => {
       const m = parseFloat(r.monto) || 0;
       if (r.estado === 'pagado') { pagado += m; numPagado++; }
+      else if (r.estado === 'permiso_extemporaneo') { permiso += m; numPermiso++; }
       else { pendiente += m; numPendiente++; }
     });
-    const total = pagado + pendiente;
+    const total = pagado + pendiente + permiso;
 
     cont.innerHTML = `
       <div class="resumen-card" style="grid-column:1/-1;border-left:4px solid var(--azul-medio);">
@@ -18122,6 +18124,11 @@ console.log('Planilla lista y visible');
         <div class="et">Pendiente</div>
         <div class="val">S/ ${pendiente.toFixed(2)}</div>
         <small style="color:var(--gris);">${numPendiente} pendiente(s)</small>
+      </div>
+      <div class="resumen-card morado">
+        <div class="et">Permiso extemporáneo</div>
+        <div class="val">S/ ${permiso.toFixed(2)}</div>
+        <small style="color:var(--gris);">${numPermiso} autorizado(s)</small>
       </div>
       <div class="resumen-card">
         <div class="et">Total del mes</div>
