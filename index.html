@@ -6447,11 +6447,9 @@ document.getElementById('alumnoCalMes')?.addEventListener('change', () => {
   renderStudentCalendario();
 });
 document.getElementById('btnAlumnoCalHoy')?.addEventListener('click', () => {
-  const d = new Date();
-  const mesInp = document.getElementById('alumnoCalMes');
-  if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  renderStudentCalendario();
-  openStudentCalDay(fechaISOCalendario(d));
+  const hoy = fechaHoyPeru(); if (!hoy) { alert('La hora institucional aún no está sincronizada. Inténtalo nuevamente.'); return; }
+  const mesInp = document.getElementById('alumnoCalMes'); if (mesInp) mesInp.value = hoy.slice(0, 7);
+  renderStudentCalendario(); openStudentCalDay(hoy);
 });
 document.getElementById('btnAlumnoCalCerrarDia')?.addEventListener('click', () => {
   alumnoCalSelectedDate = null;
@@ -9326,7 +9324,8 @@ function initGroupAnioSelect() {
   const sel = document.getElementById('admGroupAnio');
   if (!sel) return;
   const cur = sel.value;
-  const year = new Date().getFullYear();
+  const year = Number((fechaHoyPeru() || '').slice(0, 4));
+  if (!year) return;
   sel.innerHTML = '<option value="">Selecciona año...</option>';
   for (let y = year - 1; y <= year + 2; y++) {
     const o = document.createElement('option');
@@ -14074,11 +14073,9 @@ document.getElementById('btnCalCerrarPanel')?.addEventListener('click', () => {
   });
 });
 document.getElementById('btnCalHoy')?.addEventListener('click', () => {
-  const d = new Date();
-  const mesInp = document.getElementById('calMesSelect');
-  if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  renderCalendarizacion();
-  openCalDay(fechaISOCalendario(d));
+  const hoy = fechaHoyPeru(); if (!hoy) { alert('La hora institucional aún no está sincronizada. Inténtalo nuevamente.'); return; }
+  const mesInp = document.getElementById('calMesSelect'); if (mesInp) mesInp.value = hoy.slice(0, 7);
+  renderCalendarizacion(); openCalDay(hoy);
 });
 document.getElementById('btnCalResumen')?.addEventListener('click', () => {
   const cont = document.getElementById('calMesResumen');
@@ -14500,7 +14497,7 @@ function buildReporteDiaHTML(fecha) {
     <div style="text-align:center;margin-bottom:16px;">
       <h2 style="color:#004aad;margin:0;">Reporte del día</h2>
       <p style="color:#6b7280;margin:4px 0;">Escuela de Inglés y Fonética Clínica Jotavalenzuela</p>
-      <p><strong>Fecha:</strong> ${fecha} · Generado: ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>
+      <p><strong>Fecha:</strong> ${fecha} · Generado: ${formatearInstantePeru(obtenerInstanteOficialPeru())}</p>
     </div>
     <p><strong>Resumen:</strong> Asistencias cumplidas ${asisOk} · Pendientes ${asisPend} · Eventos ${eventos.length}</p>
     <table style="width:100%;border-collapse:collapse;margin-top:12px;">
@@ -14897,13 +14894,13 @@ function renderMktCumples() {
   const soon = items.filter(x => x.diff>=0 && x.diff<=14);
   if (alertas) {
     alertas.innerHTML = soon.length
-      ? soon.map(x => `<div class="aviso-tiempo-real" style="background:#fef3c7;color:#b45309;margin-bottom:8px;">🎂 En ${x.diff} día(s): <strong>${x.nombre}</strong> (${x.tipo}) — ${x.next.toLocaleDateString('es')}</div>`).join('')
+      ? soon.map(x => `<div class="aviso-tiempo-real" style="background:#fef3c7;color:#b45309;margin-bottom:8px;">🎂 En ${x.diff} día(s): <strong>${x.nombre}</strong> (${x.tipo}) — ${x.next.toLocaleDateString('es-PE', { timeZone: 'America/Lima' })}</div>`).join('')
       : '<div class="empty-state" style="padding:10px;">No hay cumpleaños en las próximas 2 semanas.</div>';
     const docSoon = soon.filter(x=>x.tipo==='Docente');
     if (docSoon.length) alertas.innerHTML += `<div class="aviso-tiempo-real" style="background:#fee2e2;color:#b91c1c;margin-top:8px;">⚠️ Cumpleaños docente(s) que se cruzan con la programación mensual: ${docSoon.map(x=>x.nombre).join(', ')}</div>`;
   }
   lista.innerHTML = items.slice(0,40).map(x => `<div class="libro-card"><div class="libro-info">${x.tipo==='Docente'?'👨‍🏫':'🎓'} <strong>${x.nombre}</strong> · ${x.tipo}
-    <small style="display:block;color:var(--gris);">${x.next.toLocaleDateString('es')} (${x.diff} días)</small></div></div>`).join('')
+    <small style="display:block;color:var(--gris);">${x.next.toLocaleDateString('es-PE', { timeZone: 'America/Lima' })} (${x.diff} días)</small></div></div>`).join('')
     || '<div class="empty-state">Sin fechas de cumpleaños registradas.</div>';
 }
 document.querySelectorAll('#tal-panel-marketing [data-mkt-subtab]').forEach(tab => {
@@ -15540,11 +15537,9 @@ document.getElementById('dCalGrupo')?.addEventListener('change', () => {
   renderTeacherCalendario();
 });
 document.getElementById('btnDCalHoy')?.addEventListener('click', () => {
-  const d = new Date();
-  const mesInp = document.getElementById('dCalMes');
-  if (mesInp) mesInp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-  renderTeacherCalendario();
-  openTeacherCalDay(fechaISOCalendario(d));
+  const hoy = fechaHoyPeru(); if (!hoy) { alert('La hora institucional aún no está sincronizada. Inténtalo nuevamente.'); return; }
+  const mesInp = document.getElementById('dCalMes'); if (mesInp) mesInp.value = hoy.slice(0, 7);
+  renderTeacherCalendario(); openTeacherCalDay(hoy);
 });
 document.getElementById('btnDCalCerrarDia')?.addEventListener('click', () => {
   dCalSelected = null;
@@ -16006,8 +16001,8 @@ document.querySelectorAll('#tal-panel-admin [data-admtab]').forEach(tab => {
     } else {
       // Mantener visible el panel lateral al entrar o cambiar de mes.
       // Seleccionar hoy si pertenece al mes mostrado; de lo contrario, el día 1.
-      const hoy = new Date();
-      const hoyISO = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+      const hoyISO = fechaHoyPeru();
+      if (!hoyISO) return;
       const fechaInicial = hoyISO.startsWith(mesInp.value) ? hoyISO : (mesInp.value + '-01');
       openCalDay(fechaInicial);
     }
@@ -19946,10 +19941,7 @@ try {
     ensureState();
     const selG = document.getElementById('ccGrupoSelect');
     const inpM = document.getElementById('ccMes');
-    if (inpM && !inpM.value) {
-      const d = new Date();
-      inpM.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    }
+    if (inpM && !inpM.value) { const mes = mesActualPeru(); if (!mes) return; inpM.value = mes; }
     ccGroupId = selG?.value || null;
     ccMonth   = inpM?.value || null;
     ccPending = new Set(ccGroupId ? getSavedDates(ccGroupId) : []);
@@ -21066,8 +21058,9 @@ try {
           anio = d.getFullYear();
           mes = String(d.getMonth() + 1).padStart(2, '0');
         } else {
-          anio = new Date().getFullYear();
-          mes = String(new Date().getMonth() + 1).padStart(2, '0');
+          const periodoActual = mesActualPeru();
+          if (!periodoActual) return;
+          [anio, mes] = periodoActual.split('-');
         }
       }
       
@@ -29971,10 +29964,8 @@ window.saveStateRaw = function (s) {
     document.getElementById('pCalMes').addEventListener('change', () => { pCalSel = null; cerrarDia(); render(); });
     document.getElementById('pCalHijo').addEventListener('change', () => { pCalSel = null; cerrarDia(); render(); });
     document.getElementById('btnPCalHoy').addEventListener('click', () => {
-      const d = new Date();
-      document.getElementById('pCalMes').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      render();
-      abrirDia(fechaISOCalendario(d));
+      const hoy = fechaHoyPeru(); if (!hoy) { alert('La hora institucional aún no está sincronizada. Inténtalo nuevamente.'); return; }
+      document.getElementById('pCalMes').value = hoy.slice(0, 7); render(); abrirDia(hoy);
     });
     document.getElementById('pCalPrev').addEventListener('click', () => cambiarMes(-1));
     document.getElementById('pCalNext').addEventListener('click', () => cambiarMes(1));
@@ -37123,6 +37114,7 @@ document.addEventListener('visibilitychange', async () => {
   function grupoVigenteMesActual(g) {
     if (!g || g.cerrado) return false;
     const hoy = fechaPeruPartes();
+    if (!hoy.year || !hoy.month || !hoy.day) return false;
     const fecha = String(hoy.year).padStart(4, '0') + '-' +
       String(hoy.month).padStart(2, '0') + '-' +
       String(hoy.day).padStart(2, '0');
