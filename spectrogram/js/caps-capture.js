@@ -280,7 +280,10 @@
     if (!response.ok || result?.ok !== true) {
       throw new Error(result?.error || "Could not verify your Student Technical Profile. Try again.");
     }
-    if (result.complete === true) return true;
+    if (result.complete === true) {
+      setStatus("Audio e imagen se enviarán juntos a CAPS.");
+      return true;
+    }
     setStatus("Complete your Student Technical Profile before recording your voice.", true);
     try {
       window.parent.postMessage({ type: "caps:profile-required" }, window.location.origin);
