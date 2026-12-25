@@ -4787,7 +4787,7 @@ function jvVencimientoCumplido(vence) {
 }
 function claseNota(n) { if (n >= 16) return "alta"; if (n >= 12) return "media"; return "baja"; }
 function claseEstadoAsistencia(e) { const val = e ? e.toLowerCase() : ""; if (val === "present") return "estado-present"; if (val === "late") return "estado-late"; if (val === "absent") return "estado-absent"; return ""; }
-function horaActual() { return new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+
 function asistenciaDe(code) {
   if (!state || !state.attendance) return [];
   if (Array.isArray(state.attendance)) return state.attendance.filter(a => a.studentCode === code);
@@ -12145,7 +12145,7 @@ document.getElementById('formSolicitudDocente')?.addEventListener('submit', asyn
 
         const vence = new Date(u.expiresAt).getTime();
 
-        return Number.isFinite(vence) && vence <= Date.now();
+        return jvVencimientoCumplido(vence);
       });
     });
 
