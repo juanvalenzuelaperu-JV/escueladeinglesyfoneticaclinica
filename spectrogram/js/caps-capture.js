@@ -13,7 +13,7 @@
   const panel = document.createElement("section");
   panel.id = "capsCapturePanel";
   panel.style.cssText = "display:none;position:fixed;z-index:150;top:auto;left:auto;right:16px;bottom:calc(9.4rem + 12px);width:min(310px,calc(100vw - 24px));padding:12px 14px;background:rgba(8,19,33,.96);border:1px solid rgba(217,182,107,.65);border-radius:12px;color:#f4f6fa;font:12px/1.45 Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
-  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><div id="capsCountdown" aria-live="assertive" style="display:none;text-align:center;color:#f4c96b;font-size:42px;font-weight:800;line-height:1.2;padding:8px 0">3</div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR MUESTRA · 1.2 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Audio e imagen se enviarán juntos a CAPS.</div><div id="capsReview" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)"><div style="font-size:11px;font-weight:700;color:#f4f6fa;margin-bottom:6px">REVISA TU PRONUNCIACIÓN</div><audio id="capsPreviewAudio" controls preload="metadata" style="width:100%;height:34px;margin-bottom:9px"></audio><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="capsTryAgain" type="button" style="border:1px solid #d9b66b;border-radius:7px;background:transparent;color:#f4d38a;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">TRY AGAIN</button><button id="capsCancel" type="button" style="border:1px solid rgba(255,255,255,.3);border-radius:7px;background:rgba(255,255,255,.08);color:#e2e8f0;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">CANCELAR</button><button id="capsSend" type="button" style="border:0;border-radius:7px;background:#4ca879;color:#071b13;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">ENVIAR A CAPS</button></div></div>';
+  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><div id="capsCountdown" aria-live="assertive" style="display:none;text-align:center;color:#f4c96b;font-size:42px;font-weight:800;line-height:1.2;padding:8px 0">3</div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR MUESTRA · 1.2 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Audio original y procesado se conservarán juntos en CAPS.</div><div id="capsReview" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)"><div style="font-size:11px;font-weight:700;color:#f4f6fa;margin-bottom:6px">REVISA TU PRONUNCIACIÓN</div><audio id="capsPreviewAudio" controls preload="metadata" style="width:100%;height:34px;margin-bottom:9px"></audio><div id="capsQuality" role="status" style="margin:0 0 9px;padding:8px;border-radius:7px;background:rgba(255,255,255,.06);font-size:10px;color:#cbd5e1">Comprobando calidad acústica…</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="capsTryAgain" type="button" style="border:1px solid #d9b66b;border-radius:7px;background:transparent;color:#f4d38a;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">TRY AGAIN</button><button id="capsCancel" type="button" style="border:1px solid rgba(255,255,255,.3);border-radius:7px;background:rgba(255,255,255,.08);color:#e2e8f0;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">CANCELAR</button><button id="capsSend" type="button" style="border:0;border-radius:7px;background:#4ca879;color:#071b13;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">ENVIAR A CAPS</button></div></div>';
   document.body.appendChild(panel);
 
   const PHONEMES = {
@@ -114,6 +114,7 @@
   const tryAgainButton = panel.querySelector("#capsTryAgain");
   const cancelButton = panel.querySelector("#capsCancel");
   const sendButton = panel.querySelector("#capsSend");
+  const qualityNode = panel.querySelector("#capsQuality");
   let previewUrl = null;
 
   function setPanelVisibility(visible) {
@@ -175,6 +176,22 @@
     review.style.display = show ? "block" : "none";
     button.style.display = show ? "none" : "block";
   }
+  function renderQualityReport(report) {
+    if (!qualityNode || !report) return;
+    const labels = { accepted: "ACEPTADA", recoverable: "RECUPERABLE", repeat: "REPETIR" };
+    const colors = { accepted: "#8ee0ad", recoverable: "#f4d38a", repeat: "#ff9b9b" };
+    qualityNode.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "CONTROL DE CALIDAD · " + (labels[report.status] || "REVISAR");
+    heading.style.color = colors[report.status] || "#cbd5e1";
+    const detail = document.createElement("div");
+    detail.style.marginTop = "4px";
+    detail.textContent = "Voz activa: " + Math.round(report.activeVoiceRatio * 100) + "% · S/R estimada: " + report.estimatedSnrDb + " dB · Saturación: " + (report.clippingRatio * 100).toFixed(3) + "%";
+    const reasons = document.createElement("div");
+    reasons.style.marginTop = "4px";
+    reasons.textContent = (report.reasons || []).join(" ");
+    qualityNode.append(heading, detail, reasons);
+  }
   function clearPreview() {
     previewAudio.pause();
     previewAudio.removeAttribute("src");
@@ -208,6 +225,7 @@
     try {
       await freshStudentToken();
       pendingCapture = await recordPairedSample();
+      renderQualityReport(pendingCapture.quality);
       clearPreview();
       previewUrl = URL.createObjectURL(pendingCapture.audioBlob);
       previewAudio.src = previewUrl;
@@ -388,6 +406,8 @@
         }, 1200);
       });
       const [audioBlob, imageBlob] = await Promise.all([audioReady, imageReady]);
+      if (!window.CAPSAudioCleaner?.processAudio) throw new Error("El depurador acústico no está disponible. Actualiza el laboratorio e inténtalo nuevamente.");
+      const cleaned = await window.CAPSAudioCleaner.processAudio(audioBlob);
       const canvas = document.getElementById("spectrogram");
       const analyser = spec.analyserView?.analyser;
       const sortedIntervals = frameIntervalsMs.filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
@@ -403,6 +423,10 @@
         durationMs: 1200,
         audioBlob,
         imageBlob,
+        processedAudioBlob: cleaned.processedAudio,
+        processedImageBlob: cleaned.processedSpectrogram,
+        quality: cleaned.quality,
+        processingMetadata: cleaned.metadata,
         category: selectedCategory,
         phoneme: selectedPhoneme,
         capturedAt,
@@ -453,7 +477,10 @@
     form.append("captured_at", pendingCapture.capturedAt);
     form.append("technical_metadata", JSON.stringify(pendingCapture.technicalMetadata));
     form.append("audio", pendingCapture.audioBlob, "voice-recording");
-    form.append("spectrogram", pendingCapture.imageBlob, "spectrogram.png");
+    form.append("spectrogram", pendingCapture.imageBlob, "spectrogram_original.png");
+    form.append("processed_audio", pendingCapture.processedAudioBlob, "audio_procesado.wav");
+    form.append("processed_spectrogram", pendingCapture.processedImageBlob, "espectrograma_procesado.png");
+    form.append("processing_metadata", JSON.stringify(pendingCapture.processingMetadata));
     const response = await fetch(RELAY_URL, {
       method: "POST",
       headers: {
