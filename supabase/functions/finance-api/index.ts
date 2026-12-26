@@ -350,10 +350,23 @@ Deno.serve(async (req: Request) => {
       const key = String(body?.key || "");
       const rowId = String(body?.row_id || "");
       if (!["byStudent", "byGroup"].includes(source) || !key || !rowId) return json({ error: "Referencia inválida." }, 400);
+      const { data: existing, error: readError } = await admin.from("finance_cobros")
+        .select("raw_data").eq("legacy_source", source).eq("legacy_key", key)
+        .eq("legacy_row_id", rowId).maybeSingle();
+      if (readError) throw readError;
+      const row = source === "byStudent" ? existing?.raw_data : existing?.raw_data?.row;
+      const privatePaths = ["voucher", "sunat"].map(kind => row?.[kind]?.path)
+        .filter((path: unknown) => typeof path === "string" && path.startsWith("cobros/") && !path.includes(".."));
       const { error } = await admin.from("finance_cobros").delete()
         .eq("legacy_source", source).eq("legacy_key", key).eq("legacy_row_id", rowId);
       if (error) throw error;
-      return json({ ok: true });
+      let filesRemoved = true;
+      if (privatePaths.length) {
+        const { error: fileError } = await admin.storage.from(bucket).remove(privatePaths);
+        filesRemoved = !fileError;
+        if (fileError) console.warn("No se pudieron retirar todos los comprobantes privados de una fila eliminada.");
+      }
+      return json({ ok: true, files_removed: filesRemoved });
     }
 
     if (action === "upload") {
