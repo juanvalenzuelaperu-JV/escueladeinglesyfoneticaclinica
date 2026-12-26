@@ -13815,44 +13815,33 @@ let asisClaseCount = 0, asisTimerInterval = null, asisDeadline = null;
 let notasClaseCount = 0, notasTimerInterval = null, notasDeadline = null;
 let padreHijosSel = [];
 
-document.getElementById('loginFormPadre')?.addEventListener('submit', async (e) => {
+document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
   e.preventDefault();
+
   if (!supabaseStateReady) {
     alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
     return;
   }
+
   e.stopPropagation();
   const userRaw = (document.getElementById('userPadre').value || '').trim();
   const user = userRaw.toUpperCase();
   const pass = document.getElementById('passPadre').value;
-  const errorEl = document.getElementById('errorPadre');
+  // Buscar por usuario exacto o por DNI (usuario = DNI)
   const padres = state.padres || {};
   let p = padres[user] || padres[userRaw] || null;
   if (!p) {
     const key = Object.keys(padres).find(k => k === userRaw || k === user || (padres[k].dni && String(padres[k].dni) === userRaw));
     if (key) p = padres[key];
   }
-  if (!p) {
-    errorEl?.classList.add('visible');
+  if (!p || String(p.password) !== String(pass)) {
+    document.getElementById('errorPadre')?.classList.add('visible');
     return;
   }
-  const parentKey = Object.keys(padres).find(k => padres[k] === p) || user;
-  try {
-    await iniciarSesionPortalSeguro("parent", parentKey, pass);
-  } catch (err) {
-    window.jvExamAccessToken = null;
-    state.cobros = {};
-    window.supabaseExam?.auth.signOut().catch(() => {});
-    console.error("Error en el acceso seguro del Portal Padres:", err);
-    if (errorEl) {
-      errorEl.textContent = err.message || "Usuario o contraseña incorrectos.";
-      errorEl.classList.add('visible');
-    }
-    return;
-  }
-  errorEl?.classList.remove('visible');
+  document.getElementById('errorPadre')?.classList.remove('visible');
+  // Cerrar TODOS los modales de portal (evita que quede Talento abierto)
   ['modalPadre','modalTalento','modalAlumno','modalDocente'].forEach(id => document.getElementById(id)?.classList.remove('visible'));
-  currentPadreCode = parentKey;
+  currentPadreCode = Object.keys(padres).find(k => padres[k] === p) || user;
   currentPadre = p;
   adminLoggedIn = false;
   currentStudentCode = null; currentStudent = null;
@@ -13872,9 +13861,9 @@ document.getElementById('loginFormPadre')?.addEventListener('submit', async (e) 
   }
 });
 document.getElementById('btnSalirP')?.addEventListener('click', () => {
-  state.cobros = {};
-  window.jvExamAccessToken = null;
-  window.supabaseExam?.auth.signOut().catch(() => {});
+  currentPadreCode = null; currentPadre = null;
+  document.getElementById('dashboardPadre')?.classList.remove('visible');
+  document.getElementById('portalCards').style.display = 'grid';
 });
 document.getElementById('btnVerProgresoHijo')?.addEventListener('click', () => {
   const box = document.getElementById('padreProgresoBox');
