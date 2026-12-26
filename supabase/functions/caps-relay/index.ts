@@ -175,7 +175,7 @@ Deno.serve(async (req: Request) => {
     const payload = new FormData();
     payload.append("capture_id", captureId);
     payload.append("participant_code", participantCode);
-    payload.append("duration_ms", "1200");
+    payload.append("duration_ms", String(durationMs));
     payload.append("category", category);
     payload.append("phoneme", phoneme);
     payload.append("group_codes", JSON.stringify(groupCodes));
