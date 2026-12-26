@@ -235,7 +235,7 @@
             noiseReductionApplied: false,
             filteringApplied: false,
             frequencyBinsRemoved: false,
-            sourceAudioStoredSeparately: false
+            sourceAudioStoredSeparately: true
           },
           spectrogram: {
             method: "Blackman-window STFT of the selected, unfiltered voice segment",
@@ -256,7 +256,8 @@
             noiseReductionApplied: false,
             arbitraryFrequencyBinRemoval: false,
             temporalTrimOnly: true,
-            unselectedCaptureDiscarded: true
+            unselectedCaptureDiscarded: false,
+            sourceAudioPreserved: true
           }
         }
       };
