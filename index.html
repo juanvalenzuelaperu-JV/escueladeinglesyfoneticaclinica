@@ -18409,6 +18409,9 @@ console.log('Planilla lista y visible');
           const result = await financeApiCall('delete', ref);
           if (!result?.ok) throw new Error('El servidor no confirmó la eliminación.');
           renderCobro();
+          if (result.files_removed === false) {
+            alert('El cobro se eliminó del registro, pero uno o más comprobantes privados no pudieron retirarse. Se requiere revisar la limpieza del almacenamiento.');
+          }
         } catch (error) {
           bucket.rows = anteriores;
           alert('No se pudo eliminar el cobro. Se restauró el registro: ' + (error.message || error));
@@ -18446,10 +18449,13 @@ console.log('Planilla lista y visible');
             });
             if (!uploaded?.path) throw new Error('El servidor no confirmó el almacenamiento privado.');
             uploadedPath = uploaded.path;
-            row[kind] = { path: uploaded.path, name: uploaded.name || file.name, mime: uploaded.mime || file.type, at: uploaded.at || obtenerMarcaTemporalOficialISO() };
-            await persistFinanceRow(row, sc);
             const signed = await financeApiCall('signed_url', { path: uploaded.path });
-            row[kind].url = signed.url;
+            row[kind] = { path: uploaded.path, url: signed.url, name: uploaded.name || file.name, mime: uploaded.mime || file.type, at: uploaded.at || obtenerMarcaTemporalOficialISO() };
+            await persistFinanceRow(row, sc);
+            if (previous?.path && previous.path !== uploaded.path) {
+              try { await financeApiCall('delete_file', { path: previous.path }); }
+              catch (cleanupError) { console.warn('El comprobante anterior quedó pendiente de limpieza privada:', cleanupError); }
+            }
             renderCobro();
           } catch (error) {
             if (uploadedPath) {
@@ -18497,11 +18503,18 @@ console.log('Planilla lista y visible');
         btn.disabled = true;
         try {
           await persistFinanceRow(row, sc);
-          if (previous?.path) await financeApiCall('delete_file', { path: previous.path });
+          if (previous?.path) {
+            try { await financeApiCall('delete_file', { path: previous.path }); }
+            catch (fileError) {
+              renderCobro();
+              alert('El comprobante se retiró del registro, pero no se pudo eliminar su archivo privado. Debe revisarse la limpieza del almacenamiento: ' + (fileError.message || fileError));
+              return;
+            }
+          }
           renderCobro();
         } catch (error) {
           row[kind] = previous;
-          alert('No se pudo retirar el comprobante: ' + (error.message || error));
+          alert('No se pudo retirar el comprobante del registro. Se restauró el valor anterior: ' + (error.message || error));
           btn.disabled = false;
         }
       };
