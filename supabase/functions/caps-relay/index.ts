@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
     payload.append("recorded_at", limaDate());
     payload.append("language", "en-GB");
     payload.append("audio", new File([audio], "voice_original." + audioExt, { type: audioMime }));
-    payload.append("selected_audio", new File([selectedAudio], "voice_segment.wav", { type: "audio/wav" }));
+    payload.append("selected_audio", new File([selectedAudio], "audio_original_copy." + audioExt, { type: audioMime }));
     payload.append("spectrogram", new File([image], "spectrogram.png", { type: "image/png" }));
 
     const response = await fetch(CAPS_URL + "/functions/v1/caps-gateway", {
