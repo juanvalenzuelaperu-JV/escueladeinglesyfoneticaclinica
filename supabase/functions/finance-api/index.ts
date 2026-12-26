@@ -1,0 +1,170 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const allowedOrigin = "https://juanvalenzuelaperu-jv.github.io";
+const bucket = "cobros-privados";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": allowedOrigin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
+});
+
+async function digestHex(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function safeSegment(value: string): string {
+  return value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80) || "item";
+}
+function decodeBase64(value: string): Uint8Array {
+  const clean = value.includes(",") ? value.slice(value.indexOf(",") + 1) : value;
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+function fileExt(mime: string, name: string): string {
+  const byMime: Record<string, string> = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf"
+  };
+  if (byMime[mime]) return byMime[mime];
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  return ["jpg", "jpeg", "png", "webp", "pdf"].includes(ext) ? (ext === "jpeg" ? "jpg" : ext) : "";
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (origin && origin !== allowedOrigin) return json({ error: "Origen no autorizado." }, 403);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!url || !serviceKey) return json({ error: "Servicio financiero no configurado." }, 500);
+
+  try {
+    const body = await req.json();
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (token.length < 40 || token.length > 200) return json({ error: "Sesión inválida o vencida." }, 401);
+    const tokenHash = await digestHex(token);
+    const lookup = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: session, error: sessionError } = await lookup.from("finance_access_sessions")
+      .select("id,expires_at,revoked_at,actor_label,actor_source")
+      .eq("token_hash", tokenHash).maybeSingle();
+    if (sessionError) throw sessionError;
+    if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
+      return json({ error: "Sesión inválida o vencida." }, 401);
+    }
+    await lookup.from("finance_access_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);
+
+    const actorLabel = String(session.actor_label || "Contabilidad y Finanzas (código compartido)").slice(0, 120);
+    const actorSource = String(session.actor_source || "shared_access_code").slice(0, 80);
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "x-finance-actor-label": actorLabel, "x-finance-actor-source": actorSource } }
+    });
+    const action = String(body?.action || "");
+
+    if (action === "list") {
+      const { data, error } = await admin.from("finance_cobros")
+        .select("legacy_source,legacy_key,legacy_row_id,raw_data,mes")
+        .order("legacy_source").order("legacy_key").order("legacy_row_id");
+      if (error) throw error;
+      const byStudent: Record<string, { rows: unknown[] }> = {};
+      const byGroup: Record<string, { mes: string | null; rows: unknown[] }> = {};
+      for (const item of data || []) {
+        if (item.legacy_source === "byStudent") {
+          if (!byStudent[item.legacy_key]) byStudent[item.legacy_key] = { rows: [] };
+          byStudent[item.legacy_key].rows.push(item.raw_data);
+        } else {
+          const groupRecord = item.raw_data?.groupRecord || {};
+          if (!byGroup[item.legacy_key]) byGroup[item.legacy_key] = { mes: groupRecord.mes || item.mes || null, rows: [] };
+          const row = item.raw_data?.row;
+          if (row && !byGroup[item.legacy_key].rows.some((x: any) => x?.id === row.id)) byGroup[item.legacy_key].rows.push(row);
+        }
+      }
+      return json({ byStudent, byGroup, loaded_at: new Date().toISOString() });
+    }
+
+    if (action === "upsert") {
+      const source = String(body?.source || "");
+      const key = String(body?.key || "");
+      const rowId = String(body?.row_id || "");
+      const row = body?.row;
+      if (!["byStudent", "byGroup"].includes(source) || !key || !rowId ||
+          !row || typeof row !== "object" || Array.isArray(row) || String(row.id || "") !== rowId) {
+        return json({ error: "Datos del cobro inválidos." }, 400);
+      }
+      if (row.mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(row.mes))) return json({ error: "Periodo inválido." }, 400);
+      const cleanRow = { ...row };
+      const payload: Record<string, unknown> = {
+        legacy_source: source, legacy_key: key, legacy_row_id: rowId,
+        student_code: Array.isArray(cleanRow.studentCodes) ? String(cleanRow.studentCodes[0] || "") || null : (source === "byStudent" ? key : null),
+        group_id: source === "byGroup" ? key : null,
+        mes: cleanRow.mes || null, tipo: cleanRow.tipo || null, concepto: cleanRow.concepto || null,
+        monto: Number.isFinite(Number(cleanRow.monto)) ? Number(cleanRow.monto) : null,
+        estado: cleanRow.estado || null, raw_data: cleanRow
+      };
+      const { error } = await admin.from("finance_cobros").upsert(payload, { onConflict: "legacy_source,legacy_key,legacy_row_id" });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "delete") {
+      const source = String(body?.source || "");
+      const key = String(body?.key || "");
+      const rowId = String(body?.row_id || "");
+      if (!["byStudent", "byGroup"].includes(source) || !key || !rowId) return json({ error: "Referencia inválida." }, 400);
+      const { error } = await admin.from("finance_cobros").delete()
+        .eq("legacy_source", source).eq("legacy_key", key).eq("legacy_row_id", rowId);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "upload") {
+      const mime = String(body?.mime || "");
+      const name = String(body?.name || "comprobante");
+      const key = String(body?.key || "");
+      const rowId = String(body?.row_id || "");
+      const kind = String(body?.kind || "");
+      const base64 = String(body?.base64 || "");
+      const ext = fileExt(mime, name);
+      if (!["voucher", "sunat"].includes(kind) || !key || !rowId || !ext ||
+          !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)) {
+        return json({ error: "Archivo o referencia no permitidos." }, 400);
+      }
+      const bytes = decodeBase64(base64);
+      if (!bytes.length || bytes.length > 10 * 1024 * 1024) return json({ error: "El archivo supera el límite de 10 MB." }, 413);
+      const path = `cobros/${safeSegment(key)}/${safeSegment(rowId)}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await admin.storage.from(bucket).upload(path, bytes, {
+        contentType: mime, upsert: false, cacheControl: "0"
+      });
+      if (error) throw error;
+      return json({ ok: true, path, name: name.slice(0, 180), mime, at: new Date().toISOString() });
+    }
+
+    if (action === "signed_url") {
+      const path = String(body?.path || "");
+      if (!path.startsWith("cobros/") || path.includes("..")) return json({ error: "Ruta inválida." }, 400);
+      const { data, error } = await admin.storage.from(bucket).createSignedUrl(path, 300);
+      if (error) throw error;
+      return json({ url: data.signedUrl, expires_in: 300 });
+    }
+
+    if (action === "delete_file") {
+      const path = String(body?.path || "");
+      if (!path.startsWith("cobros/") || path.includes("..")) return json({ error: "Ruta inválida." }, 400);
+      const { error } = await admin.storage.from(bucket).remove([path]);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    return json({ error: "Acción no permitida." }, 400);
+  } catch (error) {
+    console.error("finance-api error:", error instanceof Error ? error.message : "unknown");
+    return json({ error: "No se pudo completar la operación financiera." }, 500);
+  }
+});
