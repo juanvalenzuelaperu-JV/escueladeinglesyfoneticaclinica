@@ -5522,9 +5522,9 @@ async function invocarFinanceApi(action, payload = {}, token = "") {
   return result;
 }
 
-async function cargarCobrosPortalSeguro(role) {
-  const result = await invocarFinanceApi(role === "parent" ? "parent_list" : "student_list");
-  if (!result || !result.byStudent) throw new Error("El servicio no devolvió los cobros del portal.");
+async function cargarCobrosPortalSeguro() {
+  const result = await invocarFinanceApi("student_list");
+  if (!result || !result.byStudent) throw new Error("El servicio no devolvió los cobros del alumno.");
   state.cobros = result;
   return result;
 }
@@ -5541,7 +5541,7 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
   error.classList.remove("visible");
   try {
     await iniciarSesionPortalSeguro("student", user, pass);
-    try { await cargarCobrosPortalSeguro("student"); }
+    try { await cargarCobrosPortalSeguro(); }
     catch (financeError) { state.cobros = {}; console.warn("Cobros no disponibles en este momento:", financeError); }
     document.getElementById("modalAlumno").classList.remove("visible");
     document.getElementById("userAlumno").value = "";
