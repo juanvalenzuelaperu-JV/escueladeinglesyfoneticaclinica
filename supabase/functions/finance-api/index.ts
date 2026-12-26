@@ -78,9 +78,10 @@ Deno.serve(async (req: Request) => {
         return json({ error: "No tienes autorización para consultar estos cobros." }, 403);
       }
       const allowedCodes = [portalCode];
+      // El conjunto es pequeño; se filtra en servidor para contemplar filas
+      // históricas byGroup cuyo student_code no refleja todos los códigos asignados.
       const { data: records, error: recordsError } = await lookup.from("finance_cobros")
         .select("legacy_source,legacy_key,legacy_row_id,student_code,raw_data,mes")
-        .in("student_code", allowedCodes)
         .order("legacy_source").order("legacy_key").order("legacy_row_id");
       if (recordsError) throw recordsError;
 
