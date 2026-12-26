@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const role = body?.role === "teacher" ? "teacher" : body?.role === "student" ? "student" : body?.role === "parent" ? "parent" : null;
+    const role = body?.role === "teacher" ? "teacher" : body?.role === "student" ? "student" : null;
     const code = String(body?.code ?? "").trim().toUpperCase();
     const password = String(body?.password ?? "");
     if (!role || !code || !password || code.length > 80 || password.length > 256) {
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
       .from("app_state").select("data").eq("id", "main").single();
     if (stateError || !stateRow?.data) throw stateError ?? new Error("Estado oficial no disponible.");
 
-    const records = role === "student" ? stateRow.data.students : role === "teacher" ? stateRow.data.teachers : stateRow.data.padres;
+    const records = role === "student" ? stateRow.data.students : stateRow.data.teachers;
     const account = records?.[code];
     if (!account || String(account.password ?? "") !== password) {
       await admin.rpc("register_portal_login_attempt", {
