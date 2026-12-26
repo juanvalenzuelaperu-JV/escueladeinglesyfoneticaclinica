@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
     if (!Object.prototype.hasOwnProperty.call(allowedPhonemes, category) || !allowedPhonemes[category].includes(phoneme)) {
       return json({ error: "Selecciona una categoría y un fonema IPA válidos." }, 400, origin);
     }
-    if (durationMs !== 1500) return json({ error: "La captura debe durar exactamente 1.5 segundos." }, 400, origin);
+    if (durationMs !== 1200) return json({ error: "La captura debe durar exactamente 1.2 segundos." }, 400, origin);
     if (rawTechnical.length > 12000) return json({ error: "Los parámetros técnicos superan el tamaño permitido." }, 400, origin);
     let technical: Record<string, unknown>;
     try { technical = JSON.parse(rawTechnical); } catch { return json({ error: "Los parámetros técnicos no son válidos." }, 400, origin); }
@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
     const payload = new FormData();
     payload.append("capture_id", captureId);
     payload.append("participant_code", participantCode);
-    payload.append("duration_ms", "1500");
+    payload.append("duration_ms", "1200");
     payload.append("category", category);
     payload.append("phoneme", phoneme);
     payload.append("group_codes", JSON.stringify(groupCodes));
