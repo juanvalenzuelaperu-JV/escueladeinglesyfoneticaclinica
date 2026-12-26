@@ -18482,13 +18482,24 @@ console.log('Planilla lista y visible');
     });
 
     document.querySelectorAll('#cobroTbody .cobro-view').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
-        if (!row || !row[tipo] || !row[tipo].url) return;
-        abrirArchivo(row[tipo].url);
+        if (!row || !row[tipo]) return;
+        try {
+          let url = row[tipo].url || '';
+          if (row[tipo].path) {
+            const signed = await financeApiCall('signed_url', { path: row[tipo].path });
+            url = signed.url || '';
+            row[tipo].url = url;
+          }
+          if (!url) throw new Error('No se pudo generar un enlace temporal para el comprobante.');
+          abrirArchivo(url);
+        } catch (error) {
+          alert('No se pudo abrir el comprobante: ' + (error.message || error));
+        }
       };
     });
 
