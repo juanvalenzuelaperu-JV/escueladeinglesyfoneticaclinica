@@ -22051,6 +22051,9 @@ try {
       <button type="button" class="btn btn-verde" id="btnGuardarCobro" style="box-shadow:0 4px 12px rgba(76,175,80,.3); padding: 12px 24px; font-weight: 700;">
         ↻ Sincronizar Cobros
       </button>
+      <button type="button" class="btn btn-azul" id="btnMigrarComprobantesHistoricos" style="padding: 12px 18px; font-weight: 700;">
+        🔒 Proteger comprobantes históricos
+      </button>
     `;
     
     // Insertar justo después de la tabla, antes de "Resumen de caja"
@@ -22080,6 +22083,48 @@ try {
         btn.textContent = textoOriginal;
       }
     });
+
+    const btnMigrar = document.getElementById('btnMigrarComprobantesHistoricos');
+    if (btnMigrar && !btnMigrar.dataset.bound) {
+      btnMigrar.dataset.bound = '1';
+      btnMigrar.addEventListener('click', async function() {
+        const token = window.jvFinanceSessionToken;
+        if (!token) { alert('La sesión de Contabilidad y Finanzas no está activa.'); return; }
+        const accepted = confirm(
+          'Se migrarán los comprobantes vinculados a cobros al bucket privado y se archivarán allí los archivos históricos restantes. Las copias públicas se retirarán solo después de confirmar su copia privada. ¿Deseas continuar?'
+        );
+        if (!accepted) return;
+        const originalText = this.textContent;
+        this.disabled = true;
+        this.textContent = 'Protegiendo archivos…';
+        try {
+          await financeSessionCall('verify', {}, token);
+          const migration = await financeApiCall('migrate_legacy_files', {}, token);
+          if (!migration?.ok) {
+            throw new Error('La migración no terminó correctamente: ' + (migration?.failures || []).join('; '));
+          }
+          const archive = await financeApiCall('archive_orphaned_public_files', {}, token);
+          if (!archive?.ok) {
+            throw new Error('El archivo histórico quedó parcialmente procesado y requiere reintento: ' + (archive?.failures || []).join('; '));
+          }
+          const fresh = await financeApiCall('list', {}, token);
+          if (!fresh?.byStudent) throw new Error('No se pudo confirmar la lectura posterior de los cobros.');
+          state.cobros = fresh;
+          if (typeof window.jvRenderCobrosFinance === 'function') window.jvRenderCobrosFinance();
+          alert(
+            'Protección completada. Comprobantes vinculados migrados: ' + (migration.migrated || 0) +
+            '. Archivos históricos archivados: ' + (archive.archived || 0) +
+            '. Copias públicas retiradas: ' + ((migration.publicCopiesRemoved || 0) + (archive.publicCopiesRemoved || 0)) + '.'
+          );
+        } catch (error) {
+          console.error('Error protegiendo comprobantes históricos:', error);
+          alert('No se pudo completar la protección de todos los comprobantes. Los archivos no confirmados se conservarán para reintentar: ' + (error.message || error));
+        } finally {
+          this.disabled = false;
+          this.textContent = originalText;
+        }
+      });
+    }
   }
 
   // Ejecutar al cargar la página
