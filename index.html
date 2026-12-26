@@ -18230,6 +18230,7 @@ console.log('Planilla lista y visible');
     renderResumen(allRows, mes);
     bindCobroEvents();
   }
+  window.jvRenderCobrosFinance = renderCobro;
 
   function safe(str) {
     return String(str == null ? '' : str)
@@ -22052,38 +22053,35 @@ try {
     
     btnWrap.innerHTML = `
       <span style="font-size:0.8rem; color:var(--gris);">
-        ℹ️ Los cambios se guardan automáticamente, pero puedes forzar el guardado aquí.
+        ℹ️ Los cambios se guardan automáticamente; aquí puedes verificar la sincronización.
       </span>
       <button type="button" class="btn btn-verde" id="btnGuardarCobro" style="box-shadow:0 4px 12px rgba(76,175,80,.3); padding: 12px 24px; font-weight: 700;">
-        💾 Guardar Cambios de Cobro
+        ↻ Sincronizar Cobros
       </button>
     `;
     
     // Insertar justo después de la tabla, antes de "Resumen de caja"
     tableWrap.parentNode.insertBefore(btnWrap, tableWrap.nextSibling);
     
-    // Guardado explícito: solo confirmar después de recibir respuesta positiva de Supabase.
+    // Los cambios ya se guardan por fila mediante finance-api.
+    // Este botón fuerza una lectura de confirmación desde el servidor.
     document.getElementById('btnGuardarCobro').addEventListener('click', async function() {
       const btn = this;
       const textoOriginal = btn.textContent;
       btn.disabled = true;
-      btn.textContent = 'Guardando…';
+      btn.textContent = 'Sincronizando…';
       try {
-        if (!supabaseStateReady || typeof window.saveStateRaw !== 'function') {
-          throw new Error('Supabase todavía no está listo. No se confirmó ningún cambio.');
-        }
-        const resultado = await window.saveStateRaw(state);
-        if (resultado !== true) throw new Error('Supabase no confirmó el guardado.');
+        if (!window.jvFinanceSessionToken) throw new Error('La sesión de Contabilidad y Finanzas no está activa.');
+        await cargarCobrosFinancieros();
+        if (typeof window.jvRenderCobrosFinance === 'function') window.jvRenderCobrosFinance();
         const toast = document.createElement('div');
         toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:14px 26px;border-radius:50px;font-weight:700;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:999999;font-size:.95rem;';
-        toast.textContent = '✅ Cobros guardados y confirmados en Supabase.';
+        toast.textContent = '✅ Cobros sincronizados y confirmados desde el servidor.';
         document.body.appendChild(toast);
         setTimeout(() => toast.remove(), 3500);
-        const select = document.getElementById('cobroGroupSelect');
-        if (select) select.dispatchEvent(new Event('change', { bubbles: true }));
       } catch (error) {
-        console.error('Error guardando Cobros:', error);
-        alert('❌ No se pudieron confirmar los cambios de Cobro en Supabase. ' + (error.message || error));
+        console.error('Error sincronizando Cobros:', error);
+        alert('❌ No se pudo confirmar la sincronización de Cobros. ' + (error.message || error));
       } finally {
         btn.disabled = false;
         btn.textContent = textoOriginal;
