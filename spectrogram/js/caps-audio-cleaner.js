@@ -50,7 +50,10 @@
     }
     return { data: out, noiseFloor, threshold, maxReductionDb: MAX_GATE_REDUCTION_DB, applied: true };
   }
-  function qualityReport(data, sampleRate, noiseFloor) {
+  function qualityReport(data, sampleRate, noiseFloor, segmentStartMs = 0, segmentEndMs = data.length / sampleRate * 1000) {
+    const startIndex = clamp(Math.floor(segmentStartMs * sampleRate / 1000), 0, Math.max(0, data.length - 1));
+    const endIndex = clamp(Math.ceil(segmentEndMs * sampleRate / 1000), startIndex + 1, data.length);
+    data = data.subarray(startIndex, endIndex);
     const frame = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000));
     const levels = [];
     let clipped = 0;
@@ -197,7 +200,9 @@
       }
       const dc = removeDc(mono);
       const reduced = softNoiseReduction(dc.data, sampleRate);
-      const quality = qualityReport(dc.data, sampleRate, reduced.noiseFloor);
+      const segmentStartMs = clamp(Number(settings.segmentStartMs) || 0, 0, decoded.duration * 1000);
+      const segmentEndMs = clamp(Number(settings.segmentEndMs) || decoded.duration * 1000, segmentStartMs + 20, decoded.duration * 1000);
+      const quality = qualityReport(dc.data, sampleRate, reduced.noiseFloor, segmentStartMs, segmentEndMs);
       const processedAudio = wavBlob(reduced.data, sampleRate);
       const minFreq = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
       const maxFreq = clamp(Number(settings.maximumFrequencyHz) || 20000, minFreq + 1, sampleRate / 2);
@@ -208,7 +213,7 @@
         metadata: {
           engine: "CAPS synchronized acoustic and spectrographic cleaner",
           version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
-          durationMs: Math.round(decoded.duration * 1000), dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
+          durationMs: Math.round(decoded.duration * 1000), selectedSegment: { startMs: segmentStartMs, endMs: segmentEndMs, durationMs: segmentEndMs - segmentStartMs, fullTimelinePreserved: true }, dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
           noiseReduction: { method: "conservative frame-level soft attenuation only when a distinct quiet noise floor is detected", applied: reduced.applied, maximumAttenuationDb: reduced.maxReductionDb, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
           spectrogram: { method: "Blackman-window STFT (matched to Web Audio AnalyserNode)", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
           quality,
