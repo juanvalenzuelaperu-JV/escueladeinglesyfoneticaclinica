@@ -61,6 +61,7 @@ Deno.serve(async (req: Request) => {
         const { data: signed, error: signedError } = await lookup.storage.from(bucket).createSignedUrl(path, 300);
         if (signedError) throw signedError;
         file.url = signed.signedUrl;
+        delete file.legacyPublicPath;
       }
       return row;
     }
@@ -152,7 +153,11 @@ Deno.serve(async (req: Request) => {
         for (const kind of ["voucher", "sunat"]) {
           const file = row[kind];
           if (!file || typeof file !== "object") continue;
-          if (file.path && !file.url) { alreadyPrivate++; continue; }
+          if (file.path && !file.url) {
+            alreadyPrivate++;
+            if (file.legacyPublicPath) oldPublicPaths.add(String(file.legacyPublicPath));
+            continue;
+          }
           if (!file.url || file.path) continue;
           const originalUrl = String(file.url);
           let bytes: Uint8Array;
@@ -177,6 +182,7 @@ Deno.serve(async (req: Request) => {
               if (cached) {
                 file.path = cached.path;
                 file.mime = cached.mime;
+                file.legacyPublicPath = oldPath;
                 delete file.url;
                 changed = true;
                 migrated++;
@@ -200,7 +206,8 @@ Deno.serve(async (req: Request) => {
             });
             if (uploadError) throw uploadError;
             createdForRecord.push(newPath);
-            const privateFile = { path: newPath, name: name.slice(0, 180), mime: safeMime, at: file.at || new Date().toISOString() };
+            const privateFile: Record<string, unknown> = { path: newPath, name: name.slice(0, 180), mime: safeMime, at: file.at || new Date().toISOString() };
+            if (oldPath) privateFile.legacyPublicPath = oldPath;
             if (oldPath) reused.set(oldPath, { path: newPath, mime, name });
             row[kind] = privateFile;
             changed = true;
@@ -244,6 +251,36 @@ Deno.serve(async (req: Request) => {
         const { error: removeError } = await admin.storage.from("evidencias").remove([oldPath]);
         if (!removeError) removedPublic.push(oldPath);
         else failures.push("No se pudo retirar una copia pública antigua: " + oldPath);
+      }
+      if (removedPublic.length) {
+        const removedSet = new Set(removedPublic);
+        for (const item of refreshedRecords || []) {
+          const raw = JSON.parse(JSON.stringify(item.raw_data || {}));
+          const row = item.legacy_source === "byStudent" ? raw : raw?.row;
+          if (!row || typeof row !== "object") continue;
+          let changed = false;
+          for (const kind of ["voucher", "sunat"]) {
+            if (row[kind]?.legacyPublicPath && removedSet.has(String(row[kind].legacyPublicPath))) {
+              delete row[kind].legacyPublicPath;
+              changed = true;
+            }
+          }
+          if (changed) {
+            if (item.legacy_source === "byGroup" && raw.groupRecord && Array.isArray(raw.groupRecord.rows)) {
+              raw.groupRecord.rows = raw.groupRecord.rows.map((oldRow: any) => {
+                const updated = { ...oldRow };
+                for (const kind of ["voucher", "sunat"]) {
+                  if (updated[kind]?.legacyPublicPath && removedSet.has(String(updated[kind].legacyPublicPath))) {
+                    delete updated[kind].legacyPublicPath;
+                  }
+                }
+                return updated;
+              });
+            }
+            const { error: markerError } = await admin.from("finance_cobros").update({ raw_data: raw }).eq("id", item.id);
+            if (markerError) failures.push("No se pudo limpiar la referencia pública histórica en un cobro.");
+          }
+        }
       }
       return json({
         ok: failures.length === 0,
