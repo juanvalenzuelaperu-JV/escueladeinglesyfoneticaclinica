@@ -5637,24 +5637,12 @@ async function financeApiCall(action, payload = {}, token = window.jvFinanceSess
 }
 
 async function cargarCobrosFinancieros(token = window.jvFinanceSessionToken) {
-  let result = await financeApiCall("list", {}, token);
+  // La carga y sincronización son operaciones de solo lectura.
+  // La migración de adjuntos y el archivado de copias públicas se ejecutarán
+  // únicamente mediante una acción administrativa explícita y supervisada.
+  const result = await financeApiCall("list", {}, token);
   if (!result || !result.byStudent) throw new Error("El servidor no devolvió los registros financieros.");
   state.cobros = result;
-  if (!window.jvFinanceLegacyFilesMigrated) {
-    const migration = await financeApiCall("migrate_legacy_files", {}, token);
-    if (migration?.ok) {
-      const archive = await financeApiCall("archive_orphaned_public_files", {}, token);
-      if (!archive?.ok) throw new Error("No se pudieron archivar todos los comprobantes históricos: " + (archive?.failures || []).join("; "));
-      window.jvFinanceLegacyFilesMigrated = true;
-      console.info("Archivo privado de comprobantes antiguos:", archive);
-      result = await financeApiCall("list", {}, token);
-      state.cobros = result;
-      console.info("Migración de comprobantes finalizada:", migration);
-    } else {
-      console.error("La migración de comprobantes requiere revisión:", migration);
-      throw new Error("No se pudo completar la protección de todos los comprobantes antiguos. Revisa el registro de migración antes de continuar.");
-    }
-  }
   return result;
 }
 
