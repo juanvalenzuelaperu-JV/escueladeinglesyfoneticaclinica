@@ -417,7 +417,7 @@
       });
       const [audioBlob, imageBlob] = await Promise.all([audioReady, imageReady]);
       if (!window.CAPSAudioCleaner?.processAudio) throw new Error("El depurador acústico no está disponible. Actualiza el laboratorio e inténtalo nuevamente.");
-      const cleaned = await window.CAPSAudioCleaner.processAudio(audioBlob);
+      const cleaned = await window.CAPSAudioCleaner.processAudio(audioBlob, { fftSize: spec.analyserView?.analyser?.fftSize ?? 2048, minimumFrequencyHz: spec.freqStart ?? 20, maximumFrequencyHz: spec.freqEnd ?? 20000 });
       const canvas = document.getElementById("spectrogram");
       const analyser = spec.analyserView?.analyser;
       const sortedIntervals = frameIntervalsMs.filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
