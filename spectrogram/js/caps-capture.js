@@ -296,7 +296,6 @@
       pendingCapture = await recordPairedSample();
       const suggested = pendingCapture.processingMetadata?.selectedSegment || { startMs: 0, endMs: 1200 };
       segmentStartInput.value = String(Math.round(suggested.startMs)); segmentEndInput.value = String(Math.round(suggested.endMs)); updateSegmentLabel();
-      renderQualityReport(pendingCapture.quality, pendingCapture.processingMetadata);
       clearPreview();
       previewUrl = URL.createObjectURL(pendingCapture.audioBlob);
       previewAudio.src = previewUrl;
