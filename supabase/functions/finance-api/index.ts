@@ -165,6 +165,7 @@ Deno.serve(async (req: Request) => {
       let migrated = 0, alreadyPrivate = 0, legacyBase64 = 0;
       for (const item of records || []) {
         const raw = JSON.parse(JSON.stringify(item.raw_data || {}));
+        const createdForRecord: string[] = [];
         const row = item.legacy_source === "byStudent" ? raw : raw?.row;
         if (!row || typeof row !== "object") continue;
         let changed = false;
@@ -210,12 +211,16 @@ Deno.serve(async (req: Request) => {
             const name = String(file.name || "comprobante");
             const ext = fileExt(mime, name);
             if (!ext) throw new Error("tipo de archivo no admitido");
+            const safeMime = ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)
+              ? mime
+              : ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
             const newPath = `cobros/${safeSegment(item.legacy_key)}/${safeSegment(item.legacy_row_id)}/${crypto.randomUUID()}.${ext}`;
             const { error: uploadError } = await admin.storage.from(bucket).upload(newPath, bytes, {
-              contentType: mime, upsert: false, cacheControl: "0"
+              contentType: safeMime, upsert: false, cacheControl: "0"
             });
             if (uploadError) throw uploadError;
-            const privateFile = { path: newPath, name: name.slice(0, 180), mime, at: file.at || new Date().toISOString() };
+            createdForRecord.push(newPath);
+            const privateFile = { path: newPath, name: name.slice(0, 180), mime: safeMime, at: file.at || new Date().toISOString() };
             if (oldPath) reused.set(oldPath, { path: newPath, mime, name });
             row[kind] = privateFile;
             changed = true;
@@ -231,7 +236,10 @@ Deno.serve(async (req: Request) => {
             );
           }
           const { error: updateError } = await admin.from("finance_cobros").update({ raw_data: raw }).eq("id", item.id);
-          if (updateError) failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}: no se pudo actualizar el registro`);
+          if (updateError) {
+            if (createdForRecord.length) await admin.storage.from(bucket).remove(createdForRecord);
+            failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}: no se pudo actualizar el registro`);
+          }
         }
       }
       const { data: refreshedRecords, error: refreshedError } = await admin.from("finance_cobros")
