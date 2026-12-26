@@ -291,6 +291,68 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "archive_orphaned_public_files") {
+      const { data: records, error: refsError } = await admin.from("finance_cobros")
+        .select("legacy_source,raw_data");
+      if (refsError) throw refsError;
+      const activePaths = new Set<string>();
+      for (const item of records || []) {
+        const row = item.legacy_source === "byStudent" ? item.raw_data : item.raw_data?.row;
+        for (const kind of ["voucher", "sunat"]) {
+          const urlValue = row?.[kind]?.url;
+          if (!urlValue || String(urlValue).startsWith("data:")) continue;
+          try {
+            const parsed = new URL(String(urlValue));
+            const prefix = "/storage/v1/object/public/evidencias/";
+            if (parsed.hostname === "clkbwhyqpuiegwnpcntn.supabase.co" && parsed.pathname.startsWith(prefix)) {
+              activePaths.add(decodeURIComponent(parsed.pathname.slice(prefix.length)));
+            }
+          } catch (_) {}
+        }
+      }
+      let archived = 0, removed = 0, skippedActive = 0;
+      const failures: string[] = [];
+      for (const folder of ["cobros", "cobros-voucher", "cobros-sunat"]) {
+        const { data: objects, error: listError } = await admin.storage.from("evidencias").list(folder, {
+          limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" }
+        });
+        if (listError) {
+          failures.push("No se pudo revisar el archivo público " + folder);
+          continue;
+        }
+        for (const object of objects || []) {
+          if (!object?.id || !object.name) continue;
+          const oldPath = folder + "/" + object.name;
+          if (activePaths.has(oldPath)) { skippedActive++; continue; }
+          try {
+            const { data: blob, error: downloadError } = await admin.storage.from("evidencias").download(oldPath);
+            if (downloadError || !blob) throw downloadError || new Error("descarga no disponible");
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("archivo vacío o superior a 10 MB");
+            const name = String(object.name);
+            let mime = String(object.metadata?.mimetype || blob.type || "");
+            const ext = fileExt(mime, name);
+            if (!ext) throw new Error("extensión no admitida");
+            if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)) {
+              mime = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+            }
+            const privatePath = "legacy-archive/" + oldPath;
+            const { error: uploadError } = await admin.storage.from(bucket).upload(privatePath, bytes, {
+              contentType: mime, upsert: true, cacheControl: "0"
+            });
+            if (uploadError) throw uploadError;
+            archived++;
+            const { error: removeError } = await admin.storage.from("evidencias").remove([oldPath]);
+            if (removeError) throw removeError;
+            removed++;
+          } catch (error) {
+            failures.push(oldPath + ": " + (error instanceof Error ? error.message : "error"));
+          }
+        }
+      }
+      return json({ ok: failures.length === 0, archived, publicCopiesRemoved: removed, skippedActive, failures });
+    }
+
     if (action === "list") {
       const { data, error } = await admin.from("finance_cobros")
         .select("legacy_source,legacy_key,legacy_row_id,raw_data,mes")
