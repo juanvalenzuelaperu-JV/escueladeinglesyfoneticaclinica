@@ -200,7 +200,10 @@
       const minFreq = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
       const maxFreq = clamp(Number(settings.maximumFrequencyHz) || 20000, minFreq + 1, sampleRate / 2);
       const spectrogramSettings = { fftSize: settings.fftSize, minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq };
-      const selectedSpectrogram = await spectrogramPng(selected, sampleRate, spectrogramSettings);
+      const timelineSamples = Math.max(selected.length, Math.round(sampleRate * 1.2));
+      const spectrogramTimeline = new Float32Array(timelineSamples);
+      spectrogramTimeline.set(selected);
+      const selectedSpectrogram = await spectrogramPng(spectrogramTimeline, sampleRate, spectrogramSettings);
       return {
         processedAudio: selectedAudio,
         processedSpectrogram: selectedSpectrogram,
@@ -239,7 +242,9 @@
             minimumFrequencyHz: minFreq,
             maximumFrequencyHz: maxFreq,
             widthPx: 1200,
-            heightPx: 512
+            heightPx: 512,
+            timeAxisDurationMs: 1200,
+            timelinePaddedToCommonAxis: selected.length < timelineSamples
           },
           quality,
           fidelity: {
