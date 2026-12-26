@@ -125,9 +125,7 @@ Deno.serve(async (req: Request) => {
     const rawTechnical = String(form.get("technical_metadata") ?? "{}");
     const audio = form.get("audio");
     const image = form.get("spectrogram");
-    const processedAudio = form.get("processed_audio");
-    const processedImage = form.get("processed_spectrogram");
-    const rawProcessing = String(form.get("processing_metadata") ?? "{}");
+        const rawProcessing = String(form.get("processing_metadata") ?? "{}");
     const allowedPhonemes: Record<string, string[]> = {
       vocales: ["ɪ","e","æ","ʌ","ɒ","ʊ","ə","iː","ɑː","ɔː","uː","ɜː"],
       diptongos: ["eɪ","aɪ","ɔɪ","əʊ","aʊ","ɪə","eə","ʊə"],
@@ -137,7 +135,7 @@ Deno.serve(async (req: Request) => {
     if (!Object.prototype.hasOwnProperty.call(allowedPhonemes, category) || !allowedPhonemes[category].includes(phoneme)) {
       return json({ error: "Selecciona una categoría y un fonema IPA válidos." }, 400, origin);
     }
-    if (durationMs !== 1200) return json({ error: "La captura debe durar exactamente 1.2 segundos." }, 400, origin);
+    if (!Number.isInteger(durationMs) || durationMs < 20 || durationMs > 1200) return json({ error: "El segmento vocal debe durar entre 20 ms y 1.2 segundos." }, 400, origin);
     if (rawTechnical.length > 12000) return json({ error: "Los parámetros técnicos superan el tamaño permitido." }, 400, origin);
     let technical: Record<string, unknown>;
     try { technical = JSON.parse(rawTechnical); } catch { return json({ error: "Los parámetros técnicos no son válidos." }, 400, origin); }
@@ -149,7 +147,7 @@ Deno.serve(async (req: Request) => {
     if (!processing || typeof processing !== "object" || Array.isArray(processing) || !quality || !["accepted","recoverable","repeat"].includes(String(quality.status))) return json({ error: "Falta un informe válido de depuración acústica." }, 400, origin);
     if (quality.status === "repeat") return json({ error: "La muestra no superó el control de calidad. Debe repetirse antes de enviarse." }, 422, origin);
     const captureTimestamp = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt).toISOString() : new Date().toISOString();
-    if (!(audio instanceof File) || !(image instanceof File) || !(processedAudio instanceof File) || !(processedImage instanceof File)) return json({ error: "Se necesitan los archivos originales y sus versiones depuradas." }, 400, origin);
+    if (!(audio instanceof File) || !(image instanceof File)) return json({ error: "Se necesita el audio delimitado y su espectrograma correspondiente." }, 400, origin);
     if (audio.size < 1 || audio.size > MAX_FILE_SIZE) return json({ error: "El audio debe pesar como máximo 2 MB." }, 413, origin);
     if (image.size < 1 || image.size > MAX_FILE_SIZE || image.type.toLowerCase() !== "image/png") {
       return json({ error: "El espectrograma debe ser una imagen PNG de máximo 2 MB." }, 400, origin);
@@ -157,8 +155,6 @@ Deno.serve(async (req: Request) => {
     const audioMime = mimeBase(audio.type);
     const audioExt = audioExtension(audioMime);
     if (!audioExt) return json({ error: "El formato de audio no es compatible." }, 400, origin);
-    if (mimeBase(processedAudio.type) !== "audio/wav" || processedImage.type.toLowerCase() !== "image/png") return json({ error: "Los archivos depurados deben ser WAV y PNG." }, 400, origin);
-    if (processedAudio.size < 1 || processedAudio.size > MAX_FILE_SIZE || processedImage.size < 1 || processedImage.size > MAX_FILE_SIZE) return json({ error: "Los archivos depurados superan el tamaño permitido." }, 413, origin);
 
     // CAPS receives pseudonymous student and group references, never names or portal codes.
     const participantCode = "S-" + (await hmacHex(ingestKey, "school-student:" + portalCode)).slice(0, 24);
@@ -181,13 +177,11 @@ Deno.serve(async (req: Request) => {
     payload.append("group_codes", JSON.stringify(groupCodes));
     payload.append("captured_at", captureTimestamp);
     payload.append("technical_metadata", JSON.stringify(technical));
-    payload.append("processed_audio", new File([processedAudio], "audio_procesado.wav", { type: "audio/wav" }));
-    payload.append("processed_spectrogram", new File([processedImage], "espectrograma_procesado.png", { type: "image/png" }));
-    payload.append("processing_metadata", JSON.stringify(processing));
+        payload.append("processing_metadata", JSON.stringify(processing));
     payload.append("capture_source", "school_portal");
     payload.append("recorded_at", limaDate());
     payload.append("language", "en-GB");
-    payload.append("audio", new File([audio], "voice." + audioExt, { type: audioMime }));
+    payload.append("audio", new File([audio], "voice_segment." + audioExt, { type: audioMime }));
     payload.append("spectrogram", new File([image], "spectrogram.png", { type: "image/png" }));
 
     const response = await fetch(CAPS_URL + "/functions/v1/caps-gateway", {
