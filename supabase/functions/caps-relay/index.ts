@@ -124,6 +124,7 @@ Deno.serve(async (req: Request) => {
     const capturedAt = String(form.get("captured_at") ?? "").trim();
     const rawTechnical = String(form.get("technical_metadata") ?? "{}");
     const audio = form.get("audio");
+    const selectedAudio = form.get("selected_audio");
     const image = form.get("spectrogram");
         const rawProcessing = String(form.get("processing_metadata") ?? "{}");
     const allowedPhonemes: Record<string, string[]> = {
@@ -151,14 +152,15 @@ Deno.serve(async (req: Request) => {
     if (!selectedSegment || Number(selectedSegment.durationMs) !== durationMs || selectedSegment.fullTimelinePreserved !== false) return json({ error: "El intervalo vocal seleccionado no coincide con la duración enviada." }, 400, origin);
     if (!signalTreatment || signalTreatment.temporalTrimOnly !== true || signalTreatment.dcOffsetRemoved !== false || signalTreatment.noiseReductionApplied !== false || signalTreatment.filteringApplied !== false) return json({ error: "La muestra debe conservar la señal acústica sin filtros ni modificaciones." }, 400, origin);
     const captureTimestamp = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt).toISOString() : new Date().toISOString();
-    if (!(audio instanceof File) || !(image instanceof File)) return json({ error: "Se necesita el audio delimitado y su espectrograma correspondiente." }, 400, origin);
-    if (audio.size < 1 || audio.size > MAX_FILE_SIZE) return json({ error: "El audio debe pesar como máximo 2 MB." }, 413, origin);
+    if (!(audio instanceof File) || !(selectedAudio instanceof File) || !(image instanceof File)) return json({ error: "Se necesita el audio fuente, el segmento seleccionado y su espectrograma." }, 400, origin);
+    if (audio.size < 1 || audio.size > MAX_FILE_SIZE || selectedAudio.size < 1 || selectedAudio.size > MAX_FILE_SIZE) return json({ error: "Los audios fuente y delimitado deben pesar como máximo 2 MB cada uno." }, 413, origin);
     if (image.size < 1 || image.size > MAX_FILE_SIZE || image.type.toLowerCase() !== "image/png") {
       return json({ error: "El espectrograma debe ser una imagen PNG de máximo 2 MB." }, 400, origin);
     }
     const audioMime = mimeBase(audio.type);
     const audioExt = audioExtension(audioMime);
-    if (!audioExt) return json({ error: "El formato de audio no es compatible." }, 400, origin);
+    if (!audioExt) return json({ error: "El formato de audio fuente no es compatible." }, 400, origin);
+    if (mimeBase(selectedAudio.type) !== "audio/wav") return json({ error: "El segmento seleccionado debe estar en formato WAV." }, 400, origin);
 
     // CAPS receives pseudonymous student and group references, never names or portal codes.
     const participantCode = "S-" + (await hmacHex(ingestKey, "school-student:" + portalCode)).slice(0, 24);
@@ -185,7 +187,8 @@ Deno.serve(async (req: Request) => {
     payload.append("capture_source", "school_portal");
     payload.append("recorded_at", limaDate());
     payload.append("language", "en-GB");
-    payload.append("audio", new File([audio], "voice_segment." + audioExt, { type: audioMime }));
+    payload.append("audio", new File([audio], "voice_original." + audioExt, { type: audioMime }));
+    payload.append("selected_audio", new File([selectedAudio], "voice_segment.wav", { type: "audio/wav" }));
     payload.append("spectrogram", new File([image], "spectrogram.png", { type: "image/png" }));
 
     const response = await fetch(CAPS_URL + "/functions/v1/caps-gateway", {
