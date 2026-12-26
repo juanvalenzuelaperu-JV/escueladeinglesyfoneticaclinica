@@ -5612,6 +5612,31 @@ async function financeSessionCall(action, payload = {}, token = "") {
   return result;
 }
 
+async function financeApiCall(action, payload = {}, token = window.jvFinanceSessionToken) {
+  if (!token) throw new Error("La sesión de Contabilidad y Finanzas no está activa.");
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store",
+    credentials: "omit"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo completar la operación financiera.");
+  return result;
+}
+
+async function cargarCobrosFinancieros(token = window.jvFinanceSessionToken) {
+  const result = await financeApiCall("list", {}, token);
+  if (!result || !result.byStudent) throw new Error("El servidor no devolvió los registros financieros.");
+  state.cobros = result;
+  return result;
+}
+
 function openFinanceLogin() {
   const modal = document.getElementById("modalFinance");
   const error = document.getElementById("errorFinance");
@@ -5636,6 +5661,7 @@ document.getElementById("loginFinanceForm")?.addEventListener("submit", async (e
     const result = await financeSessionCall("login", { code: input.value });
     if (!result.session_token || !result.expires_at) throw new Error("El servidor no devolvió una sesión válida.");
     window.jvFinanceSessionToken = result.session_token;
+    await cargarCobrosFinancieros(window.jvFinanceSessionToken);
     input.value = "";
     document.getElementById("modalFinance").classList.remove("visible");
     financeGateBypass = true;
@@ -5665,6 +5691,7 @@ document.querySelector('[data-taltab="contabilidad"]')?.addEventListener("click"
   }
   try {
     await financeSessionCall("verify", {}, token);
+    await cargarCobrosFinancieros(token);
     financeGateBypass = true;
     document.querySelector('[data-taltab="contabilidad"]')?.click();
   } catch (err) {
@@ -17975,6 +18002,30 @@ console.log('Planilla lista y visible');
     return bs[studentCode];
   }
 
+  function financeRowRef(row, studentCode) {
+    return {
+      source: row?.__financeSource || 'byStudent',
+      key: row?.__financeKey || studentCode,
+      row_id: row?.__financeRowId || row?.id
+    };
+  }
+
+  async function persistFinanceRow(row, studentCode) {
+    const ref = financeRowRef(row, studentCode);
+    if (!ref.key || !ref.row_id) throw new Error('No se pudo identificar el registro financiero.');
+    const clean = { ...row };
+    delete clean.__financeSource;
+    delete clean.__financeKey;
+    delete clean.__financeRowId;
+    const result = await financeApiCall('upsert', { ...ref, row: clean });
+    if (!result?.ok) throw new Error('El servidor no confirmó el guardado del cobro.');
+    row.__financeSource = ref.source;
+    row.__financeKey = ref.key;
+    row.__financeRowId = ref.row_id;
+    return true;
+  }
+
+
   function mesActual() { return mesActualPeru() || ''; }
 
   function getMesSeleccionado() {
@@ -18007,34 +18058,11 @@ console.log('Planilla lista y visible');
   // Si existe al menos una fila sin periodo, se detiene toda la migración:
   // no se inventa el mes y tampoco se marca como completada.
   function migrarByGroupSiExiste() {
-    if (!state || !state.cobros || !state.cobros.byGroup || state.cobros._migratedToStudents) return;
-    const grupos = Object.values(state.cobros.byGroup);
-    const filas = grupos.flatMap(groupData => (groupData && groupData.rows) || []);
-    const sinPeriodo = filas.filter(row => !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.mes || ''));
-    if (sinPeriodo.length) {
-      console.warn('⚠️ Migración byGroup detenida: ' + sinPeriodo.length + ' registro(s) históricos no tienen mes. No se modificó ningún registro.');
-      return;
-    }
-    const bs = ensureCobros();
-    if (!bs) return;
-    grupos.forEach(groupData => {
-      (groupData.rows || []).forEach(row => {
-        (row.studentCodes || []).forEach(sc => {
-          let newId = row.id;
-          if (newId && (newId.startsWith('row_parent_') || newId.startsWith('row_student_'))) {
-            newId = 'auto_' + sc + '_' + row.mes;
-          }
-          if (!bs[sc]) bs[sc] = { rows: [] };
-          if (!bs[sc].rows.some(r => r.id === newId)) {
-            bs[sc].rows.push({ ...row, id: newId, mes: row.mes });
-          }
-        });
-      });
-    });
-    state.cobros._migratedToStudents = true;
-    try { saveState(); } catch (e) {}
-    console.log('✅ Cobros con periodo identificado migrados de byGroup → byStudent');
+    // Los registros heredados ya se consultan desde finance-api y conservan
+    // su origen mediante metadatos internos; no se reescriben en app_state.
+    return;
   }
+
 
   // ══════════════════════════════════════════════════════════
   // FILA AUTOMÁTICA POR ALUMNO + MES
@@ -18331,27 +18359,33 @@ console.log('Planilla lista y visible');
 
   function bindCobroEvents() {
     document.querySelectorAll('#cobroTbody [data-cobro-field]').forEach(inp => {
-      inp.oninput = inp.onchange = () => {
+      inp.onchange = async () => {
         const rowId = inp.dataset.rowId;
         const sc = inp.dataset.student;
-        const f = inp.dataset.cobroField;
+        const field = inp.dataset.cobroField;
         const row = findRow(rowId, sc);
         if (!row) return;
-        if (f === 'monto') row.monto = parseFloat(inp.value) || 0;
-        else row[f] = inp.value;
+        const previous = { ...row };
+        if (field === 'monto') row.monto = parseFloat(inp.value) || 0;
+        else row[field] = inp.value;
         if (!row.mes) row.mes = getMesSeleccionado();
-        try { saveState(); } catch (e) {}
-        // Actualizar solo el resumen (sin re-render completo para no perder foco)
-        const allVisible = [];
-        document.querySelectorAll('#cobroTbody tr').forEach(() => {});
-        // Re-calcular resumen rápido
-        const mes = getMesSeleccionado();
-        const sel = document.getElementById('cobroGroupSelect');
-        const selected = sel ? sel.value : '';
-        const codes = selected ? [selected] : Object.keys(state.students || {});
-        const rows = [];
-        codes.forEach(c => mergeRowsForStudent(c, mes).forEach(r => rows.push(r)));
-        renderResumen(rows, mes);
+        inp.disabled = true;
+        try {
+          await persistFinanceRow(row, sc);
+          const mes = getMesSeleccionado();
+          const sel = document.getElementById('cobroGroupSelect');
+          const selected = sel ? sel.value : '';
+          const codes = selected ? [selected] : Object.keys(state.students || {});
+          const rows = [];
+          codes.forEach(c => mergeRowsForStudent(c, mes).forEach(r => rows.push(r)));
+          renderResumen(rows, mes);
+        } catch (error) {
+          Object.assign(row, previous);
+          inp.value = field === 'monto' ? (previous.monto || 0) : (previous[field] || '');
+          alert('No se confirmó el cambio del cobro. Se restauró el valor anterior: ' + (error.message || error));
+        } finally {
+          inp.disabled = false;
+        }
       };
     });
 
@@ -18365,8 +18399,9 @@ console.log('Planilla lista y visible');
         bucket.rows = anteriores.filter(r => r.id !== rowId);
         btn.disabled = true;
         try {
-          const resultado = await window.saveStateRaw(state);
-          if (resultado !== true) throw new Error('Supabase no confirmó la eliminación.');
+          const ref = financeRowRef(anteriores.find(r => r.id === rowId) || { id: rowId }, sc);
+          const result = await financeApiCall('delete', ref);
+          if (!result?.ok) throw new Error('El servidor no confirmó la eliminación.');
           renderCobro();
         } catch (error) {
           bucket.rows = anteriores;
@@ -18379,49 +18414,42 @@ console.log('Planilla lista y visible');
     document.querySelectorAll('#cobroTbody .cobro-up').forEach(btn => {
       btn.onclick = () => {
         const rowId = btn.dataset.rowId;
-        const tipo = btn.dataset.type;
+        const kind = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/*,application/pdf';
+        input.accept = 'image/jpeg,image/png,image/webp,application/pdf';
         input.onchange = async () => {
           const file = input.files && input.files[0];
           if (!file) return;
+          let uploadedPath = null;
           try {
-            const esImagen = file.type.startsWith('image/');
-            const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-            if (!esImagen && !esPdf) throw new Error('Solo se permiten imágenes o documentos PDF.');
-            if (file.size > (typeof MAX_IMG_SIZE === 'number' ? MAX_IMG_SIZE : 5 * 1024 * 1024)) {
-              throw new Error('El archivo supera el tamaño máximo permitido.');
+            if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)) {
+              throw new Error('Solo se permiten imágenes JPEG, PNG, WebP o documentos PDF.');
             }
-            let url;
-            if (esImagen && typeof procesarImagen === 'function') {
-              url = await procesarImagen(file, 'cobros');
-            } else if (typeof fileToBase64 === 'function') {
-              // Mantener compatibilidad de PDF con el formato ya existente.
-              // La exposición de app_state/Storage se resolverá en la etapa de seguridad.
-              url = await fileToBase64(file);
-            } else {
-              throw new Error('No existe un método persistente disponible para guardar el comprobante.');
-            }
-            if (!url || url.startsWith('blob:')) {
-              throw new Error('El comprobante no obtuvo una ubicación persistente.');
-            }
-            const ruta = null;
+            if (file.size > 10 * 1024 * 1024) throw new Error('El archivo supera el límite de 10 MB.');
+            if (typeof fileToBase64 !== 'function') throw new Error('No está disponible el lector seguro del archivo.');
+            const base64 = await fileToBase64(file);
             const row = findRow(rowId, sc);
             if (!row) throw new Error('No se encontró el registro de cobro al que pertenece el archivo.');
-            const anterior = row[tipo];
-            row[tipo] = { url, path: ruta, name: file.name, at: obtenerMarcaTemporalOficialISO() };
-            try {
-              const resultado = await window.saveStateRaw(state);
-              if (resultado !== true) throw new Error('Supabase no confirmó el registro del comprobante.');
-            } catch (saveError) {
-              row[tipo] = anterior || null;
-              throw saveError;
-            }
+            const previous = row[kind];
+            const ref = financeRowRef(row, sc);
+            const uploaded = await financeApiCall('upload', {
+              mime: file.type, name: file.name, key: ref.key, row_id: ref.row_id,
+              kind, base64
+            });
+            if (!uploaded?.path) throw new Error('El servidor no confirmó el almacenamiento privado.');
+            uploadedPath = uploaded.path;
+            row[kind] = { path: uploaded.path, name: uploaded.name || file.name, mime: uploaded.mime || file.type, at: uploaded.at || obtenerMarcaTemporalOficialISO() };
+            await persistFinanceRow(row, sc);
+            const signed = await financeApiCall('signed_url', { path: uploaded.path });
+            row[kind].url = signed.url;
             renderCobro();
-          } catch (e) {
-            alert('Error al subir archivo: ' + (e.message || e));
+          } catch (error) {
+            if (uploadedPath) {
+              try { await financeApiCall('delete_file', { path: uploadedPath }); } catch (_) {}
+            }
+            alert('No se pudo guardar el comprobante: ' + (error.message || error));
           }
         };
         input.click();
@@ -18441,21 +18469,21 @@ console.log('Planilla lista y visible');
 
     document.querySelectorAll('#cobroTbody .cobro-del-file').forEach(btn => {
       btn.onclick = async () => {
-        if (!confirm('¿Retirar este comprobante del registro? El archivo almacenado no se eliminará automáticamente.')) return;
+        if (!confirm('¿Retirar este comprobante del registro? Si está en el almacenamiento privado, también se eliminará el archivo.')) return;
         const rowId = btn.dataset.rowId;
-        const tipo = btn.dataset.type;
+        const kind = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
         if (!row) return;
-        const anterior = row[tipo];
-        row[tipo] = null;
+        const previous = row[kind];
+        row[kind] = null;
         btn.disabled = true;
         try {
-          const resultado = await window.saveStateRaw(state);
-          if (resultado !== true) throw new Error('Supabase no confirmó el cambio.');
+          await persistFinanceRow(row, sc);
+          if (previous?.path) await financeApiCall('delete_file', { path: previous.path });
           renderCobro();
         } catch (error) {
-          row[tipo] = anterior;
+          row[kind] = previous;
           alert('No se pudo retirar el comprobante: ' + (error.message || error));
           btn.disabled = false;
         }
@@ -18540,7 +18568,7 @@ console.log('Planilla lista y visible');
     renderCobro();
   });
 
-  document.getElementById('cobroAddManualRow')?.addEventListener('click', () => {
+  document.getElementById('cobroAddManualRow')?.addEventListener('click', async () => {
     const selected = document.getElementById('cobroGroupSelect')?.value || '';
     if (!selected) {
       alert('Selecciona un alumno específico arriba (no "Todos los alumnos") para agregar cargos manuales.');
@@ -18564,8 +18592,14 @@ console.log('Planilla lista y visible');
       voucher: null,
       sunat: null
     });
-    saveState();
-    renderCobro();
+    const row = bucket.rows[bucket.rows.length - 1];
+    try {
+      await persistFinanceRow(row, selected);
+      renderCobro();
+    } catch (error) {
+      bucket.rows.pop();
+      alert('No se pudo guardar el cargo manual: ' + (error.message || error));
+    }
   });
 
   // ══════════════════════════════════════════════════════════
