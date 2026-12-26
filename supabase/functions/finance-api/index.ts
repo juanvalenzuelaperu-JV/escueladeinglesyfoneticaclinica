@@ -154,12 +154,16 @@ Deno.serve(async (req: Request) => {
         for (const kind of ["voucher", "sunat"]) {
           const file = row[kind];
           if (!file || typeof file !== "object") continue;
-          if (file.path && !file.url) {
+          if (file.path) {
             alreadyPrivate++;
             if (file.legacyPublicPath) oldPublicPaths.add(String(file.legacyPublicPath));
+            if (file.url) {
+              delete file.url;
+              changed = true;
+            }
             continue;
           }
-          if (!file.url || file.path) continue;
+          if (!file.url) continue;
           const originalUrl = String(file.url);
           let bytes: Uint8Array;
           let mime = String(file.mime || "");
@@ -225,7 +229,12 @@ Deno.serve(async (req: Request) => {
           }
           const { error: updateError } = await admin.from("finance_cobros").update({ raw_data: raw }).eq("id", item.id);
           if (updateError) {
-            if (createdForRecord.length) await admin.storage.from(bucket).remove(createdForRecord);
+            if (createdForRecord.length) {
+              await admin.storage.from(bucket).remove(createdForRecord);
+              for (const [sourcePath, cached] of reused.entries()) {
+                if (createdForRecord.includes(cached.path)) reused.delete(sourcePath);
+              }
+            }
             failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}: no se pudo actualizar el registro`);
           }
         }
