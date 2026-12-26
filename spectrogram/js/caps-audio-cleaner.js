@@ -212,7 +212,7 @@
           noiseReduction: { method: "conservative frame-level soft attenuation only when a distinct quiet noise floor is detected", applied: reduced.applied, maximumAttenuationDb: reduced.maxReductionDb, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
           spectrogram: { method: "Blackman-window STFT (matched to Web Audio AnalyserNode)", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
           quality,
-          fidelity: { originalAudioPreserved: true, processedAudioIsSeparateCopy: true, maximumFrameAttenuationDb: MAX_GATE_REDUCTION_DB, arbitraryFrequencyBinRemoval: false }
+          fidelity: { originalAudioPreserved: true, processedAudioIsSeparateCopy: true, maximumFrameAttenuationDb: reduced.maxReductionDb, noiseReductionApplied: reduced.applied, arbitraryFrequencyBinRemoval: false }
         }
       };
     } finally {
