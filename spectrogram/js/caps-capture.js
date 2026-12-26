@@ -12,7 +12,7 @@
   const panel = document.createElement("section");
   panel.id = "capsCapturePanel";
   panel.style.cssText = "display:none;position:fixed;z-index:150;top:auto;left:auto;right:16px;bottom:calc(9.4rem + 12px);width:min(310px,calc(100vw - 24px));padding:12px 14px;background:rgba(8,19,33,.96);border:1px solid rgba(217,182,107,.65);border-radius:12px;color:#f4f6fa;font:12px/1.45 Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(8px)";
-  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><div id="capsCountdown" aria-live="assertive" style="display:none;text-align:center;color:#f4c96b;font-size:42px;font-weight:800;line-height:1.2;padding:8px 0">3</div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR MUESTRA · 1.2 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Solo se guardará el segmento vocal seleccionado y su espectrograma correspondiente.</div><div id="capsReview" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)"><div style="font-size:11px;font-weight:700;color:#f4f6fa;margin-bottom:6px">REVISA TU PRONUNCIACIÓN</div><div style="font-size:9px;color:#aab7c8;letter-spacing:1px;margin:0 0 3px">AUDIO DE LA MUESTRA DELIMITADA</div><audio id="capsPreviewAudio" controls preload="metadata" style="display:none"></audio><audio id="capsProcessedPreviewAudio" controls preload="metadata" aria-label="Audio de la muestra delimitada" style="width:100%;height:34px;margin-bottom:9px"></audio><img id="capsProcessedSpectrogramPreview" alt="Espectrograma del segmento vocal" style="display:block;width:100%;height:auto;max-height:120px;object-fit:contain;margin:0 0 9px;border-radius:6px;background:#07111e"><div id="capsSegmentControls" style="margin:0 0 9px;padding:8px;border-radius:7px;background:rgba(255,255,255,.05);font-size:10px"><strong>DELIMITACIÓN DEL SEGMENTO VOCAL</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label>Inicio <input id="capsSegmentStart" type="range" min="0" max="1180" step="1" value="0" style="width:100%"></label><label>Fin <input id="capsSegmentEnd" type="range" min="20" max="1200" step="1" value="1200" style="width:100%"></label></div><div id="capsSegmentValue" style="color:#f4d38a;margin-top:4px">0–1200 ms · intervalo sugerido por actividad vocal; ajustable</div></div><div id="capsQuality" role="status" style="margin:0 0 9px;padding:8px;border-radius:7px;background:rgba(255,255,255,.06);font-size:10px;color:#cbd5e1">Comprobando calidad acústica…</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="capsTryAgain" type="button" style="border:1px solid #d9b66b;border-radius:7px;background:transparent;color:#f4d38a;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">TRY AGAIN</button><button id="capsCancel" type="button" style="border:1px solid rgba(255,255,255,.3);border-radius:7px;background:rgba(255,255,255,.08);color:#e2e8f0;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">CANCELAR</button><button id="capsSend" type="button" style="border:0;border-radius:7px;background:#4ca879;color:#071b13;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">ENVIAR A CAPS</button></div></div>';
+  panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><span style="color:#d9b66b;font-weight:800;letter-spacing:1px">CAPS</span><span style="color:#aab7c8;font-size:10px">CAPTURA SINCRONIZADA</span></div><button id="capsCaptureHide" type="button" aria-label="Ocultar Captura Sincronizada" title="Ocultar" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:#f4f6fa;padding:4px 8px;font-size:11px;cursor:pointer">OCULTAR −</button></div><div id="capsCountdown" aria-live="assertive" style="display:none;text-align:center;color:#f4c96b;font-size:42px;font-weight:800;line-height:1.2;padding:8px 0">3</div><button id="capsCaptureButton" type="button" style="width:100%;border:0;border-radius:7px;background:#d9b66b;color:#101827;padding:11px 10px;font-weight:800;font-size:11px;letter-spacing:.6px;cursor:pointer">CAPTURAR MUESTRA · 1.2 s</button><div id="capsCaptureStatus" role="status" aria-live="polite" style="min-height:18px;margin-top:8px;color:#b8c6d5;font-size:11px">Se guardará la imagen completa del espectro visible entre 0 y 1,2 segundos, sin análisis ni modificaciones.</div><div id="capsReview" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)"><div style="font-size:11px;font-weight:700;color:#f4f6fa;margin-bottom:6px">REVISA TU PRONUNCIACIÓN</div><div style="font-size:9px;color:#aab7c8;letter-spacing:1px;margin:0 0 3px">AUDIO ORIGINAL DE LA CAPTURA</div><audio id="capsPreviewAudio" controls preload="metadata" style="display:none"></audio><audio id="capsProcessedPreviewAudio" controls preload="metadata" aria-label="Audio de la muestra delimitada" style="width:100%;height:34px;margin-bottom:9px"></audio><img id="capsProcessedSpectrogramPreview" alt="Imagen completa del espectro capturada directamente (0 a 1,2 segundos)" style="display:block;width:100%;height:auto;max-height:120px;object-fit:contain;margin:0 0 9px;border-radius:6px;background:#07111e"><div id="capsSegmentControls" style="display:none;margin:0 0 9px;padding:8px;border-radius:7px;background:rgba(255,255,255,.05);font-size:10px"><strong>DELIMITACIÓN DEL SEGMENTO VOCAL</strong><div style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label>Inicio <input id="capsSegmentStart" type="range" min="0" max="1180" step="1" value="0" style="width:100%"></label><label>Fin <input id="capsSegmentEnd" type="range" min="20" max="1200" step="1" value="1200" style="width:100%"></label></div><div id="capsSegmentValue" style="color:#f4d38a;margin-top:4px">0–1200 ms · intervalo sugerido por actividad vocal; ajustable</div></div><div id="capsQuality" role="status" style="display:none;margin:0 0 9px;padding:8px;border-radius:7px;background:rgba(255,255,255,.06);font-size:10px;color:#cbd5e1">Comprobando calidad acústica…</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="capsTryAgain" type="button" style="border:1px solid #d9b66b;border-radius:7px;background:transparent;color:#f4d38a;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">TRY AGAIN</button><button id="capsCancel" type="button" style="border:1px solid rgba(255,255,255,.3);border-radius:7px;background:rgba(255,255,255,.08);color:#e2e8f0;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">CANCELAR</button><button id="capsSend" type="button" style="border:0;border-radius:7px;background:#4ca879;color:#071b13;padding:10px 4px;font-weight:800;font-size:10px;cursor:pointer">ENVIAR A CAPS</button></div></div>';
   document.body.appendChild(panel);
 
   const PHONEMES = {
@@ -304,11 +304,11 @@
       processedPreviewAudio.src = processedPreviewUrl;
       processedSpectrogramUrl = URL.createObjectURL(pendingCapture.processedImageBlob);
       processedSpectrogramPreview.src = processedSpectrogramUrl;
-      sendButton.disabled = pendingCapture.quality.status === "repeat";
-      sendButton.textContent = pendingCapture.quality.status === "repeat" ? "REPETIR MUESTRA" : "ENVIAR A CAPS";
+      sendButton.disabled = false;
+      sendButton.textContent = "ENVIAR A CAPS";
       showReview(true);
       setBusy(false, "CAPTURAR MUESTRA · 1.2 s");
-      setStatus("Muestra delimitada lista. Escucha el audio y revisa su espectrograma antes de enviarla a CAPS.");
+      setStatus("Imagen completa del espectro capturada directamente (0–1,2 s). No se analizó ni modificó.");
     } catch (error) {
       pendingCapture = null;
       showReview(false);
@@ -453,33 +453,37 @@
         if (frameObserverActive) window.requestAnimationFrame(observeAnalysisFrame);
       };
       window.requestAnimationFrame(observeAnalysisFrame);
-      setStatus("Grabando voz durante 1,2 segundos; el espectrograma se calculará desde el audio delimitado…");
-      await new Promise((resolve, reject) => window.setTimeout(() => {
-        frameObserverActive = false;
-        spec.stopRender();
-        try { recorder.stop(); resolve(); } catch (error) { reject(error); }
-      }, 1200));
+      setStatus("Grabando el espectro visible completo durante 1,2 segundos…");
+      frameObserverActive = false;
+      if (!canvas) throw new Error("No se encontró el espectrograma visible para capturar.");
+      await new Promise(resolve => window.setTimeout(resolve, 1200));
+      const spectrogramBlob = await new Promise((resolve, reject) => {
+        try { canvas.toBlob(blob => blob?.size ? resolve(blob) : reject(new Error("No se pudo guardar la imagen del espectrograma.")), "image/png"); }
+        catch (error) { reject(error); }
+      });
+      spec.stopRender();
+      try { recorder.stop(); } catch (_) {}
       const audioBlob = await audioReady;
-      if (!window.CAPSAudioCleaner?.processAudio) throw new Error("El depurador acústico no está disponible. Actualiza el laboratorio e inténtalo nuevamente.");
-      const cleaned = await window.CAPSAudioCleaner.processAudio(audioBlob, { fftSize: spec.analyserView?.analyser?.fftSize ?? 2048, minimumFrequencyHz: spec.freqStart ?? 20, maximumFrequencyHz: spec.freqEnd ?? 20000 });
-      const canvas = document.getElementById("spectrogram");
       const analyser = spec.analyserView?.analyser;
-      const sortedIntervals = frameIntervalsMs.filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
-      const medianFrameIntervalMs = sortedIntervals.length
-        ? sortedIntervals[Math.floor(sortedIntervals.length / 2)]
-        : null;
       const sampleRateHz = spec.player.context?.sampleRate ?? null;
-      const estimatedHopLengthSamples = sampleRateHz && medianFrameIntervalMs
-        ? Math.round(sampleRateHz * medianFrameIntervalMs / 1000)
-        : null;
+      const imageMetadata = {
+        captureMode: "direct_canvas_snapshot",
+        captureStartMs: 0,
+        captureEndMs: 1200,
+        captureDurationMs: 1200,
+        widthPx: canvas.width,
+        heightPx: canvas.height,
+        imageFormat: "image/png",
+        imageProcessing: "none"
+      };
       return {
         captureId: createCaptureId(),
-        durationMs: cleaned.metadata.durationMs,
+        durationMs: 1200,
         audioBlob,
-        processedAudioBlob: cleaned.processedAudio,
-        processedImageBlob: cleaned.processedSpectrogram,
-        quality: cleaned.quality,
-        processingMetadata: cleaned.metadata,
+        processedAudioBlob: audioBlob,
+        processedImageBlob: spectrogramBlob,
+        quality: { status: "accepted" },
+        processingMetadata: { durationMs: 1200, spectrogram: imageMetadata, imageProcessing: "none" },
         category: selectedCategory,
         phoneme: selectedPhoneme,
         capturedAt,
@@ -528,7 +532,7 @@
     form.append("captured_at", pendingCapture.capturedAt);
     form.append("technical_metadata", JSON.stringify(pendingCapture.technicalMetadata));
     form.append("audio", pendingCapture.audioBlob, "voice-original");
-    form.append("selected_audio", pendingCapture.processedAudioBlob, "voice-segment.wav");
+    form.append("selected_audio", pendingCapture.audioBlob, "voice-original.wav");
     form.append("spectrogram", pendingCapture.processedImageBlob, "spectrogram.png");
     form.append("processing_metadata", JSON.stringify(pendingCapture.processingMetadata));
     const response = await fetch(RELAY_URL, {
@@ -597,7 +601,7 @@
       setBusy(false, "CAPTURAR MUESTRA · 1.2 s");
       setStatus(error?.message || "No se pudo confirmar el envío. Conservamos la muestra para que puedas intentarlo nuevamente.", true);
     } finally {
-      sendButton.disabled = pendingCapture?.quality?.status === "repeat";
+      sendButton.disabled = false;
       tryAgainButton.disabled = false;
       cancelButton.disabled = false;
       sendButton.textContent = "ENVIAR A CAPS";
