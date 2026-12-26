@@ -65,6 +65,89 @@ Deno.serve(async (req: Request) => {
       return row;
     }
 
+
+    /* Lectura limitada por identidad de portal: el token JWT se valida
+       en Supabase Auth y el código nunca se acepta desde el cuerpo. */
+    if (action === "student_list" || action === "parent_list") {
+      const { data: authData, error: authError } = await lookup.auth.getUser(token);
+      if (authError || !authData?.user) return json({ error: "Sesión de portal inválida o vencida." }, 401);
+      const role = String(authData.user.app_metadata?.role || "");
+      const portalCode = String(authData.user.app_metadata?.portal_code || "").trim().toUpperCase();
+      if (!portalCode || (action === "student_list" && role !== "student") ||
+          (action === "parent_list" && role !== "parent")) {
+        return json({ error: "No tienes autorización para consultar estos cobros." }, 403);
+      }
+
+      let allowedCodes: string[] = [];
+      if (role === "student") {
+        allowedCodes = [portalCode];
+      } else {
+        const { data: stateRow, error: stateError } = await lookup.from("app_state")
+          .select("data").eq("id", "main").single();
+        if (stateError || !stateRow?.data) throw stateError || new Error("No se pudo verificar la relación familiar.");
+        const root = typeof stateRow.data === "string" ? JSON.parse(stateRow.data) : stateRow.data;
+        const parent = root?.padres?.[portalCode];
+        if (!parent || !Array.isArray(parent.hijos)) return json({ error: "La cuenta familiar no tiene alumnos vinculados." }, 403);
+        allowedCodes = [...new Set(parent.hijos.map((x: unknown) => String(x || "").trim().toUpperCase()).filter(Boolean))];
+      }
+      if (!allowedCodes.length) return json({ byStudent: {}, byGroup: {}, loaded_at: new Date().toISOString() });
+
+      const { data: records, error: recordsError } = await lookup.from("finance_cobros")
+        .select("legacy_source,legacy_key,legacy_row_id,student_code,raw_data,mes")
+        .in("student_code", allowedCodes)
+        .order("legacy_source").order("legacy_key").order("legacy_row_id");
+      if (recordsError) throw recordsError;
+
+      const byStudent: Record<string, { rows: any[] }> = {};
+      const priorities = new Map<string, number>();
+      for (const code of allowedCodes) byStudent[code] = { rows: [] };
+      for (const item of records || []) {
+        const rawRow = item.legacy_source === "byStudent" ? item.raw_data : item.raw_data?.row;
+        if (!rawRow || typeof rawRow !== "object") continue;
+        const listedCodes = Array.isArray(rawRow.studentCodes) ? rawRow.studentCodes.map((x: unknown) => String(x).toUpperCase()) : [];
+        const targetCodes = allowedCodes.filter(code =>
+          code === String(item.student_code || "").toUpperCase() ||
+          code === String(item.legacy_key || "").toUpperCase() ||
+          listedCodes.includes(code)
+        );
+        for (const code of targetCodes) {
+          const row = { ...rawRow, mes: rawRow.mes || item.mes || null, studentCodes: [code] };
+          await attachPrivateFiles(row);
+          const key = String(row.id || item.legacy_row_id);
+          const bucketRows = byStudent[code].rows;
+          const oldIndex = bucketRows.findIndex((x: any) => String(x.id || "") === key);
+          const priority = item.legacy_source === "byStudent" ? 2 : 1;
+          if (oldIndex < 0) {
+            bucketRows.push(row);
+            priorities.set(code + ":" + key, priority);
+          } else if (priority > (priorities.get(code + ":" + key) || 0)) {
+            bucketRows[oldIndex] = row;
+            priorities.set(code + ":" + key, priority);
+          }
+        }
+      }
+      for (const value of Object.values(byStudent)) value.rows.sort((a, b) => String(a.mes || "").localeCompare(String(b.mes || "")));
+      return json({ byStudent, byGroup: {}, loaded_at: new Date().toISOString() });
+    }
+
+    if (token.length < 40 || token.length > 200) return json({ error: "Sesión financiera inválida o vencida." }, 401);
+    const tokenHash = await digestHex(token);
+    const { data: session, error: sessionError } = await lookup.from("finance_access_sessions")
+      .select("id,expires_at,revoked_at,actor_label,actor_source")
+      .eq("token_hash", tokenHash).maybeSingle();
+    if (sessionError) throw sessionError;
+    if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
+      return json({ error: "Sesión inválida o vencida." }, 401);
+    }
+    await lookup.from("finance_access_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);
+
+    const actorLabel = String(session.actor_label || "Contabilidad y Finanzas (código compartido)").slice(0, 120);
+    const actorSource = String(session.actor_source || "shared_access_code").slice(0, 80);
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "x-finance-actor-label": actorLabel, "x-finance-actor-source": actorSource } }
+    });
+
     if (action === "migrate_legacy_files") {
       const { data: records, error: recordsError } = await admin.from("finance_cobros")
         .select("id,legacy_source,legacy_key,legacy_row_id,raw_data")
@@ -177,87 +260,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    /* Lectura limitada por identidad de portal: el token JWT se valida
-       en Supabase Auth y el código nunca se acepta desde el cuerpo. */
-    if (action === "student_list" || action === "parent_list") {
-      const { data: authData, error: authError } = await lookup.auth.getUser(token);
-      if (authError || !authData?.user) return json({ error: "Sesión de portal inválida o vencida." }, 401);
-      const role = String(authData.user.app_metadata?.role || "");
-      const portalCode = String(authData.user.app_metadata?.portal_code || "").trim().toUpperCase();
-      if (!portalCode || (action === "student_list" && role !== "student") ||
-          (action === "parent_list" && role !== "parent")) {
-        return json({ error: "No tienes autorización para consultar estos cobros." }, 403);
-      }
-
-      let allowedCodes: string[] = [];
-      if (role === "student") {
-        allowedCodes = [portalCode];
-      } else {
-        const { data: stateRow, error: stateError } = await lookup.from("app_state")
-          .select("data").eq("id", "main").single();
-        if (stateError || !stateRow?.data) throw stateError || new Error("No se pudo verificar la relación familiar.");
-        const root = typeof stateRow.data === "string" ? JSON.parse(stateRow.data) : stateRow.data;
-        const parent = root?.padres?.[portalCode];
-        if (!parent || !Array.isArray(parent.hijos)) return json({ error: "La cuenta familiar no tiene alumnos vinculados." }, 403);
-        allowedCodes = [...new Set(parent.hijos.map((x: unknown) => String(x || "").trim().toUpperCase()).filter(Boolean))];
-      }
-      if (!allowedCodes.length) return json({ byStudent: {}, byGroup: {}, loaded_at: new Date().toISOString() });
-
-      const { data: records, error: recordsError } = await lookup.from("finance_cobros")
-        .select("legacy_source,legacy_key,legacy_row_id,student_code,raw_data,mes")
-        .in("student_code", allowedCodes)
-        .order("legacy_source").order("legacy_key").order("legacy_row_id");
-      if (recordsError) throw recordsError;
-
-      const byStudent: Record<string, { rows: any[] }> = {};
-      const priorities = new Map<string, number>();
-      for (const code of allowedCodes) byStudent[code] = { rows: [] };
-      for (const item of records || []) {
-        const rawRow = item.legacy_source === "byStudent" ? item.raw_data : item.raw_data?.row;
-        if (!rawRow || typeof rawRow !== "object") continue;
-        const listedCodes = Array.isArray(rawRow.studentCodes) ? rawRow.studentCodes.map((x: unknown) => String(x).toUpperCase()) : [];
-        const targetCodes = allowedCodes.filter(code =>
-          code === String(item.student_code || "").toUpperCase() ||
-          code === String(item.legacy_key || "").toUpperCase() ||
-          listedCodes.includes(code)
-        );
-        for (const code of targetCodes) {
-          const row = { ...rawRow, mes: rawRow.mes || item.mes || null, studentCodes: [code] };
-          await attachPrivateFiles(row);
-          const key = String(row.id || item.legacy_row_id);
-          const bucketRows = byStudent[code].rows;
-          const oldIndex = bucketRows.findIndex((x: any) => String(x.id || "") === key);
-          const priority = item.legacy_source === "byStudent" ? 2 : 1;
-          if (oldIndex < 0) {
-            bucketRows.push(row);
-            priorities.set(code + ":" + key, priority);
-          } else if (priority > (priorities.get(code + ":" + key) || 0)) {
-            bucketRows[oldIndex] = row;
-            priorities.set(code + ":" + key, priority);
-          }
-        }
-      }
-      for (const value of Object.values(byStudent)) value.rows.sort((a, b) => String(a.mes || "").localeCompare(String(b.mes || "")));
-      return json({ byStudent, byGroup: {}, loaded_at: new Date().toISOString() });
-    }
-
-    if (token.length < 40 || token.length > 200) return json({ error: "Sesión financiera inválida o vencida." }, 401);
-    const tokenHash = await digestHex(token);
-    const { data: session, error: sessionError } = await lookup.from("finance_access_sessions")
-      .select("id,expires_at,revoked_at,actor_label,actor_source")
-      .eq("token_hash", tokenHash).maybeSingle();
-    if (sessionError) throw sessionError;
-    if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
-      return json({ error: "Sesión inválida o vencida." }, 401);
-    }
-    await lookup.from("finance_access_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);
-
-    const actorLabel = String(session.actor_label || "Contabilidad y Finanzas (código compartido)").slice(0, 120);
-    const actorSource = String(session.actor_source || "shared_access_code").slice(0, 80);
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { "x-finance-actor-label": actorLabel, "x-finance-actor-source": actorSource } }
-    });
     if (action === "list") {
       const { data, error } = await admin.from("finance_cobros")
         .select("legacy_source,legacy_key,legacy_row_id,raw_data,mes")
