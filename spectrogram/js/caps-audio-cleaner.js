@@ -175,17 +175,18 @@
       const source = decoded.getChannelData(0);
       const mono = new Float32Array(source.length);
       mono.set(source);
-      const sourceDurationMs = decoded.duration * 1000;
-      const suggested = suggestVoiceSegment(mono, sampleRate);
+      const captureSamples = mono.subarray(0, Math.min(mono.length, Math.round(sampleRate * 1.2)));
+      const sourceDurationMs = captureSamples.length / sampleRate * 1000;
+      const suggested = suggestVoiceSegment(captureSamples, sampleRate);
       const hasManualStart = Number.isFinite(Number(settings.segmentStartMs));
       const hasManualEnd = Number.isFinite(Number(settings.segmentEndMs));
       const requestedStart = hasManualStart && hasManualEnd ? Number(settings.segmentStartMs) : suggested.startMs;
       const requestedEnd = hasManualStart && hasManualEnd ? Number(settings.segmentEndMs) : suggested.endMs;
       const startMs = clamp(requestedStart, 0, Math.max(0, sourceDurationMs - 20));
       const endMs = clamp(requestedEnd, startMs + 20, sourceDurationMs);
-      const startIndex = clamp(Math.floor(startMs * sampleRate / 1000), 0, Math.max(0, mono.length - 1));
-      const endIndex = clamp(Math.ceil(endMs * sampleRate / 1000), startIndex + 1, mono.length);
-      const selected = mono.slice(startIndex, endIndex);
+      const startIndex = clamp(Math.floor(startMs * sampleRate / 1000), 0, Math.max(0, captureSamples.length - 1));
+      const endIndex = clamp(Math.ceil(endMs * sampleRate / 1000), startIndex + 1, captureSamples.length);
+      const selected = captureSamples.slice(startIndex, endIndex);
       const actualStartMs = startIndex / sampleRate * 1000;
       const actualEndMs = endIndex / sampleRate * 1000;
       const durationMs = Math.round(selected.length / sampleRate * 1000);
@@ -214,6 +215,7 @@
           sampleRateHz: sampleRate,
           channelsOriginal: decoded.numberOfChannels,
           sourceDurationMs: Math.round(sourceDurationMs),
+          decodedAudioDurationMs: Math.round(decoded.duration * 1000),
           durationMs,
           suggestedSegment: {
             startMs: Math.round(suggested.startMs),
