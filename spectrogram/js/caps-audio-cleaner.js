@@ -200,8 +200,9 @@
       }
       const dc = removeDc(mono);
       const reduced = softNoiseReduction(dc.data, sampleRate);
-      const segmentStartMs = clamp(Number(settings.segmentStartMs) || 0, 0, decoded.duration * 1000);
-      const segmentEndMs = clamp(Number(settings.segmentEndMs) || decoded.duration * 1000, segmentStartMs + 20, decoded.duration * 1000);
+      const durationMs = decoded.duration * 1000;
+      const segmentStartMs = clamp(Number(settings.segmentStartMs) || 0, 0, Math.max(0, durationMs - 20));
+      const segmentEndMs = clamp(Number(settings.segmentEndMs) || durationMs, segmentStartMs + 20, durationMs);
       const quality = qualityReport(dc.data, sampleRate, reduced.noiseFloor, segmentStartMs, segmentEndMs);
       const processedAudio = wavBlob(reduced.data, sampleRate);
       const minFreq = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
