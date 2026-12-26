@@ -102,6 +102,7 @@ Deno.serve(async (req: Request) => {
                 throw new Error("URL pública fuera del bucket histórico autorizado");
               }
               oldPath = decodeURIComponent(parsed.pathname.slice(prefix.length));
+              oldPublicPaths.add(oldPath);
               const cached = reused.get(oldPath);
               if (cached) {
                 file.path = cached.path;
@@ -143,21 +144,12 @@ Deno.serve(async (req: Request) => {
           const { error: updateError } = await admin.from("finance_cobros").update({ raw_data: raw }).eq("id", item.id);
           if (updateError) failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}: no se pudo actualizar el registro`);
         }
-        for (const kind of ["voucher", "sunat"]) {
-          const file = row[kind];
-          if (file?.url && !String(file.url).startsWith("data:")) {
-            try {
-              const parsed = new URL(String(file.url));
-              const prefix = "/storage/v1/object/public/evidencias/";
-              if (parsed.hostname === "clkbwhyqpuiegwnpcntn.supabase.co" && parsed.pathname.startsWith(prefix)) {
-                oldPublicPaths.add(decodeURIComponent(parsed.pathname.slice(prefix.length)));
-              }
-            } catch (_) {}
-          }
-        }
       }
+      const { data: refreshedRecords, error: refreshedError } = await admin.from("finance_cobros")
+        .select("legacy_source,raw_data");
+      if (refreshedError) throw refreshedError;
       const remaining = new Set<string>();
-      for (const item of records || []) {
+      for (const item of refreshedRecords || []) {
         const raw = item.legacy_source === "byStudent" ? item.raw_data : item.raw_data?.row;
         for (const kind of ["voucher", "sunat"]) {
           const urlValue = raw?.[kind]?.url;
