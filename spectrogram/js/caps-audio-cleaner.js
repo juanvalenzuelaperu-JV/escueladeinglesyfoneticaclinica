@@ -128,8 +128,11 @@
       }
     }
   }
-  function spectrogramPng(data, sampleRate) {
-    const n = 1024, hop = 256, bins = n / 2;
+  function spectrogramPng(data, sampleRate, settings = {}) {
+    const n = Number.isInteger(settings.fftSize) && settings.fftSize >= 1024 && settings.fftSize <= 8192 ? settings.fftSize : 2048;
+    const hop = Math.floor(n / 4), bins = n / 2;
+    const minFrequency = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
+    const maxFrequency = clamp(Number(settings.maximumFrequencyHz) || 20000, minFrequency + 1, sampleRate / 2);
     const frames = Math.max(1, Math.ceil(Math.max(0, data.length - n) / hop) + 1);
     const canvas = document.createElement("canvas");
     canvas.width = frames; canvas.height = bins;
@@ -151,8 +154,6 @@
         magnitudes[b] = 20 * Math.log10(Math.max(1e-7, mag));
         dbValues.push(magnitudes[b]);
       }
-      const minFrequency = 20;
-      const maxFrequency = Math.min(20000, sampleRate / 2);
       for (let y = 0; y < bins; y++) {
         const position = 1 - y / Math.max(1, bins - 1);
         const frequency = minFrequency * Math.pow(maxFrequency / minFrequency, position);
@@ -176,7 +177,7 @@
     out.drawImage(canvas, 0, 0, output.width, output.height);
     return new Promise((resolve, reject) => output.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo generar el espectrograma procesado.")), "image/png"));
   }
-  async function processAudio(blob) {
+  async function processAudio(blob, settings = {}) {
     if (!(blob instanceof Blob) || !blob.size) throw new Error("No se recibió audio válido para depurar.");
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error("Este navegador no permite analizar audio.");
@@ -194,7 +195,10 @@
       const reduced = softNoiseReduction(dc.data, sampleRate);
       const quality = qualityReport(dc.data, sampleRate, reduced.noiseFloor);
       const processedAudio = wavBlob(reduced.data, sampleRate);
-      const processedSpectrogram = await spectrogramPng(reduced.data, sampleRate);
+      const minFreq = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
+      const maxFreq = clamp(Number(settings.maximumFrequencyHz) || 20000, minFreq + 1, sampleRate / 2);
+      const spectrogramSettings = { fftSize: settings.fftSize, minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq };
+      const processedSpectrogram = await spectrogramPng(reduced.data, sampleRate, spectrogramSettings);
       return {
         processedAudio, processedSpectrogram, quality,
         metadata: {
@@ -202,7 +206,7 @@
           version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
           durationMs: Math.round(decoded.duration * 1000), dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
           noiseReduction: { method: "conservative frame-level soft attenuation", maximumAttenuationDb: MAX_GATE_REDUCTION_DB, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
-          spectrogram: { method: "Hann-window STFT", fftSize: 1024, hopLengthSamples: 256, frequencyScale: "logarithmic", minimumFrequencyHz: 20, maximumFrequencyHz: Math.min(20000, sampleRate / 2), widthPx: 1200, heightPx: 512 },
+          spectrogram: { method: "Hann-window STFT", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
           quality
         }
       };
