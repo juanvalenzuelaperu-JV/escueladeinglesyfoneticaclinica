@@ -151,8 +151,13 @@
         magnitudes[b] = 20 * Math.log10(Math.max(1e-7, mag));
         dbValues.push(magnitudes[b]);
       }
+      const minFrequency = 20;
+      const maxFrequency = Math.min(20000, sampleRate / 2);
       for (let y = 0; y < bins; y++) {
-        const db = magnitudes[bins - 1 - y];
+        const position = 1 - y / Math.max(1, bins - 1);
+        const frequency = minFrequency * Math.pow(maxFrequency / minFrequency, position);
+        const bin = clamp(Math.round(frequency * n / sampleRate), 1, bins - 1);
+        const db = magnitudes[bin];
         const normalized = clamp((db + 90) / 75, 0, 1);
         const index = (y * frames + x) * 4;
         const shade = Math.round(255 * Math.pow(normalized, 0.78));
@@ -197,7 +202,7 @@
           version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
           durationMs: Math.round(decoded.duration * 1000), dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
           noiseReduction: { method: "conservative frame-level soft attenuation", maximumAttenuationDb: MAX_GATE_REDUCTION_DB, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
-          spectrogram: { method: "Hann-window STFT", fftSize: 1024, hopLengthSamples: 256, frequencyScale: "linear", maximumFrequencyHz: sampleRate / 2, widthPx: 1200, heightPx: 512 },
+          spectrogram: { method: "Hann-window STFT", fftSize: 1024, hopLengthSamples: 256, frequencyScale: "logarithmic", minimumFrequencyHz: 20, maximumFrequencyHz: Math.min(20000, sampleRate / 2), widthPx: 1200, heightPx: 512 },
           quality
         }
       };
