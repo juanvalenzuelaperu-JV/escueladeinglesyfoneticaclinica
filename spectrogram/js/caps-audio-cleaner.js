@@ -29,7 +29,10 @@
       levels.push(rms(data, start, Math.min(data.length, start + frame)));
     }
     const noiseFloor = percentile(levels, 0.12);
+    const peakFrameLevel = Math.max(0, ...levels);
     const threshold = Math.max(0.0005, noiseFloor * 1.9);
+    const confidentNoiseFloor = peakFrameLevel > 0 && noiseFloor < peakFrameLevel * 0.18;
+    if (!confidentNoiseFloor) return { data: new Float32Array(data), noiseFloor, threshold, maxReductionDb: 0, applied: false };
     const maxReduction = Math.pow(10, -MAX_GATE_REDUCTION_DB / 20);
     const out = new Float32Array(data.length);
     let gain = 1;
@@ -45,7 +48,7 @@
         out[i] = data[i] * gain;
       }
     }
-    return { data: out, noiseFloor, threshold, maxReductionDb: MAX_GATE_REDUCTION_DB };
+    return { data: out, noiseFloor, threshold, maxReductionDb: MAX_GATE_REDUCTION_DB, applied: true };
   }
   function qualityReport(data, sampleRate, noiseFloor) {
     const frame = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000));
@@ -206,7 +209,7 @@
           engine: "CAPS synchronized acoustic and spectrographic cleaner",
           version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
           durationMs: Math.round(decoded.duration * 1000), dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
-          noiseReduction: { method: "conservative frame-level soft attenuation", maximumAttenuationDb: MAX_GATE_REDUCTION_DB, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
+          noiseReduction: { method: "conservative frame-level soft attenuation only when a distinct quiet noise floor is detected", applied: reduced.applied, maximumAttenuationDb: reduced.maxReductionDb, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
           spectrogram: { method: "Blackman-window STFT (matched to Web Audio AnalyserNode)", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
           quality,
           fidelity: { originalAudioPreserved: true, processedAudioIsSeparateCopy: true, maximumFrameAttenuationDb: MAX_GATE_REDUCTION_DB, arbitraryFrequencyBinRemoval: false }
