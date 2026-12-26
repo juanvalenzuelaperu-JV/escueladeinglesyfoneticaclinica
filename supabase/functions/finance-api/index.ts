@@ -151,21 +151,49 @@ Deno.serve(async (req: Request) => {
         .select("legacy_source,legacy_key,legacy_row_id,raw_data,mes")
         .order("legacy_source").order("legacy_key").order("legacy_row_id");
       if (error) throw error;
-      const byStudent: Record<string, { rows: unknown[] }> = {};
-      const byGroup: Record<string, { mes: string | null; rows: unknown[] }> = {};
+      const byStudent: Record<string, { rows: any[] }> = {};
+      const priorities = new Map<string, number>();
+      const addRow = async (code: string, raw: any, meta: any, priority: number) => {
+        if (!code || !raw || typeof raw !== "object") return;
+        if (!byStudent[code]) byStudent[code] = { rows: [] };
+        const row = await attachPrivateFiles({
+          ...raw,
+          mes: raw.mes || meta.mes || null,
+          __financeSource: meta.source,
+          __financeKey: meta.key,
+          __financeRowId: meta.rowId
+        });
+        const key = String(row.id || meta.rowId);
+        const bucketRows = byStudent[code].rows;
+        const oldIndex = bucketRows.findIndex((x: any) => String(x.id || "") === key);
+        const priorityKey = code + ":" + key;
+        if (oldIndex < 0) {
+          bucketRows.push(row);
+          priorities.set(priorityKey, priority);
+        } else if (priority > (priorities.get(priorityKey) || 0)) {
+          bucketRows[oldIndex] = row;
+          priorities.set(priorityKey, priority);
+        }
+      };
       for (const item of data || []) {
         if (item.legacy_source === "byStudent") {
-          if (!byStudent[item.legacy_key]) byStudent[item.legacy_key] = { rows: [] };
-          const row = await attachPrivateFiles({ ...item.raw_data, mes: item.raw_data?.mes || item.mes || null });
-          byStudent[item.legacy_key].rows.push(row);
+          await addRow(String(item.legacy_key), item.raw_data, {
+            source: item.legacy_source, key: item.legacy_key, rowId: item.legacy_row_id, mes: item.mes
+          }, 2);
         } else {
           const groupRecord = item.raw_data?.groupRecord || {};
-          if (!byGroup[item.legacy_key]) byGroup[item.legacy_key] = { mes: groupRecord.mes || item.mes || null, rows: [] };
-          const row = item.raw_data?.row ? await attachPrivateFiles({ ...item.raw_data.row, mes: item.raw_data.row.mes || groupRecord.mes || item.mes || null }) : null;
-          if (row && !byGroup[item.legacy_key].rows.some((x: any) => x?.id === row.id)) byGroup[item.legacy_key].rows.push(row);
+          const row = item.raw_data?.row;
+          const codes = Array.isArray(row?.studentCodes) ? row.studentCodes.map((x: unknown) => String(x).toUpperCase()) : [];
+          for (const code of codes) {
+            await addRow(code, row, {
+              source: item.legacy_source, key: item.legacy_key, rowId: item.legacy_row_id,
+              mes: row?.mes || groupRecord.mes || item.mes
+            }, 1);
+          }
         }
       }
-      return json({ byStudent, byGroup, loaded_at: new Date().toISOString() });
+      for (const value of Object.values(byStudent)) value.rows.sort((a, b) => String(a.mes || "").localeCompare(String(b.mes || "")));
+      return json({ byStudent, byGroup: {}, loaded_at: new Date().toISOString() });
     }
 
     if (action === "upsert") {
@@ -179,13 +207,30 @@ Deno.serve(async (req: Request) => {
       }
       if (row.mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(row.mes))) return json({ error: "Periodo inválido." }, 400);
       const cleanRow = { ...row };
+      delete cleanRow.__financeSource;
+      delete cleanRow.__financeKey;
+      delete cleanRow.__financeRowId;
+      let rawData: any = cleanRow;
+      if (source === "byGroup") {
+        const { data: oldRecord, error: oldError } = await admin.from("finance_cobros")
+          .select("raw_data").eq("legacy_source", source).eq("legacy_key", key)
+          .eq("legacy_row_id", rowId).maybeSingle();
+        if (oldError) throw oldError;
+        const groupRecord = oldRecord?.raw_data?.groupRecord || null;
+        if (groupRecord && Array.isArray(groupRecord.rows)) {
+          groupRecord.rows = groupRecord.rows.map((existing: any) =>
+            String(existing?.id || "") === rowId ? cleanRow : existing
+          );
+        }
+        rawData = { row: cleanRow, groupRecord };
+      }
       const payload: Record<string, unknown> = {
         legacy_source: source, legacy_key: key, legacy_row_id: rowId,
         student_code: Array.isArray(cleanRow.studentCodes) ? String(cleanRow.studentCodes[0] || "") || null : (source === "byStudent" ? key : null),
         group_id: source === "byGroup" ? key : null,
         mes: cleanRow.mes || null, tipo: cleanRow.tipo || null, concepto: cleanRow.concepto || null,
         monto: Number.isFinite(Number(cleanRow.monto)) ? Number(cleanRow.monto) : null,
-        estado: cleanRow.estado || null, raw_data: cleanRow
+        estado: cleanRow.estado || null, raw_data: rawData
       };
       const { error } = await admin.from("finance_cobros").upsert(payload, { onConflict: "legacy_source,legacy_key,legacy_row_id" });
       if (error) throw error;
