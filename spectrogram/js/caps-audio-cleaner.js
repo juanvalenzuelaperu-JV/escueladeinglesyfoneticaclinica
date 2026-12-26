@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
   const FRAME_MS = 20;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const percentile = (values, p) => {
@@ -114,10 +114,24 @@
         const db = magnitudes[bin];
         const normalized = clamp((db + 90) / 75, 0, 1);
         const index = (y * frames + x) * 4;
-        const shade = Math.round(255 * Math.pow(normalized, 0.78));
-        pixels.data[index] = shade;
-        pixels.data[index + 1] = Math.round(shade * 0.92);
-        pixels.data[index + 2] = Math.round(shade * 0.72);
+        // Reproduce the original CAPS 3D sonogram's HSV spectral palette.
+        // The original renderer maps signal magnitude to hue instead of
+        // converting the spectrum to a monochrome/sepia intensity image.
+        const hue = (360 - normalized * 360 + 360) % 360;
+        const chroma = normalized;
+        const hueSector = hue / 60;
+        const x = chroma * (1 - Math.abs((hueSector % 2) - 1));
+        let red = 0, green = 0, blue = 0;
+        if (hueSector < 1) { red = chroma; green = x; }
+        else if (hueSector < 2) { red = x; green = chroma; }
+        else if (hueSector < 3) { green = chroma; blue = x; }
+        else if (hueSector < 4) { green = x; blue = chroma; }
+        else if (hueSector < 5) { red = x; blue = chroma; }
+        else { red = chroma; blue = x; }
+        const indexScale = 255;
+        pixels.data[index] = Math.round(red * indexScale);
+        pixels.data[index + 1] = Math.round(green * indexScale);
+        pixels.data[index + 2] = Math.round(blue * indexScale);
         pixels.data[index + 3] = 255;
       }
     }
