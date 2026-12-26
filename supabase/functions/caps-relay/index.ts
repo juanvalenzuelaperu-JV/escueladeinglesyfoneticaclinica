@@ -146,6 +146,10 @@ Deno.serve(async (req: Request) => {
     const quality = processing?.quality as Record<string, unknown> | undefined;
     if (!processing || typeof processing !== "object" || Array.isArray(processing) || !quality || !["accepted","recoverable","repeat"].includes(String(quality.status))) return json({ error: "Falta un informe válido de depuración acústica." }, 400, origin);
     if (quality.status === "repeat") return json({ error: "La muestra no superó el control de calidad. Debe repetirse antes de enviarse." }, 422, origin);
+    const selectedSegment = processing.selectedSegment as Record<string, unknown> | undefined;
+    const signalTreatment = processing.signalTreatment as Record<string, unknown> | undefined;
+    if (!selectedSegment || Number(selectedSegment.durationMs) !== durationMs || selectedSegment.fullTimelinePreserved !== false) return json({ error: "El intervalo vocal seleccionado no coincide con la duración enviada." }, 400, origin);
+    if (!signalTreatment || signalTreatment.temporalTrimOnly !== true || signalTreatment.dcOffsetRemoved !== false || signalTreatment.noiseReductionApplied !== false || signalTreatment.filteringApplied !== false) return json({ error: "La muestra debe conservar la señal acústica sin filtros ni modificaciones." }, 400, origin);
     const captureTimestamp = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt).toISOString() : new Date().toISOString();
     if (!(audio instanceof File) || !(image instanceof File)) return json({ error: "Se necesita el audio delimitado y su espectrograma correspondiente." }, 400, origin);
     if (audio.size < 1 || audio.size > MAX_FILE_SIZE) return json({ error: "El audio debe pesar como máximo 2 MB." }, 413, origin);
