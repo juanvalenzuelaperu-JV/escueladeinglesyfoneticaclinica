@@ -139,7 +139,7 @@
     const output = document.createElement("canvas");
     output.width = 1200; output.height = 512;
     const out = output.getContext("2d");
-    out.fillStyle = "#07111e"; out.fillRect(0, 0, output.width, output.height);
+    out.fillStyle = "#141414"; out.fillRect(0, 0, output.width, output.height);
     out.imageSmoothingEnabled = true;
     out.drawImage(canvas, 0, 0, output.width, output.height);
     return new Promise((resolve, reject) => output.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo generar el espectrograma procesado.")), "image/png"));
