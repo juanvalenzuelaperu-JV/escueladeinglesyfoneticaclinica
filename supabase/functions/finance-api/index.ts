@@ -65,6 +65,126 @@ Deno.serve(async (req: Request) => {
       return row;
     }
 
+    if (action === "migrate_legacy_files") {
+      const { data: records, error: recordsError } = await admin.from("finance_cobros")
+        .select("id,legacy_source,legacy_key,legacy_row_id,raw_data")
+        .order("legacy_source").order("legacy_key").order("legacy_row_id");
+      if (recordsError) throw recordsError;
+      const reused = new Map<string, { path: string; mime: string; name: string }>();
+      const oldPublicPaths = new Set<string>();
+      const failures: string[] = [];
+      let migrated = 0, alreadyPrivate = 0, legacyBase64 = 0;
+      for (const item of records || []) {
+        const raw = JSON.parse(JSON.stringify(item.raw_data || {}));
+        const row = item.legacy_source === "byStudent" ? raw : raw?.row;
+        if (!row || typeof row !== "object") continue;
+        let changed = false;
+        for (const kind of ["voucher", "sunat"]) {
+          const file = row[kind];
+          if (!file || typeof file !== "object") continue;
+          if (file.path && !file.url) { alreadyPrivate++; continue; }
+          if (!file.url || file.path) continue;
+          const originalUrl = String(file.url);
+          let bytes: Uint8Array;
+          let mime = String(file.mime || "");
+          let oldPath = "";
+          try {
+            if (originalUrl.startsWith("data:")) {
+              const match = originalUrl.match(/^data:([^;,]+);base64,/i);
+              if (!match) throw new Error("data URI no compatible");
+              mime = mime || match[1];
+              bytes = decodeBase64(originalUrl);
+              legacyBase64++;
+            } else {
+              const parsed = new URL(originalUrl);
+              const prefix = "/storage/v1/object/public/evidencias/";
+              if (parsed.hostname !== "clkbwhyqpuiegwnpcntn.supabase.co" || !parsed.pathname.startsWith(prefix)) {
+                throw new Error("URL pública fuera del bucket histórico autorizado");
+              }
+              oldPath = decodeURIComponent(parsed.pathname.slice(prefix.length));
+              const cached = reused.get(oldPath);
+              if (cached) {
+                file.path = cached.path;
+                file.mime = cached.mime;
+                delete file.url;
+                changed = true;
+                migrated++;
+                continue;
+              }
+              const { data: blob, error: downloadError } = await admin.storage.from("evidencias").download(oldPath);
+              if (downloadError || !blob) throw downloadError || new Error("No se pudo descargar el archivo histórico");
+              mime = mime || blob.type || "application/octet-stream";
+              bytes = new Uint8Array(await blob.arrayBuffer());
+            }
+            if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("archivo vacío o superior a 10 MB");
+            const name = String(file.name || "comprobante");
+            const ext = fileExt(mime, name);
+            if (!ext) throw new Error("tipo de archivo no admitido");
+            const newPath = `cobros/${safeSegment(item.legacy_key)}/${safeSegment(item.legacy_row_id)}/${crypto.randomUUID()}.${ext}`;
+            const { error: uploadError } = await admin.storage.from(bucket).upload(newPath, bytes, {
+              contentType: mime, upsert: false, cacheControl: "0"
+            });
+            if (uploadError) throw uploadError;
+            const privateFile = { path: newPath, name: name.slice(0, 180), mime, at: file.at || new Date().toISOString() };
+            if (oldPath) reused.set(oldPath, { path: newPath, mime, name });
+            row[kind] = privateFile;
+            changed = true;
+            migrated++;
+          } catch (error) {
+            failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}/${kind}: ${error instanceof Error ? error.message : "error"}`);
+          }
+        }
+        if (changed) {
+          if (item.legacy_source === "byGroup" && raw.groupRecord && Array.isArray(raw.groupRecord.rows)) {
+            raw.groupRecord.rows = raw.groupRecord.rows.map((oldRow: any) =>
+              String(oldRow?.id || "") === String(row.id || "") ? { ...oldRow, voucher: row.voucher || null, sunat: row.sunat || null } : oldRow
+            );
+          }
+          const { error: updateError } = await admin.from("finance_cobros").update({ raw_data: raw }).eq("id", item.id);
+          if (updateError) failures.push(`${item.legacy_source}/${item.legacy_key}/${item.legacy_row_id}: no se pudo actualizar el registro`);
+        }
+        for (const kind of ["voucher", "sunat"]) {
+          const file = row[kind];
+          if (file?.url && !String(file.url).startsWith("data:")) {
+            try {
+              const parsed = new URL(String(file.url));
+              const prefix = "/storage/v1/object/public/evidencias/";
+              if (parsed.hostname === "clkbwhyqpuiegwnpcntn.supabase.co" && parsed.pathname.startsWith(prefix)) {
+                oldPublicPaths.add(decodeURIComponent(parsed.pathname.slice(prefix.length)));
+              }
+            } catch (_) {}
+          }
+        }
+      }
+      const remaining = new Set<string>();
+      for (const item of records || []) {
+        const raw = item.legacy_source === "byStudent" ? item.raw_data : item.raw_data?.row;
+        for (const kind of ["voucher", "sunat"]) {
+          const urlValue = raw?.[kind]?.url;
+          if (!urlValue || String(urlValue).startsWith("data:")) continue;
+          try {
+            const parsed = new URL(String(urlValue));
+            const prefix = "/storage/v1/object/public/evidencias/";
+            if (parsed.hostname === "clkbwhyqpuiegwnpcntn.supabase.co" && parsed.pathname.startsWith(prefix)) remaining.add(decodeURIComponent(parsed.pathname.slice(prefix.length)));
+          } catch (_) {}
+        }
+      }
+      const removedPublic: string[] = [];
+      for (const oldPath of oldPublicPaths) {
+        if (remaining.has(oldPath)) continue;
+        const { error: removeError } = await admin.storage.from("evidencias").remove([oldPath]);
+        if (!removeError) removedPublic.push(oldPath);
+        else failures.push("No se pudo retirar una copia pública antigua: " + oldPath);
+      }
+      return json({
+        ok: failures.length === 0,
+        migrated, alreadyPrivate, legacyBase64,
+        publicCopiesRemoved: removedPublic.length,
+        remainingPublicCopies: remaining.size,
+        failures
+      });
+    }
+
     /* Lectura limitada por identidad de portal: el token JWT se valida
        en Supabase Auth y el código nunca se acepta desde el cuerpo. */
     if (action === "student_list" || action === "parent_list") {
