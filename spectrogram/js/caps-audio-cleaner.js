@@ -184,43 +184,126 @@
     out.drawImage(canvas, 0, 0, output.width, output.height);
     return new Promise((resolve, reject) => output.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo generar el espectrograma procesado.")), "image/png"));
   }
+  function wavFloat32Blob(data, sampleRate) {
+    const buffer = new ArrayBuffer(44 + data.length * 4);
+    const view = new DataView(buffer);
+    const write = (offset, value) => {
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    write(0, "RIFF"); view.setUint32(4, 36 + data.length * 4, true); write(8, "WAVE");
+    write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 3, true);
+    view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 32, true);
+    write(36, "data"); view.setUint32(40, data.length * 4, true);
+    for (let i = 0; i < data.length; i++) view.setFloat32(44 + i * 4, data[i], true);
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+  function suggestVoiceSegment(data, sampleRate) {
+    const frame = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000));
+    const levels = [];
+    for (let start = 0; start < data.length; start += frame) {
+      levels.push(rms(data, start, Math.min(data.length, start + frame)));
+    }
+    const peak = Math.max(0, ...levels);
+    const floor = percentile(levels, 0.12);
+    const threshold = Math.max(0.0025, floor * 2.2, peak * 0.06);
+    const active = [];
+    levels.forEach((level, index) => { if (level >= threshold) active.push(index); });
+    if (!active.length) return { startMs: 0, endMs: data.length / sampleRate * 1000, detected: false, thresholdRms: threshold };
+    const durationMs = data.length / sampleRate * 1000;
+    const startMs = clamp(active[0] * frame / sampleRate * 1000 - 35, 0, durationMs);
+    const endMs = clamp((active[active.length - 1] + 1) * frame / sampleRate * 1000 + 50, 0, durationMs);
+    if (endMs - startMs < 60) return { startMs: 0, endMs: durationMs, detected: false, thresholdRms: threshold };
+    return { startMs, endMs, detected: true, thresholdRms: threshold };
+  }
   async function processAudio(blob, settings = {}) {
-    // Recorder and cleaner run in different iframe realms; instanceof Blob is not cross-realm safe.
+    // The capture is not filtered or denoised. Only the selected time interval is retained.
     const isBlobLike = blob && typeof blob === "object" && Number.isFinite(Number(blob.size)) && Number(blob.size) > 0 && typeof blob.arrayBuffer === "function";
-    if (!isBlobLike) throw new Error("No se recibió audio válido para depurar.");
+    if (!isBlobLike) throw new Error("No se recibió audio válido para delimitar.");
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error("Este navegador no permite analizar audio.");
     const context = new AudioContextClass();
     try {
       const decoded = await context.decodeAudioData(await blob.arrayBuffer());
       const sampleRate = decoded.sampleRate;
-      const length = decoded.length;
-      const mono = new Float32Array(length);
-      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
-        const source = decoded.getChannelData(channel);
-        for (let i = 0; i < length; i++) mono[i] += source[i] / decoded.numberOfChannels;
+      const source = decoded.getChannelData(0);
+      const mono = new Float32Array(source.length);
+      mono.set(source);
+      const sourceDurationMs = decoded.duration * 1000;
+      const suggested = suggestVoiceSegment(mono, sampleRate);
+      const hasManualStart = Number.isFinite(Number(settings.segmentStartMs));
+      const hasManualEnd = Number.isFinite(Number(settings.segmentEndMs));
+      const requestedStart = hasManualStart && hasManualEnd ? Number(settings.segmentStartMs) : suggested.startMs;
+      const requestedEnd = hasManualStart && hasManualEnd ? Number(settings.segmentEndMs) : suggested.endMs;
+      const startMs = clamp(requestedStart, 0, Math.max(0, sourceDurationMs - 20));
+      const endMs = clamp(requestedEnd, startMs + 20, sourceDurationMs);
+      const startIndex = clamp(Math.floor(startMs * sampleRate / 1000), 0, Math.max(0, mono.length - 1));
+      const endIndex = clamp(Math.ceil(endMs * sampleRate / 1000), startIndex + 1, mono.length);
+      const selected = mono.slice(startIndex, endIndex);
+      const actualStartMs = startIndex / sampleRate * 1000;
+      const actualEndMs = endIndex / sampleRate * 1000;
+      const durationMs = Math.round(selected.length / sampleRate * 1000);
+      const levels = [];
+      const frame = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000));
+      for (let start = 0; start < selected.length; start += frame) {
+        levels.push(rms(selected, start, Math.min(selected.length, start + frame)));
       }
-      const dc = removeDc(mono);
-      const reduced = softNoiseReduction(dc.data, sampleRate);
-      const durationMs = decoded.duration * 1000;
-      const segmentStartMs = clamp(Number(settings.segmentStartMs) || 0, 0, Math.max(0, durationMs - 20));
-      const segmentEndMs = clamp(Number(settings.segmentEndMs) || durationMs, segmentStartMs + 20, durationMs);
-      const quality = qualityReport(dc.data, sampleRate, reduced.noiseFloor, segmentStartMs, segmentEndMs);
-      const processedAudio = wavBlob(reduced.data, sampleRate);
+      const noiseFloor = percentile(levels, 0.12);
+      const quality = qualityReport(selected, sampleRate, noiseFloor, 0, durationMs);
+      const selectedAudio = wavFloat32Blob(selected, sampleRate);
       const minFreq = clamp(Number(settings.minimumFrequencyHz) || 20, 10, sampleRate / 4);
       const maxFreq = clamp(Number(settings.maximumFrequencyHz) || 20000, minFreq + 1, sampleRate / 2);
       const spectrogramSettings = { fftSize: settings.fftSize, minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq };
-      const processedSpectrogram = await spectrogramPng(reduced.data, sampleRate, spectrogramSettings);
+      const selectedSpectrogram = await spectrogramPng(selected, sampleRate, spectrogramSettings);
       return {
-        processedAudio, processedSpectrogram, quality,
+        processedAudio: selectedAudio,
+        processedSpectrogram: selectedSpectrogram,
+        quality,
         metadata: {
-          engine: "CAPS synchronized acoustic and spectrographic cleaner",
-          version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
-          durationMs: Math.round(decoded.duration * 1000), selectedSegment: { startMs: segmentStartMs, endMs: segmentEndMs, durationMs: segmentEndMs - segmentStartMs, fullTimelinePreserved: true }, dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
-          noiseReduction: { method: "conservative frame-level soft attenuation only when a distinct quiet noise floor is detected", applied: reduced.applied, maximumAttenuationDb: reduced.maxReductionDb, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
-          spectrogram: { method: "Blackman-window STFT (matched to Web Audio AnalyserNode)", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
+          engine: "CAPS voice-segment selector",
+          version: VERSION,
+          sampleRateHz: sampleRate,
+          channelsOriginal: decoded.numberOfChannels,
+          sourceDurationMs: Math.round(sourceDurationMs),
+          durationMs,
+          suggestedSegment: {
+            startMs: Math.round(suggested.startMs),
+            endMs: Math.round(suggested.endMs),
+            detected: suggested.detected
+          },
+          selectedSegment: {
+            startMs: Math.round(actualStartMs),
+            endMs: Math.round(actualEndMs),
+            durationMs,
+            fullTimelinePreserved: false
+          },
+          signalTreatment: {
+            temporalTrimOnly: true,
+            dcOffsetRemoved: false,
+            noiseReductionApplied: false,
+            filteringApplied: false,
+            frequencyBinsRemoved: false,
+            sourceAudioStoredSeparately: false
+          },
+          spectrogram: {
+            method: "Blackman-window STFT of the selected, unfiltered voice segment",
+            fftSize: spectrogramSettings.fftSize || 2048,
+            hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4),
+            frequencyScale: "logarithmic",
+            minimumFrequencyHz: minFreq,
+            maximumFrequencyHz: maxFreq,
+            widthPx: 1200,
+            heightPx: 512
+          },
           quality,
-          fidelity: { originalAudioPreserved: true, processedAudioIsSeparateCopy: true, maximumFrameAttenuationDb: reduced.maxReductionDb, noiseReductionApplied: reduced.applied, arbitraryFrequencyBinRemoval: false }
+          fidelity: {
+            voiceSignalFiltered: false,
+            dcOffsetRemoved: false,
+            noiseReductionApplied: false,
+            arbitraryFrequencyBinRemoval: false,
+            temporalTrimOnly: true,
+            unselectedCaptureDiscarded: true
+          }
         }
       };
     } finally {
