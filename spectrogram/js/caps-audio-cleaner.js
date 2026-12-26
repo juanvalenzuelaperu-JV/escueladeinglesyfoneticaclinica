@@ -177,6 +177,7 @@
       mono.set(source);
       const captureSamples = mono.subarray(0, Math.min(mono.length, Math.round(sampleRate * 1.2)));
       const sourceDurationMs = captureSamples.length / sampleRate * 1000;
+      if (captureSamples.length < Math.round(sampleRate * 0.02)) throw new Error("La grabación duró menos de 20 ms. Repite la captura.");
       const suggested = suggestVoiceSegment(captureSamples, sampleRate);
       const hasManualStart = Number.isFinite(Number(settings.segmentStartMs));
       const hasManualEnd = Number.isFinite(Number(settings.segmentEndMs));
