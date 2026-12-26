@@ -145,7 +145,8 @@
       const start = x * hop;
       for (let i = 0; i < n; i++) {
         const sample = start + i < data.length ? data[start + i] : 0;
-        real[i] = sample * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+        const phase = 2 * Math.PI * i / (n - 1);
+        real[i] = sample * (0.42 - 0.5 * Math.cos(phase) + 0.08 * Math.cos(2 * phase));
         imag[i] = 0;
       }
       fft(real, imag);
@@ -206,8 +207,9 @@
           version: VERSION, sampleRateHz: sampleRate, channelsOriginal: decoded.numberOfChannels,
           durationMs: Math.round(decoded.duration * 1000), dcOffsetRemoved: Number(dc.dcOffset.toFixed(7)),
           noiseReduction: { method: "conservative frame-level soft attenuation", maximumAttenuationDb: MAX_GATE_REDUCTION_DB, frameMs: FRAME_MS, estimatedNoiseFloorRms: Number(reduced.noiseFloor.toFixed(6)), thresholdRms: Number(reduced.threshold.toFixed(6)) },
-          spectrogram: { method: "Hann-window STFT", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
-          quality
+          spectrogram: { method: "Blackman-window STFT (matched to Web Audio AnalyserNode)", fftSize: spectrogramSettings.fftSize || 2048, hopLengthSamples: Math.floor((spectrogramSettings.fftSize || 2048) / 4), frequencyScale: "logarithmic", minimumFrequencyHz: minFreq, maximumFrequencyHz: maxFreq, widthPx: 1200, heightPx: 512 },
+          quality,
+          fidelity: { originalAudioPreserved: true, processedAudioIsSeparateCopy: true, maximumFrameAttenuationDb: MAX_GATE_REDUCTION_DB, arbitraryFrequencyBinRemoval: false }
         }
       };
     } finally {
