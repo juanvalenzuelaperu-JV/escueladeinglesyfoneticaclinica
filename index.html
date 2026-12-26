@@ -4574,6 +4574,8 @@ async function loadState() {
     let remotePayload = typeof data.data === 'string'
       ? JSON.parse(data.data)
       : data.data;
+    // Cobros se consulta exclusivamente mediante finance-api con sesión verificada.
+    if (remotePayload && typeof remotePayload === 'object') delete remotePayload.cobros;
 
     if (
       remotePayload &&
@@ -4683,6 +4685,8 @@ async function saveStateRaw(s) {
       ? JSON.parse(remoteRow.data)
       : remoteRow.data;
     const payload = JSON.parse(JSON.stringify(s));
+    // Nunca volver a publicar cobros dentro de app_state.
+    delete payload.cobros;
     if (!payload.examResults) payload.examResults = {};
     if (!payload.grades) payload.grades = {};
 
@@ -5536,7 +5540,8 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
   error.classList.remove("visible");
   try {
     await iniciarSesionPortalSeguro("student", user, pass);
-    await cargarCobrosPortalSeguro("student");
+    try { await cargarCobrosPortalSeguro("student"); }
+    catch (financeError) { state.cobros = {}; console.warn("Cobros no disponibles en este momento:", financeError); }
     document.getElementById("modalAlumno").classList.remove("visible");
     document.getElementById("userAlumno").value = "";
     document.getElementById("passAlumno").value = "";
@@ -5631,9 +5636,21 @@ async function financeApiCall(action, payload = {}, token = window.jvFinanceSess
 }
 
 async function cargarCobrosFinancieros(token = window.jvFinanceSessionToken) {
-  const result = await financeApiCall("list", {}, token);
+  let result = await financeApiCall("list", {}, token);
   if (!result || !result.byStudent) throw new Error("El servidor no devolvió los registros financieros.");
   state.cobros = result;
+  if (!window.jvFinanceLegacyFilesMigrated) {
+    const migration = await financeApiCall("migrate_legacy_files", {}, token);
+    if (migration?.ok) {
+      window.jvFinanceLegacyFilesMigrated = true;
+      result = await financeApiCall("list", {}, token);
+      state.cobros = result;
+      console.info("Migración de comprobantes finalizada:", migration);
+    } else {
+      console.error("La migración de comprobantes requiere revisión:", migration);
+      throw new Error("No se pudo completar la protección de todos los comprobantes antiguos. Revisa el registro de migración antes de continuar.");
+    }
+  }
   return result;
 }
 
