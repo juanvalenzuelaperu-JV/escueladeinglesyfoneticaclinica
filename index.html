@@ -4574,8 +4574,6 @@ async function loadState() {
     let remotePayload = typeof data.data === 'string'
       ? JSON.parse(data.data)
       : data.data;
-    // Cobros se consulta exclusivamente mediante finance-api con sesión verificada.
-    if (remotePayload && typeof remotePayload === 'object') delete remotePayload.cobros;
 
     if (
       remotePayload &&
@@ -4585,6 +4583,9 @@ async function loadState() {
     ) {
       remotePayload = remotePayload.data;
     }
+
+    // Cobros se consulta exclusivamente mediante finance-api con sesión verificada.
+    if (remotePayload && typeof remotePayload === 'object') delete remotePayload.cobros;
 
     if (
   !remotePayload ||
