@@ -527,7 +527,8 @@
     form.append("phoneme", pendingCapture.phoneme);
     form.append("captured_at", pendingCapture.capturedAt);
     form.append("technical_metadata", JSON.stringify(pendingCapture.technicalMetadata));
-    form.append("audio", pendingCapture.processedAudioBlob, "voice-segment.wav");
+    form.append("audio", pendingCapture.audioBlob, "voice-original");
+    form.append("selected_audio", pendingCapture.processedAudioBlob, "voice-segment.wav");
     form.append("spectrogram", pendingCapture.processedImageBlob, "spectrogram.png");
     form.append("processing_metadata", JSON.stringify(pendingCapture.processingMetadata));
     const response = await fetch(RELAY_URL, {
