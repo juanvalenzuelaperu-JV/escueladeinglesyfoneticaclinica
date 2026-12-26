@@ -48,8 +48,7 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (token.length < 40 || token.length > 200) return json({ error: "Sesión inválida o vencida." }, 401);
-    const tokenHash = await digestHex(token);
+    if (!token) return json({ error: "Sesión inválida o vencida." }, 401);
     const lookup = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const action = String(body?.action || "");
 
@@ -130,6 +129,8 @@ Deno.serve(async (req: Request) => {
       return json({ byStudent, byGroup: {}, loaded_at: new Date().toISOString() });
     }
 
+    if (token.length < 40 || token.length > 200) return json({ error: "Sesión financiera inválida o vencida." }, 401);
+    const tokenHash = await digestHex(token);
     const { data: session, error: sessionError } = await lookup.from("finance_access_sessions")
       .select("id,expires_at,revoked_at,actor_label,actor_source")
       .eq("token_hash", tokenHash).maybeSingle();
