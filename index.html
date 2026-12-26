@@ -5684,6 +5684,7 @@ document.getElementById("loginFinanceForm")?.addEventListener("submit", async (e
     financeGateBypass = true;
     document.querySelector('[data-taltab="contabilidad"]')?.click();
   } catch (err) {
+    window.jvFinanceSessionToken = null;
     error.textContent = err.message || "Código incorrecto.";
     error.classList.add("visible");
     input.value = "";
@@ -5933,12 +5934,13 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; state.cobros = {}; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirTal").addEventListener("click", () => {
   adminLoggedIn = false;
   const token = window.jvFinanceSessionToken;
   window.jvFinanceSessionToken = null;
+  state.cobros = {};
   if (token) financeSessionCall("logout", {}, token).catch(err => console.warn("No se pudo revocar la sesión financiera:", err));
   document.getElementById("dashboardTalento").classList.remove("visible");
   document.getElementById("portalCards").style.display = "grid";
