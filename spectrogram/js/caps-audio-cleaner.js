@@ -64,7 +64,7 @@
     const snrEstimateDb = 20 * Math.log10(Math.max(1e-6, percentile(levels, 0.85)) / Math.max(1e-6, noiseFloor));
     const reasons = [];
     let status = "accepted";
-    if (peak < 0.012 || activeRatio < 0.12) {
+    if (peak < 0.008) {
       status = "repeat";
       reasons.push("La señal contiene muy poca voz útil o el nivel es demasiado bajo.");
     }
@@ -72,7 +72,7 @@
       status = "repeat";
       reasons.push("Se detectó saturación o recorte de señal.");
     }
-    if (status !== "repeat" && (snrEstimateDb < 10 || activeRatio < 0.28)) {
+    if (status !== "repeat" && (snrEstimateDb < 8 || activeRatio < 0.03)) {
       status = "recoverable";
       reasons.push("Hay ruido o actividad de voz limitada; revisa el segmento antes de usarlo.");
     }
