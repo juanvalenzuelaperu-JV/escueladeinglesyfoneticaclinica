@@ -4051,6 +4051,20 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </div>
 </div>
 
+<div class="modal-overlay" id="modalFinance">
+  <div class="modal-box talento">
+    <button class="modal-close" type="button" id="closeFinanceLogin">✕</button>
+    <div class="modal-icon talento">🔐</div>
+    <h3>Contabilidad y Finanzas</h3>
+    <span class="modal-sub">Acceso financiero independiente</span>
+    <form id="loginFinanceForm">
+      <input type="password" id="codigoFinance" placeholder="CÓDIGO CONFIDENCIAL" autocomplete="off" required>
+      <button type="submit" class="btn btn-talento">Verificar acceso</button>
+    </form>
+    <div class="modal-error" id="errorFinance">No se pudo verificar el código.</div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalPadre">
   <div class="modal-box">
     <button class="modal-close" data-close-modal="padre">✕</button>
@@ -5523,6 +5537,7 @@ document.getElementById("loginFormDocente").addEventListener("submit", async (e)
     error.classList.add("visible");
   }
 });
+
 document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
     e.preventDefault();
 
@@ -5541,6 +5556,95 @@ document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
   error.classList.add("visible");
   document.getElementById("codigoTalento").value = "";
 });
+
+/* ============================================================
+   ACCESO INDEPENDIENTE · CONTABILIDAD Y FINANZAS
+   El token vive solo en memoria; cada entrada al área se verifica
+   en el servidor. No se usa localStorage ni sessionStorage.
+   ============================================================ */
+window.jvFinanceSessionToken = null;
+let financeGateBypass = false;
+
+async function financeSessionCall(action, payload = {}, token = "") {
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-session", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      ...(token ? { "Authorization": "Bearer " + token } : {})
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo verificar el acceso.");
+  return result;
+}
+
+function openFinanceLogin() {
+  const modal = document.getElementById("modalFinance");
+  const error = document.getElementById("errorFinance");
+  if (error) error.classList.remove("visible");
+  if (modal) modal.classList.add("visible");
+  setTimeout(() => document.getElementById("codigoFinance")?.focus(), 50);
+}
+
+document.getElementById("closeFinanceLogin")?.addEventListener("click", () => {
+  document.getElementById("modalFinance")?.classList.remove("visible");
+  document.getElementById("codigoFinance").value = "";
+});
+
+document.getElementById("loginFinanceForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("codigoFinance");
+  const button = e.currentTarget.querySelector('button[type="submit"]');
+  const error = document.getElementById("errorFinance");
+  error.classList.remove("visible");
+  button.disabled = true;
+  try {
+    const result = await financeSessionCall("login", { code: input.value });
+    if (!result.session_token || !result.expires_at) throw new Error("El servidor no devolvió una sesión válida.");
+    window.jvFinanceSessionToken = result.session_token;
+    input.value = "";
+    document.getElementById("modalFinance").classList.remove("visible");
+    financeGateBypass = true;
+    document.querySelector('[data-taltab="contabilidad"]')?.click();
+  } catch (err) {
+    error.textContent = err.message || "Código incorrecto.";
+    error.classList.add("visible");
+    input.value = "";
+    input.focus();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* Intercepta el tab antes del manejador general de Portal Talento. */
+document.querySelector('[data-taltab="contabilidad"]')?.addEventListener("click", async (e) => {
+  if (financeGateBypass) {
+    financeGateBypass = false;
+    return;
+  }
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const token = window.jvFinanceSessionToken;
+  if (!token) {
+    openFinanceLogin();
+    return;
+  }
+  try {
+    await financeSessionCall("verify", {}, token);
+    financeGateBypass = true;
+    document.querySelector('[data-taltab="contabilidad"]')?.click();
+  } catch (err) {
+    window.jvFinanceSessionToken = null;
+    openFinanceLogin();
+    const error = document.getElementById("errorFinance");
+    error.textContent = "La sesión venció. Ingresa nuevamente el código.";
+    error.classList.add("visible");
+  }
+}, true);
+
 
 /* ============================================================
    LOGIN / LOGOUT
@@ -5756,7 +5860,14 @@ function loginTalento() {
 }
 document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirTal").addEventListener("click", () => {
+  adminLoggedIn = false;
+  const token = window.jvFinanceSessionToken;
+  window.jvFinanceSessionToken = null;
+  if (token) financeSessionCall("logout", {}, token).catch(err => console.warn("No se pudo revocar la sesión financiera:", err));
+  document.getElementById("dashboardTalento").classList.remove("visible");
+  document.getElementById("portalCards").style.display = "grid";
+});
 
 /* ============================================================
    TABS
