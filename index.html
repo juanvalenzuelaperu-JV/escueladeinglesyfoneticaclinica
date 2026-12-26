@@ -5685,7 +5685,10 @@ document.getElementById("loginFinanceForm")?.addEventListener("submit", async (e
     financeGateBypass = true;
     document.querySelector('[data-taltab="contabilidad"]')?.click();
   } catch (err) {
+    const failedToken = window.jvFinanceSessionToken;
     window.jvFinanceSessionToken = null;
+    if (failedToken) financeSessionCall("logout", {}, failedToken).catch(() => {});
+    state.cobros = {};
     error.textContent = err.message || "Código incorrecto.";
     error.classList.add("visible");
     input.value = "";
@@ -13835,6 +13838,9 @@ document.getElementById('loginFormPadre')?.addEventListener('submit', async (e) 
     await iniciarSesionPortalSeguro("parent", parentKey, pass);
     await cargarCobrosPortalSeguro("parent");
   } catch (err) {
+    window.jvExamAccessToken = null;
+    state.cobros = {};
+    window.supabaseExam?.auth.signOut().catch(() => {});
     console.error("Error en el acceso seguro del Portal Padres:", err);
     if (errorEl) {
       errorEl.textContent = err.message || "Usuario o contraseña incorrectos.";
