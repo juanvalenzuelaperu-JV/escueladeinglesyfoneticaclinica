@@ -13836,7 +13836,6 @@ document.getElementById('loginFormPadre')?.addEventListener('submit', async (e) 
   const parentKey = Object.keys(padres).find(k => padres[k] === p) || user;
   try {
     await iniciarSesionPortalSeguro("parent", parentKey, pass);
-    await cargarCobrosPortalSeguro("parent");
   } catch (err) {
     window.jvExamAccessToken = null;
     state.cobros = {};
