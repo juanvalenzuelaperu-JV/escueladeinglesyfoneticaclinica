@@ -185,7 +185,9 @@
     return new Promise((resolve, reject) => output.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo generar el espectrograma procesado.")), "image/png"));
   }
   async function processAudio(blob, settings = {}) {
-    if (!(blob instanceof Blob) || !blob.size) throw new Error("No se recibió audio válido para depurar.");
+    // Recorder and cleaner run in different iframe realms; instanceof Blob is not cross-realm safe.
+    const isBlobLike = blob && typeof blob === "object" && Number.isFinite(Number(blob.size)) && Number(blob.size) > 0 && typeof blob.arrayBuffer === "function";
+    if (!isBlobLike) throw new Error("No se recibió audio válido para depurar.");
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error("Este navegador no permite analizar audio.");
     const context = new AudioContextClass();
