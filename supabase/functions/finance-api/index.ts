@@ -113,6 +113,12 @@ Deno.serve(async (req: Request) => {
         for (const code of targetCodes) {
           const row = { ...rawRow, mes: rawRow.mes || item.mes || null, studentCodes: [code] };
           await attachPrivateFiles(row);
+          for (const kind of ["voucher", "sunat"]) {
+            if (row[kind]?.url && !row[kind]?.path) {
+              delete row[kind].url;
+              row[kind].migrationPending = true;
+            }
+          }
           const key = String(row.id || item.legacy_row_id);
           const bucketRows = byStudent[code].rows;
           const oldIndex = bucketRows.findIndex((x: any) => String(x.id || "") === key);
