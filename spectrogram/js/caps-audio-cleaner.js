@@ -120,11 +120,11 @@
         const hue = (360 - normalized * 360 + 360) % 360;
         const chroma = normalized;
         const hueSector = hue / 60;
-        const x = chroma * (1 - Math.abs((hueSector % 2) - 1));
+        const hsvIntermediate = chroma * (1 - Math.abs((hueSector % 2) - 1));
         let red = 0, green = 0, blue = 0;
-        if (hueSector < 1) { red = chroma; green = x; }
-        else if (hueSector < 2) { red = x; green = chroma; }
-        else if (hueSector < 3) { green = chroma; blue = x; }
+        if (hueSector < 1) { red = chroma; green = hsvIntermediate; }
+        else if (hueSector < 2) { red = hsvIntermediate; green = chroma; }
+        else if (hueSector < 3) { green = chroma; blue = hsvIntermediate; }
         else if (hueSector < 4) { green = x; blue = chroma; }
         else if (hueSector < 5) { red = x; blue = chroma; }
         else { red = chroma; blue = x; }
