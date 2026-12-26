@@ -223,6 +223,9 @@
       pendingCapture.processedImageBlob = cleaned.processedSpectrogram;
       pendingCapture.quality = cleaned.quality;
       pendingCapture.processingMetadata = cleaned.metadata;
+      segmentStartInput.value = String(Math.round(cleaned.metadata.selectedSegment.startMs));
+      segmentEndInput.value = String(Math.round(cleaned.metadata.selectedSegment.endMs));
+      updateSegmentLabel();
       if (processedPreviewUrl) URL.revokeObjectURL(processedPreviewUrl);
       if (processedSpectrogramUrl) URL.revokeObjectURL(processedSpectrogramUrl);
       processedPreviewUrl = URL.createObjectURL(cleaned.processedAudio);
