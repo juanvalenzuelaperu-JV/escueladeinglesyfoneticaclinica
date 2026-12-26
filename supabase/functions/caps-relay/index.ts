@@ -144,13 +144,21 @@ Deno.serve(async (req: Request) => {
     if (rawProcessing.length > 20000) return json({ error: "Los datos del depurador superan el tamaño permitido." }, 400, origin);
     let processing: Record<string, unknown>;
     try { processing = JSON.parse(rawProcessing); } catch { return json({ error: "El informe del depurador no es válido." }, 400, origin); }
+    const directImageCapture = processing?.captureMode === "direct_canvas_snapshot"
+      && processing?.imageProcessing === "none"
+      && Number(processing?.captureDurationMs) === 1200
+      && Number((processing?.spectrogram as Record<string, unknown> | undefined)?.captureStartMs) === 0
+      && Number((processing?.spectrogram as Record<string, unknown> | undefined)?.captureEndMs) === 1200;
     const quality = processing?.quality as Record<string, unknown> | undefined;
-    if (!processing || typeof processing !== "object" || Array.isArray(processing) || !quality || !["accepted","recoverable","repeat"].includes(String(quality.status))) return json({ error: "Falta un informe válido de depuración acústica." }, 400, origin);
-    if (quality.status === "repeat") return json({ error: "La muestra no superó el control de calidad. Debe repetirse antes de enviarse." }, 422, origin);
-    const selectedSegment = processing.selectedSegment as Record<string, unknown> | undefined;
-    const signalTreatment = processing.signalTreatment as Record<string, unknown> | undefined;
-    if (!selectedSegment || Number(selectedSegment.durationMs) !== durationMs || selectedSegment.fullTimelinePreserved !== false) return json({ error: "El intervalo vocal seleccionado no coincide con la duración enviada." }, 400, origin);
-    if (!signalTreatment || signalTreatment.temporalTrimOnly !== true || signalTreatment.dcOffsetRemoved !== false || signalTreatment.noiseReductionApplied !== false || signalTreatment.filteringApplied !== false) return json({ error: "La muestra debe conservar la señal acústica sin filtros ni modificaciones." }, 400, origin);
+    if (!processing || typeof processing !== "object" || Array.isArray(processing)) return json({ error: "Los metadatos de captura no son válidos." }, 400, origin);
+    if (!directImageCapture) {
+      if (!quality || !["accepted","recoverable","repeat"].includes(String(quality.status))) return json({ error: "Falta un informe válido de depuración acústica." }, 400, origin);
+      if (quality.status === "repeat") return json({ error: "La muestra no superó el control de calidad. Debe repetirse antes de enviarse." }, 422, origin);
+      const selectedSegment = processing.selectedSegment as Record<string, unknown> | undefined;
+      const signalTreatment = processing.signalTreatment as Record<string, unknown> | undefined;
+      if (!selectedSegment || Number(selectedSegment.durationMs) !== durationMs || selectedSegment.fullTimelinePreserved !== false) return json({ error: "El intervalo vocal seleccionado no coincide con la duración enviada." }, 400, origin);
+      if (!signalTreatment || signalTreatment.temporalTrimOnly !== true || signalTreatment.dcOffsetRemoved !== false || signalTreatment.noiseReductionApplied !== false || signalTreatment.filteringApplied !== false) return json({ error: "La muestra debe conservar la señal acústica sin filtros ni modificaciones." }, 400, origin);
+    } else if (durationMs !== 1200) return json({ error: "La captura visual debe durar exactamente 1,2 segundos." }, 400, origin);
     const captureTimestamp = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt).toISOString() : new Date().toISOString();
     if (!(audio instanceof File) || !(selectedAudio instanceof File) || !(image instanceof File)) return json({ error: "Se necesita el audio fuente, el segmento seleccionado y su espectrograma." }, 400, origin);
     if (audio.size < 1 || audio.size > MAX_FILE_SIZE || selectedAudio.size < 1 || selectedAudio.size > MAX_FILE_SIZE) return json({ error: "Los audios fuente y delimitado deben pesar como máximo 2 MB cada uno." }, 413, origin);
@@ -160,7 +168,7 @@ Deno.serve(async (req: Request) => {
     const audioMime = mimeBase(audio.type);
     const audioExt = audioExtension(audioMime);
     if (!audioExt) return json({ error: "El formato de audio fuente no es compatible." }, 400, origin);
-    if (mimeBase(selectedAudio.type) !== "audio/wav") return json({ error: "El segmento seleccionado debe estar en formato WAV." }, 400, origin);
+    if (mimeBase(selectedAudio.type) !== audioMime) return json({ error: "El archivo de audio duplicado debe conservar el formato original." }, 400, origin);
 
     // CAPS receives pseudonymous student and group references, never names or portal codes.
     const participantCode = "S-" + (await hmacHex(ingestKey, "school-student:" + portalCode)).slice(0, 24);
