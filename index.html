@@ -4051,6 +4051,20 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </div>
 </div>
 
+<div class="modal-overlay" id="modalFinance">
+  <div class="modal-box talento">
+    <button class="modal-close" type="button" id="closeFinanceLogin">✕</button>
+    <div class="modal-icon talento">🔐</div>
+    <h3>Contabilidad y Finanzas</h3>
+    <span class="modal-sub">Acceso financiero independiente</span>
+    <form id="loginFinanceForm">
+      <input type="password" id="codigoFinance" placeholder="CÓDIGO CONFIDENCIAL" autocomplete="off" required>
+      <button type="submit" class="btn btn-talento">Verificar acceso</button>
+    </form>
+    <div class="modal-error" id="errorFinance">No se pudo verificar el código.</div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalPadre">
   <div class="modal-box">
     <button class="modal-close" data-close-modal="padre">✕</button>
@@ -4570,6 +4584,9 @@ async function loadState() {
       remotePayload = remotePayload.data;
     }
 
+    // Cobros se consulta exclusivamente mediante finance-api con sesión verificada.
+    if (remotePayload && typeof remotePayload === 'object') delete remotePayload.cobros;
+
     if (
   !remotePayload ||
   typeof remotePayload !== 'object' ||
@@ -4669,6 +4686,8 @@ async function saveStateRaw(s) {
       ? JSON.parse(remoteRow.data)
       : remoteRow.data;
     const payload = JSON.parse(JSON.stringify(s));
+    // Nunca volver a publicar cobros dentro de app_state.
+    delete payload.cobros;
     if (!payload.examResults) payload.examResults = {};
     if (!payload.grades) payload.grades = {};
 
@@ -5480,6 +5499,36 @@ async function iniciarSesionPortalSeguro(role, code, password) {
   return data;
 }
 
+async function invocarFinanceApi(action, payload = {}, token = "") {
+  let accessToken = token || "";
+  if (!accessToken) {
+    const sessionResult = await window.supabaseExam?.auth?.getSession?.();
+    accessToken = sessionResult?.data?.session?.access_token || window.jvExamAccessToken || "";
+  }
+  if (!accessToken) throw new Error("No hay una sesión de portal verificada para consultar cobros.");
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + accessToken
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store",
+    credentials: "omit"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo consultar el servicio de cobros.");
+  return result;
+}
+
+async function cargarCobrosPortalSeguro() {
+  const result = await invocarFinanceApi("student_list");
+  if (!result || !result.byStudent) throw new Error("El servicio no devolvió los cobros del alumno.");
+  state.cobros = result;
+  return result;
+}
+
 document.getElementById("loginFormAlumno").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!supabaseStateReady) {
@@ -5492,6 +5541,8 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
   error.classList.remove("visible");
   try {
     await iniciarSesionPortalSeguro("student", user, pass);
+    try { await cargarCobrosPortalSeguro(); }
+    catch (financeError) { state.cobros = {}; console.warn("Cobros no disponibles en este momento:", financeError); }
     document.getElementById("modalAlumno").classList.remove("visible");
     document.getElementById("userAlumno").value = "";
     document.getElementById("passAlumno").value = "";
@@ -5523,6 +5574,7 @@ document.getElementById("loginFormDocente").addEventListener("submit", async (e)
     error.classList.add("visible");
   }
 });
+
 document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
     e.preventDefault();
 
@@ -5541,6 +5593,129 @@ document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
   error.classList.add("visible");
   document.getElementById("codigoTalento").value = "";
 });
+
+/* ============================================================
+   ACCESO INDEPENDIENTE · CONTABILIDAD Y FINANZAS
+   El token vive solo en memoria; cada entrada al área se verifica
+   en el servidor. No se usa localStorage ni sessionStorage.
+   ============================================================ */
+window.jvFinanceSessionToken = null;
+let financeGateBypass = false;
+
+async function financeSessionCall(action, payload = {}, token = "") {
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-session", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      ...(token ? { "Authorization": "Bearer " + token } : {})
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo verificar el acceso.");
+  return result;
+}
+
+async function financeApiCall(action, payload = {}, token = window.jvFinanceSessionToken) {
+  if (!token) throw new Error("La sesión de Contabilidad y Finanzas no está activa.");
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store",
+    credentials: "omit"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo completar la operación financiera.");
+  return result;
+}
+
+async function cargarCobrosFinancieros(token = window.jvFinanceSessionToken) {
+  // La carga y sincronización son operaciones de solo lectura.
+  // La migración de adjuntos y el archivado de copias públicas se ejecutarán
+  // únicamente mediante una acción administrativa explícita y supervisada.
+  const result = await financeApiCall("list", {}, token);
+  if (!result || !result.byStudent) throw new Error("El servidor no devolvió los registros financieros.");
+  state.cobros = result;
+  return result;
+}
+
+function openFinanceLogin() {
+  const modal = document.getElementById("modalFinance");
+  const error = document.getElementById("errorFinance");
+  if (error) error.classList.remove("visible");
+  if (modal) modal.classList.add("visible");
+  setTimeout(() => document.getElementById("codigoFinance")?.focus(), 50);
+}
+
+document.getElementById("closeFinanceLogin")?.addEventListener("click", () => {
+  document.getElementById("modalFinance")?.classList.remove("visible");
+  document.getElementById("codigoFinance").value = "";
+});
+
+document.getElementById("loginFinanceForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("codigoFinance");
+  const button = e.currentTarget.querySelector('button[type="submit"]');
+  const error = document.getElementById("errorFinance");
+  error.classList.remove("visible");
+  button.disabled = true;
+  try {
+    const result = await financeSessionCall("login", { code: input.value });
+    if (!result.session_token || !result.expires_at) throw new Error("El servidor no devolvió una sesión válida.");
+    window.jvFinanceSessionToken = result.session_token;
+    await cargarCobrosFinancieros(window.jvFinanceSessionToken);
+    input.value = "";
+    document.getElementById("modalFinance").classList.remove("visible");
+    financeGateBypass = true;
+    document.querySelector('[data-taltab="contabilidad"]')?.click();
+  } catch (err) {
+    const failedToken = window.jvFinanceSessionToken;
+    window.jvFinanceSessionToken = null;
+    if (failedToken) financeSessionCall("logout", {}, failedToken).catch(() => {});
+    state.cobros = {};
+    error.textContent = err.message || "Código incorrecto.";
+    error.classList.add("visible");
+    input.value = "";
+    input.focus();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* Intercepta el tab antes del manejador general de Portal Talento. */
+document.querySelector('[data-taltab="contabilidad"]')?.addEventListener("click", async (e) => {
+  if (financeGateBypass) {
+    financeGateBypass = false;
+    return;
+  }
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const token = window.jvFinanceSessionToken;
+  if (!token) {
+    openFinanceLogin();
+    return;
+  }
+  try {
+    await financeSessionCall("verify", {}, token);
+    await cargarCobrosFinancieros(token);
+    financeGateBypass = true;
+    document.querySelector('[data-taltab="contabilidad"]')?.click();
+  } catch (err) {
+    window.jvFinanceSessionToken = null;
+    openFinanceLogin();
+    const error = document.getElementById("errorFinance");
+    error.textContent = "La sesión venció. Ingresa nuevamente el código.";
+    error.classList.add("visible");
+  }
+}, true);
+
 
 /* ============================================================
    LOGIN / LOGOUT
@@ -5754,9 +5929,17 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; state.cobros = {}; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirTal").addEventListener("click", () => {
+  adminLoggedIn = false;
+  const token = window.jvFinanceSessionToken;
+  window.jvFinanceSessionToken = null;
+  state.cobros = {};
+  if (token) financeSessionCall("logout", {}, token).catch(err => console.warn("No se pudo revocar la sesión financiera:", err));
+  document.getElementById("dashboardTalento").classList.remove("visible");
+  document.getElementById("portalCards").style.display = "grid";
+});
 
 /* ============================================================
    TABS
@@ -17824,6 +18007,33 @@ console.log('Planilla lista y visible');
     return bs[studentCode];
   }
 
+  function financeRowRef(row, studentCode) {
+    return {
+      source: row?.__financeSource || 'byStudent',
+      key: row?.__financeKey || studentCode,
+      row_id: row?.__financeRowId || row?.id
+    };
+  }
+
+  async function persistFinanceRow(row, studentCode) {
+    const ref = financeRowRef(row, studentCode);
+    if (!ref.key || !ref.row_id) throw new Error('No se pudo identificar el registro financiero.');
+    const clean = { ...row };
+    delete clean.__financeSource;
+    delete clean.__financeKey;
+    delete clean.__financeRowId;
+    for (const kind of ['voucher', 'sunat']) {
+      if (clean[kind]?.path) delete clean[kind].url;
+    }
+    const result = await financeApiCall('upsert', { ...ref, row: clean });
+    if (!result?.ok) throw new Error('El servidor no confirmó el guardado del cobro.');
+    row.__financeSource = ref.source;
+    row.__financeKey = ref.key;
+    row.__financeRowId = ref.row_id;
+    return true;
+  }
+
+
   function mesActual() { return mesActualPeru() || ''; }
 
   function getMesSeleccionado() {
@@ -17839,49 +18049,28 @@ console.log('Planilla lista y visible');
     return (nombres[idx] || m) + ' ' + y;
   }
 
-  // Migración: filas antiguas sin "mes" → mes actual (solo una vez)
+  // Auditoría de periodos: nunca asignar automáticamente el mes actual
+  // a un registro histórico cuyo periodo no está documentado.
   function migrarMesSiFalta() {
     const bs = ensureCobros();
-    if (!bs || state.cobros._migratedMes) return;
-    const def = mesActual();
-    let n = 0;
-    Object.keys(bs).forEach(sc => {
-      (bs[sc].rows || []).forEach(r => {
-        if (!r.mes) { r.mes = def; n++; }
-      });
-    });
-    state.cobros._migratedMes = true;
-    if (n) {
-      try { saveState(); } catch (e) {}
-      console.log('📅 ' + n + ' fila(s) de cobro sin mes → asignadas a ' + def);
+    if (!bs) return;
+    const sinPeriodo = Object.values(bs).reduce((total, bucket) =>
+      total + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    if (sinPeriodo) {
+      console.warn('⚠️ Cobros: ' + sinPeriodo + ' registro(s) sin periodo identificable. Se conservan sin modificar.');
     }
   }
 
-  // Migración byGroup → byStudent (igual que antes)
+  // Migración conservadora byGroup → byStudent.
+  // Si existe al menos una fila sin periodo, se detiene toda la migración:
+  // no se inventa el mes y tampoco se marca como completada.
   function migrarByGroupSiExiste() {
-    if (!state || !state.cobros) return;
-    if (!state.cobros.byGroup) return;
-    if (state.cobros._migratedToStudents) return;
-    const bs = ensureCobros();
-    if (!bs) return;
-    Object.values(state.cobros.byGroup).forEach(groupData => {
-      (groupData.rows || []).forEach(row => {
-        (row.studentCodes || []).forEach(sc => {
-          let newId = row.id;
-          if (newId && (newId.startsWith('row_parent_') || newId.startsWith('row_student_'))) {
-            newId = 'auto_' + sc + '_' + (row.mes || mesActual());
-          }
-          if (!bs[sc]) bs[sc] = { rows: [] };
-          if (!bs[sc].rows.some(r => r.id === newId)) {
-            bs[sc].rows.push({ ...row, id: newId, mes: row.mes || mesActual() });
-          }
-        });
-      });
-    });
-    state.cobros._migratedToStudents = true;
-    try { saveState(); } catch (e) {}
-    console.log('✅ Cobros migrados de byGroup → byStudent');
+    // Los registros heredados ya se consultan desde finance-api y conservan
+    // su origen mediante metadatos internos; no se reescriben en app_state.
+    return;
   }
+
 
   // ══════════════════════════════════════════════════════════
   // FILA AUTOMÁTICA POR ALUMNO + MES
@@ -17958,21 +18147,13 @@ console.log('Planilla lista y visible');
         }
       : auto;
 
-    // Solo manuales de este mes
+    // Solo mostrar cargos manuales cuyo periodo coincide exactamente.
+    // Los registros sin mes se conservan y se reportan aparte; no se replican
+    // visualmente en todos los meses ni se alteran durante el render.
     const manualRows = saved.rows.filter(r => {
       if (!r.id || r.id.startsWith('auto_')) return false;
-      return (r.mes || mes) === mes;
+      return r.mes === mes;
     });
-
-    // Asegurar que la auto esté en el bucket (sin borrar otros meses)
-    const sinEsteMes = saved.rows.filter(r => {
-      if (r.id && r.id.startsWith('auto_') && (r.mes === mes || r.id === auto.id || r.id === 'auto_' + studentCode)) {
-        return false;
-      }
-      if (r.id && !r.id.startsWith('auto_') && (r.mes || '') === mes) return false;
-      return true;
-    });
-    saved.rows = [...sinEsteMes, mergedAuto, ...manualRows];
 
     return [mergedAuto, ...manualRows];
   }
@@ -18008,8 +18189,7 @@ console.log('Planilla lista y visible');
     codesToShow.forEach(code => {
       const rows = mergeRowsForStudent(code, mes);
       rows.forEach(r => {
-        r._studentCode = code;
-        allRows.push(r);
+        allRows.push({ ...r, _studentCode: code });
       });
     });
 
@@ -18033,6 +18213,7 @@ console.log('Planilla lista y visible');
     renderResumen(allRows, mes);
     bindCobroEvents();
   }
+  window.jvRenderCobrosFinance = renderCobro;
 
   function safe(str) {
     return String(str == null ? '' : str)
@@ -18107,13 +18288,15 @@ console.log('Planilla lista y visible');
     const cont = document.getElementById('cobroResumen');
     if (!cont) return;
 
-    let pagado = 0, pendiente = 0, numPagado = 0, numPendiente = 0;
+    let pagado = 0, pendiente = 0, permiso = 0;
+    let numPagado = 0, numPendiente = 0, numPermiso = 0;
     rows.forEach(r => {
       const m = parseFloat(r.monto) || 0;
       if (r.estado === 'pagado') { pagado += m; numPagado++; }
+      else if (r.estado === 'permiso_extemporaneo') { permiso += m; numPermiso++; }
       else { pendiente += m; numPendiente++; }
     });
-    const total = pagado + pendiente;
+    const total = pagado + pendiente + permiso;
 
     cont.innerHTML = `
       <div class="resumen-card" style="grid-column:1/-1;border-left:4px solid var(--azul-medio);">
@@ -18130,92 +18313,158 @@ console.log('Planilla lista y visible');
         <div class="val">S/ ${pendiente.toFixed(2)}</div>
         <small style="color:var(--gris);">${numPendiente} pendiente(s)</small>
       </div>
+      <div class="resumen-card morado">
+        <div class="et">Permiso extemporáneo</div>
+        <div class="val">S/ ${permiso.toFixed(2)}</div>
+        <small style="color:var(--gris);">${numPermiso} autorizado(s)</small>
+      </div>
       <div class="resumen-card">
         <div class="et">Total del mes</div>
         <div class="val">S/ ${total.toFixed(2)}</div>
       </div>`;
+    const cobros = state.cobros || {};
+    const sinPeriodoAlumno = Object.values(cobros.byStudent || {}).reduce((n, bucket) =>
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    const sinPeriodoGrupo = Object.values(cobros.byGroup || {}).reduce((n, bucket) =>
+      n + ((bucket && bucket.rows) || []).filter(r => !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.mes || '')).length, 0
+    );
+    const sinPeriodo = sinPeriodoAlumno + sinPeriodoGrupo;
+    if (sinPeriodo) {
+      cont.insertAdjacentHTML('beforeend', `
+        <div style="grid-column:1/-1;padding:12px 14px;border:1px solid #d97706;border-left:4px solid #d97706;border-radius:10px;background:#fffbeb;color:#78350f;font-size:.84rem;">
+          ⚠️ <strong>${sinPeriodo} registro(s) histórico(s) sin periodo identificado.</strong>
+          No se incluyen en los totales mensuales ni se asignarán automáticamente al mes actual. Requieren revisión antes de migrarlos.
+        </div>`);
+    }
   }
 
   function findRow(rowId, studentCode) {
     const bs = ensureCobros();
     if (!bs) return null;
     if (studentCode && bs[studentCode]) {
-      return (bs[studentCode].rows || []).find(r => r.id === rowId) || null;
+      const found = (bs[studentCode].rows || []).find(r => r.id === rowId);
+      if (found) return found;
     }
     for (const sc of Object.keys(bs)) {
       const found = (bs[sc].rows || []).find(r => r.id === rowId);
       if (found) return found;
+    }
+    // Las filas automáticas se materializan únicamente cuando el usuario
+    // ejecuta una acción sobre ellas, nunca por el simple renderizado.
+    if (studentCode && rowId && rowId.startsWith('auto_' + studentCode + '_')) {
+      const mes = rowId.slice(('auto_' + studentCode + '_').length);
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+        const bucket = getStudentCobros(studentCode);
+        const auto = generateAutoRow(studentCode, mes);
+        if (auto) {
+          bucket.rows.push(auto);
+          return auto;
+        }
+      }
     }
     return null;
   }
 
   function bindCobroEvents() {
     document.querySelectorAll('#cobroTbody [data-cobro-field]').forEach(inp => {
-      inp.oninput = inp.onchange = () => {
+      inp.onchange = async () => {
         const rowId = inp.dataset.rowId;
         const sc = inp.dataset.student;
-        const f = inp.dataset.cobroField;
+        const field = inp.dataset.cobroField;
         const row = findRow(rowId, sc);
         if (!row) return;
-        if (f === 'monto') row.monto = parseFloat(inp.value) || 0;
-        else row[f] = inp.value;
+        const previous = { ...row };
+        if (field === 'monto') row.monto = parseFloat(inp.value) || 0;
+        else row[field] = inp.value;
         if (!row.mes) row.mes = getMesSeleccionado();
-        try { saveState(); } catch (e) {}
-        // Actualizar solo el resumen (sin re-render completo para no perder foco)
-        const allVisible = [];
-        document.querySelectorAll('#cobroTbody tr').forEach(() => {});
-        // Re-calcular resumen rápido
-        const mes = getMesSeleccionado();
-        const sel = document.getElementById('cobroGroupSelect');
-        const selected = sel ? sel.value : '';
-        const codes = selected ? [selected] : Object.keys(state.students || {});
-        const rows = [];
-        codes.forEach(c => mergeRowsForStudent(c, mes).forEach(r => rows.push(r)));
-        renderResumen(rows, mes);
+        inp.disabled = true;
+        try {
+          await persistFinanceRow(row, sc);
+          const mes = getMesSeleccionado();
+          const sel = document.getElementById('cobroGroupSelect');
+          const selected = sel ? sel.value : '';
+          const codes = selected ? [selected] : Object.keys(state.students || {});
+          const rows = [];
+          codes.forEach(c => mergeRowsForStudent(c, mes).forEach(r => rows.push(r)));
+          renderResumen(rows, mes);
+        } catch (error) {
+          Object.assign(row, previous);
+          inp.value = field === 'monto' ? (previous.monto || 0) : (previous[field] || '');
+          alert('No se confirmó el cambio del cobro. Se restauró el valor anterior: ' + (error.message || error));
+        } finally {
+          inp.disabled = false;
+        }
       };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-row').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         if (!confirm('¿Eliminar esta fila de cobro?')) return;
         const rowId = btn.dataset.rowId;
         const sc = btn.dataset.student;
         const bucket = getStudentCobros(sc);
-        bucket.rows = (bucket.rows || []).filter(r => r.id !== rowId);
-        saveState();
-        renderCobro();
+        const anteriores = (bucket.rows || []).slice();
+        bucket.rows = anteriores.filter(r => r.id !== rowId);
+        btn.disabled = true;
+        try {
+          const ref = financeRowRef(anteriores.find(r => r.id === rowId) || { id: rowId }, sc);
+          const result = await financeApiCall('delete', ref);
+          if (!result?.ok) throw new Error('El servidor no confirmó la eliminación.');
+          renderCobro();
+          if (result.files_removed === false) {
+            alert('El cobro se eliminó del registro, pero uno o más comprobantes privados no pudieron retirarse. Se requiere revisar la limpieza del almacenamiento.');
+          }
+        } catch (error) {
+          bucket.rows = anteriores;
+          alert('No se pudo eliminar el cobro. Se restauró el registro: ' + (error.message || error));
+          btn.disabled = false;
+        }
       };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-up').forEach(btn => {
       btn.onclick = () => {
         const rowId = btn.dataset.rowId;
-        const tipo = btn.dataset.type;
+        const kind = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/*,application/pdf';
+        input.accept = 'image/jpeg,image/png,image/webp,application/pdf';
         input.onchange = async () => {
           const file = input.files && input.files[0];
           if (!file) return;
+          let uploadedPath = null;
           try {
-            let url;
-            if (typeof procesarImagen === 'function' && file.type.startsWith('image/')) {
-              url = await procesarImagen(file, 'cobros');
-            } else if (typeof fileToBase64 === 'function') {
-              url = await fileToBase64(file);
-            } else {
-              url = URL.createObjectURL(file);
+            if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)) {
+              throw new Error('Solo se permiten imágenes JPEG, PNG, WebP o documentos PDF.');
             }
+            if (file.size > 10 * 1024 * 1024) throw new Error('El archivo supera el límite de 10 MB.');
+            if (typeof fileToBase64 !== 'function') throw new Error('No está disponible el lector seguro del archivo.');
+            const base64 = await fileToBase64(file);
             const row = findRow(rowId, sc);
-            if (row) {
-              row[tipo] = { url, name: file.name, at: obtenerMarcaTemporalOficialISO() };
-              if (!row.mes) row.mes = getMesSeleccionado();
-              saveState();
-              renderCobro();
+            if (!row) throw new Error('No se encontró el registro de cobro al que pertenece el archivo.');
+            const previous = row[kind];
+            const ref = financeRowRef(row, sc);
+            const uploaded = await financeApiCall('upload', {
+              mime: file.type, name: file.name, key: ref.key, row_id: ref.row_id,
+              kind, base64
+            });
+            if (!uploaded?.path) throw new Error('El servidor no confirmó el almacenamiento privado.');
+            uploadedPath = uploaded.path;
+            const signed = await financeApiCall('signed_url', { path: uploaded.path });
+            row[kind] = { path: uploaded.path, url: signed.url, name: uploaded.name || file.name, mime: uploaded.mime || file.type, at: uploaded.at || obtenerMarcaTemporalOficialISO() };
+            await persistFinanceRow(row, sc);
+            if (previous?.path && previous.path !== uploaded.path) {
+              try { await financeApiCall('delete_file', { path: previous.path }); }
+              catch (cleanupError) { console.warn('El comprobante anterior quedó pendiente de limpieza privada:', cleanupError); }
             }
-          } catch (e) {
-            alert('Error al subir archivo: ' + (e.message || e));
+            renderCobro();
+          } catch (error) {
+            if (uploadedPath) {
+              try { await financeApiCall('delete_file', { path: uploadedPath }); } catch (_) {}
+            }
+            alert('No se pudo guardar el comprobante: ' + (error.message || error));
           }
         };
         input.click();
@@ -18223,24 +18472,54 @@ console.log('Planilla lista y visible');
     });
 
     document.querySelectorAll('#cobroTbody .cobro-view').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const rowId = btn.dataset.rowId;
         const tipo = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
-        if (!row || !row[tipo] || !row[tipo].url) return;
-        abrirArchivo(row[tipo].url);
+        if (!row || !row[tipo]) return;
+        try {
+          let url = row[tipo].url || '';
+          if (row[tipo].path) {
+            const signed = await financeApiCall('signed_url', { path: row[tipo].path });
+            url = signed.url || '';
+            row[tipo].url = url;
+          }
+          if (!url) throw new Error('No se pudo generar un enlace temporal para el comprobante.');
+          abrirArchivo(url);
+        } catch (error) {
+          alert('No se pudo abrir el comprobante: ' + (error.message || error));
+        }
       };
     });
 
     document.querySelectorAll('#cobroTbody .cobro-del-file').forEach(btn => {
-      btn.onclick = () => {
-        if (!confirm('¿Eliminar este archivo?')) return;
+      btn.onclick = async () => {
+        if (!confirm('¿Retirar este comprobante del registro? Si está en el almacenamiento privado, también se eliminará el archivo.')) return;
         const rowId = btn.dataset.rowId;
-        const tipo = btn.dataset.type;
+        const kind = btn.dataset.type;
         const sc = btn.closest('tr')?.querySelector('[data-student]')?.dataset.student || '';
         const row = findRow(rowId, sc);
-        if (row) { row[tipo] = null; saveState(); renderCobro(); }
+        if (!row) return;
+        const previous = row[kind];
+        row[kind] = null;
+        btn.disabled = true;
+        try {
+          await persistFinanceRow(row, sc);
+          if (previous?.path) {
+            try { await financeApiCall('delete_file', { path: previous.path }); }
+            catch (fileError) {
+              renderCobro();
+              alert('El comprobante se retiró del registro, pero no se pudo eliminar su archivo privado. Debe revisarse la limpieza del almacenamiento: ' + (fileError.message || fileError));
+              return;
+            }
+          }
+          renderCobro();
+        } catch (error) {
+          row[kind] = previous;
+          alert('No se pudo retirar el comprobante del registro. Se restauró el valor anterior: ' + (error.message || error));
+          btn.disabled = false;
+        }
       };
     });
   }
@@ -18322,7 +18601,7 @@ console.log('Planilla lista y visible');
     renderCobro();
   });
 
-  document.getElementById('cobroAddManualRow')?.addEventListener('click', () => {
+  document.getElementById('cobroAddManualRow')?.addEventListener('click', async () => {
     const selected = document.getElementById('cobroGroupSelect')?.value || '';
     if (!selected) {
       alert('Selecciona un alumno específico arriba (no "Todos los alumnos") para agregar cargos manuales.');
@@ -18346,8 +18625,14 @@ console.log('Planilla lista y visible');
       voucher: null,
       sunat: null
     });
-    saveState();
-    renderCobro();
+    const row = bucket.rows[bucket.rows.length - 1];
+    try {
+      await persistFinanceRow(row, selected);
+      renderCobro();
+    } catch (error) {
+      bucket.rows.pop();
+      alert('No se pudo guardar el cargo manual: ' + (error.message || error));
+    }
   });
 
   // ══════════════════════════════════════════════════════════
@@ -20335,20 +20620,29 @@ try {
 
   async function refreshRCsFromCloud() {
     try {
+      const { data: sessionData, error: sessionError } = await window.supabaseExam.auth.getSession();
+      const session = !sessionError ? sessionData?.session : null;
+      const accessToken = session?.access_token || window.jvExamAccessToken || "";
+      const role = session?.user?.app_metadata?.role || "";
+      const portalCode = String(session?.user?.app_metadata?.portal_code || "").toUpperCase();
+      const requestedCode = String(window._alumnoVerificado || "").toUpperCase();
+      if (!accessToken || role !== "student" || !portalCode || portalCode !== requestedCode) {
+        throw new Error("Para consultar el estado de cobros y el recibo, inicia sesión en el Portal Alumnos con tu propia cuenta y vuelve a intentarlo.");
+      }
       const { data, error } = await supabase.from('app_state')
         .select('data').eq('id', 'main').maybeSingle();
-      if (error || !data || !data.data) {
-     console.error('No se pudieron cargar los datos oficiales de Supabase.', error);
-     return false;
-}
+      if (error || !data || !data.data) throw new Error('No se pudieron cargar los Report Cards oficiales.');
       const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-            state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
-      state.cobros = remoto.cobros || {};
-
+      state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
+      const cobros = await invocarFinanceApi("student_list", {}, accessToken);
+      if (!cobros?.byStudent || !cobros.byStudent[portalCode]) {
+        throw new Error("No se pudo recuperar el estado de cobros de tu cuenta.");
+      }
+      state.cobros = cobros;
       return true;
-
     } catch (e) {
       console.error('⛔ No se pudieron cargar los Report Cards y Cobros oficiales:', e);
+      if (window._alumnoVerificado) alert(e?.message || "No se pudieron consultar los cobros.");
       return false;
     }
   }
@@ -21755,37 +22049,85 @@ try {
     
     btnWrap.innerHTML = `
       <span style="font-size:0.8rem; color:var(--gris);">
-        ℹ️ Los cambios se guardan automáticamente, pero puedes forzar el guardado aquí.
+        ℹ️ Los cambios se guardan automáticamente; aquí puedes verificar la sincronización.
       </span>
       <button type="button" class="btn btn-verde" id="btnGuardarCobro" style="box-shadow:0 4px 12px rgba(76,175,80,.3); padding: 12px 24px; font-weight: 700;">
-        💾 Guardar Cambios de Cobro
+        ↻ Sincronizar Cobros
+      </button>
+      <button type="button" class="btn btn-azul" id="btnMigrarComprobantesHistoricos" style="padding: 12px 18px; font-weight: 700;">
+        🔒 Proteger comprobantes históricos
       </button>
     `;
     
     // Insertar justo después de la tabla, antes de "Resumen de caja"
     tableWrap.parentNode.insertBefore(btnWrap, tableWrap.nextSibling);
     
-    // Lógica del botón
-    document.getElementById('btnGuardarCobro').addEventListener('click', function() {
-      // 1. Forzar guardado en Supabase/LocalStorage
-      if (typeof saveState === 'function') {
-        saveState();
-      }
-      
-      // 2. Mostrar notificación (Toast)
-      const toast = document.createElement('div');
-      toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:14px 26px;border-radius:50px;font-weight:700;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:999999;font-size:.95rem;';
-      toast.textContent = '✅ Cambios de cobro guardados correctamente.';
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
-      
-      // 3. Refrescar el resumen visualmente por si acaso
-      const select = document.getElementById('cobroGroupSelect');
-      if (select) {
-        // Forzamos el re-render disparando el evento change
-        select.dispatchEvent(new Event('change', { bubbles: true }));
+    // Los cambios ya se guardan por fila mediante finance-api.
+    // Este botón fuerza una lectura de confirmación desde el servidor.
+    document.getElementById('btnGuardarCobro').addEventListener('click', async function() {
+      const btn = this;
+      const textoOriginal = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Sincronizando…';
+      try {
+        if (!window.jvFinanceSessionToken) throw new Error('La sesión de Contabilidad y Finanzas no está activa.');
+        await cargarCobrosFinancieros();
+        if (typeof window.jvRenderCobrosFinance === 'function') window.jvRenderCobrosFinance();
+        const toast = document.createElement('div');
+        toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:14px 26px;border-radius:50px;font-weight:700;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:999999;font-size:.95rem;';
+        toast.textContent = '✅ Cobros sincronizados y confirmados desde el servidor.';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+      } catch (error) {
+        console.error('Error sincronizando Cobros:', error);
+        alert('❌ No se pudo confirmar la sincronización de Cobros. ' + (error.message || error));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
       }
     });
+
+    const btnMigrar = document.getElementById('btnMigrarComprobantesHistoricos');
+    if (btnMigrar && !btnMigrar.dataset.bound) {
+      btnMigrar.dataset.bound = '1';
+      btnMigrar.addEventListener('click', async function() {
+        const token = window.jvFinanceSessionToken;
+        if (!token) { alert('La sesión de Contabilidad y Finanzas no está activa.'); return; }
+        const accepted = confirm(
+          'Se migrarán los comprobantes vinculados a cobros al bucket privado y se archivarán allí los archivos históricos restantes. Las copias públicas se retirarán solo después de confirmar su copia privada. ¿Deseas continuar?'
+        );
+        if (!accepted) return;
+        const originalText = this.textContent;
+        this.disabled = true;
+        this.textContent = 'Protegiendo archivos…';
+        try {
+          await financeSessionCall('verify', {}, token);
+          const migration = await financeApiCall('migrate_legacy_files', {}, token);
+          if (!migration?.ok) {
+            throw new Error('La migración no terminó correctamente: ' + (migration?.failures || []).join('; '));
+          }
+          const archive = await financeApiCall('archive_orphaned_public_files', {}, token);
+          if (!archive?.ok) {
+            throw new Error('El archivo histórico quedó parcialmente procesado y requiere reintento: ' + (archive?.failures || []).join('; '));
+          }
+          const fresh = await financeApiCall('list', {}, token);
+          if (!fresh?.byStudent) throw new Error('No se pudo confirmar la lectura posterior de los cobros.');
+          state.cobros = fresh;
+          if (typeof window.jvRenderCobrosFinance === 'function') window.jvRenderCobrosFinance();
+          alert(
+            'Protección completada. Comprobantes vinculados migrados: ' + (migration.migrated || 0) +
+            '. Archivos históricos archivados: ' + (archive.archived || 0) +
+            '. Copias públicas retiradas: ' + ((migration.publicCopiesRemoved || 0) + (archive.publicCopiesRemoved || 0)) + '.'
+          );
+        } catch (error) {
+          console.error('Error protegiendo comprobantes históricos:', error);
+          alert('No se pudo completar la protección de todos los comprobantes. Los archivos no confirmados se conservarán para reintentar: ' + (error.message || error));
+        } finally {
+          this.disabled = false;
+          this.textContent = originalText;
+        }
+      });
+    }
   }
 
   // Ejecutar al cargar la página
@@ -29397,13 +29739,14 @@ try {
 
     const rows = filasCobroAlumno(code).filter(r => mesDeFila(r) === mes);
 
-    const pagada = rows.find(r => r.estado === 'pagado');
-    if (pagada) {
+    // No permitir que una fila pagada oculte otros conceptos pendientes.
+    const pendiente = rows.find(r => !['pagado', 'permiso_extemporaneo'].includes(r.estado || 'pendiente'));
+    if (pendiente) {
       return {
-        mes, estado: 'pagado', row: pagada,
-        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null,
-        concepto: pagada.concepto || 'Mensualidad',
-        monto: pagada.monto
+        mes, estado: 'pendiente', row: pendiente,
+        sunat: (pendiente.sunat && pendiente.sunat.url) ? pendiente.sunat : null,
+        concepto: pendiente.concepto || 'Mensualidad',
+        monto: pendiente.monto
       };
     }
 
@@ -29414,6 +29757,16 @@ try {
         sunat: (permiso.sunat && permiso.sunat.url) ? permiso.sunat : null,
         concepto: permiso.concepto || 'Mensualidad',
         monto: permiso.monto
+      };
+    }
+
+    const pagada = rows.find(r => r.estado === 'pagado');
+    if (pagada) {
+      return {
+        mes, estado: 'pagado', row: pagada,
+        sunat: (pagada.sunat && pagada.sunat.url) ? pagada.sunat : null,
+        concepto: pagada.concepto || 'Mensualidad',
+        monto: pagada.monto
       };
     }
 
