@@ -5494,6 +5494,36 @@ async function iniciarSesionPortalSeguro(role, code, password) {
   return data;
 }
 
+async function invocarFinanceApi(action, payload = {}, token = "") {
+  let accessToken = token || window.jvExamAccessToken || "";
+  if (!accessToken) {
+    const sessionResult = await window.supabaseExam?.auth?.getSession?.();
+    accessToken = sessionResult?.data?.session?.access_token || "";
+  }
+  if (!accessToken) throw new Error("No hay una sesión de portal verificada para consultar cobros.");
+  const response = await fetch(SUPABASE_URL + "/functions/v1/finance-api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + accessToken
+    },
+    body: JSON.stringify({ action, ...payload }),
+    cache: "no-store",
+    credentials: "omit"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo consultar el servicio de cobros.");
+  return result;
+}
+
+async function cargarCobrosPortalSeguro(role) {
+  const result = await invocarFinanceApi(role === "parent" ? "parent_list" : "student_list");
+  if (!result || !result.byStudent) throw new Error("El servicio no devolvió los cobros del portal.");
+  state.cobros = result;
+  return result;
+}
+
 document.getElementById("loginFormAlumno").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!supabaseStateReady) {
@@ -5506,6 +5536,7 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
   error.classList.remove("visible");
   try {
     await iniciarSesionPortalSeguro("student", user, pass);
+    await cargarCobrosPortalSeguro("student");
     document.getElementById("modalAlumno").classList.remove("visible");
     document.getElementById("userAlumno").value = "";
     document.getElementById("passAlumno").value = "";
@@ -13731,33 +13762,42 @@ let asisClaseCount = 0, asisTimerInterval = null, asisDeadline = null;
 let notasClaseCount = 0, notasTimerInterval = null, notasDeadline = null;
 let padreHijosSel = [];
 
-document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
+document.getElementById('loginFormPadre')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-
   if (!supabaseStateReady) {
     alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
     return;
   }
-
   e.stopPropagation();
   const userRaw = (document.getElementById('userPadre').value || '').trim();
   const user = userRaw.toUpperCase();
   const pass = document.getElementById('passPadre').value;
-  // Buscar por usuario exacto o por DNI (usuario = DNI)
+  const errorEl = document.getElementById('errorPadre');
   const padres = state.padres || {};
   let p = padres[user] || padres[userRaw] || null;
   if (!p) {
     const key = Object.keys(padres).find(k => k === userRaw || k === user || (padres[k].dni && String(padres[k].dni) === userRaw));
     if (key) p = padres[key];
   }
-  if (!p || String(p.password) !== String(pass)) {
-    document.getElementById('errorPadre')?.classList.add('visible');
+  if (!p) {
+    errorEl?.classList.add('visible');
     return;
   }
-  document.getElementById('errorPadre')?.classList.remove('visible');
-  // Cerrar TODOS los modales de portal (evita que quede Talento abierto)
+  const parentKey = Object.keys(padres).find(k => padres[k] === p) || user;
+  try {
+    await iniciarSesionPortalSeguro("parent", parentKey, pass);
+    await cargarCobrosPortalSeguro("parent");
+  } catch (err) {
+    console.error("Error en el acceso seguro del Portal Padres:", err);
+    if (errorEl) {
+      errorEl.textContent = err.message || "Usuario o contraseña incorrectos.";
+      errorEl.classList.add('visible');
+    }
+    return;
+  }
+  errorEl?.classList.remove('visible');
   ['modalPadre','modalTalento','modalAlumno','modalDocente'].forEach(id => document.getElementById(id)?.classList.remove('visible'));
-  currentPadreCode = Object.keys(padres).find(k => padres[k] === p) || user;
+  currentPadreCode = parentKey;
   currentPadre = p;
   adminLoggedIn = false;
   currentStudentCode = null; currentStudent = null;
@@ -13777,9 +13817,9 @@ document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
   }
 });
 document.getElementById('btnSalirP')?.addEventListener('click', () => {
-  currentPadreCode = null; currentPadre = null;
-  document.getElementById('dashboardPadre')?.classList.remove('visible');
-  document.getElementById('portalCards').style.display = 'grid';
+  state.cobros = {};
+  window.jvExamAccessToken = null;
+  window.supabaseExam?.auth.signOut().catch(() => {});
 });
 document.getElementById('btnVerProgresoHijo')?.addEventListener('click', () => {
   const box = document.getElementById('padreProgresoBox');
@@ -20513,20 +20553,29 @@ try {
 
   async function refreshRCsFromCloud() {
     try {
+      const { data: sessionData, error: sessionError } = await window.supabaseExam.auth.getSession();
+      const session = !sessionError ? sessionData?.session : null;
+      const accessToken = session?.access_token || window.jvExamAccessToken || "";
+      const role = session?.user?.app_metadata?.role || "";
+      const portalCode = String(session?.user?.app_metadata?.portal_code || "").toUpperCase();
+      const requestedCode = String(window._alumnoVerificado || "").toUpperCase();
+      if (!accessToken || role !== "student" || !portalCode || portalCode !== requestedCode) {
+        throw new Error("Para consultar el estado de cobros y el recibo, inicia sesión en el Portal Alumnos con tu propia cuenta y vuelve a intentarlo.");
+      }
       const { data, error } = await supabase.from('app_state')
         .select('data').eq('id', 'main').maybeSingle();
-      if (error || !data || !data.data) {
-     console.error('No se pudieron cargar los datos oficiales de Supabase.', error);
-     return false;
-}
+      if (error || !data || !data.data) throw new Error('No se pudieron cargar los Report Cards oficiales.');
       const remoto = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
-            state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
-      state.cobros = remoto.cobros || {};
-
+      state.reportCards = Array.isArray(remoto.reportCards) ? remoto.reportCards : [];
+      const cobros = await invocarFinanceApi("student_list", {}, accessToken);
+      if (!cobros?.byStudent || !cobros.byStudent[portalCode]) {
+        throw new Error("No se pudo recuperar el estado de cobros de tu cuenta.");
+      }
+      state.cobros = cobros;
       return true;
-
     } catch (e) {
       console.error('⛔ No se pudieron cargar los Report Cards y Cobros oficiales:', e);
+      if (window._alumnoVerificado) alert(e?.message || "No se pudieron consultar los cobros.");
       return false;
     }
   }
