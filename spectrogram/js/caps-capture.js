@@ -184,7 +184,7 @@
     review.style.display = show ? "block" : "none";
     button.style.display = show ? "none" : "block";
   }
-  function renderQualityReport(report) {
+  function renderQualityReport(report, processing) {
     if (!qualityNode || !report) return;
     const labels = { accepted: "ACEPTADA", recoverable: "RECUPERABLE", repeat: "REPETIR" };
     const colors = { accepted: "#8ee0ad", recoverable: "#f4d38a", repeat: "#ff9b9b" };
@@ -198,7 +198,10 @@
     const reasons = document.createElement("div");
     reasons.style.marginTop = "4px";
     reasons.textContent = (report.reasons || []).join(" ");
-    qualityNode.append(heading, detail, reasons);
+    const noise = document.createElement("div");
+    noise.style.marginTop = "4px";
+    noise.textContent = processing?.noiseReduction?.applied ? "Reducción conservadora de ruido aplicada (máximo 3 dB)." : "Reducción de ruido no aplicada: no se detectó un piso independiente; se evita atenuar posibles rasgos fonéticos.";
+    qualityNode.append(heading, detail, reasons, noise);
   }
   function updateSegmentLabel() {
     const start = Number(segmentStartInput.value), end = Number(segmentEndInput.value);
@@ -227,7 +230,7 @@
       processedSpectrogramUrl = URL.createObjectURL(cleaned.processedSpectrogram);
       processedPreviewAudio.src = processedPreviewUrl;
       processedSpectrogramPreview.src = processedSpectrogramUrl;
-      renderQualityReport(cleaned.quality);
+      renderQualityReport(cleaned.quality, cleaned.metadata);
       sendButton.disabled = cleaned.quality.status === "repeat";
       sendButton.textContent = cleaned.quality.status === "repeat" ? "REPETIR MUESTRA" : "ENVIAR A CAPS";
       setStatus("Segmento actualizado. La captura completa permanece intacta y alineada.");
@@ -289,7 +292,7 @@
       await freshStudentToken();
       pendingCapture = await recordPairedSample();
       segmentStartInput.value = "0"; segmentEndInput.value = "1200"; updateSegmentLabel();
-      renderQualityReport(pendingCapture.quality);
+      renderQualityReport(pendingCapture.quality, pendingCapture.processingMetadata);
       clearPreview();
       previewUrl = URL.createObjectURL(pendingCapture.audioBlob);
       previewAudio.src = previewUrl;
