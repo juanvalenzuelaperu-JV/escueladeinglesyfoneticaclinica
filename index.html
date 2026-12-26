@@ -18022,6 +18022,9 @@ console.log('Planilla lista y visible');
     delete clean.__financeSource;
     delete clean.__financeKey;
     delete clean.__financeRowId;
+    for (const kind of ['voucher', 'sunat']) {
+      if (clean[kind]?.path) delete clean[kind].url;
+    }
     const result = await financeApiCall('upsert', { ...ref, row: clean });
     if (!result?.ok) throw new Error('El servidor no confirmó el guardado del cobro.');
     row.__financeSource = ref.source;
