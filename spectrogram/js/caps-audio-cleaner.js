@@ -1,8 +1,7 @@
 (() => {
   "use strict";
-  const VERSION = "1.0.0";
+  const VERSION = "2.0.0";
   const FRAME_MS = 20;
-  const MAX_GATE_REDUCTION_DB = 3;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const percentile = (values, p) => {
     if (!values.length) return 0;
@@ -13,42 +12,6 @@
     let sum = 0;
     for (let i = start; i < end; i++) sum += data[i] * data[i];
     return Math.sqrt(sum / Math.max(1, end - start));
-  }
-  function removeDc(data) {
-    let mean = 0;
-    for (let i = 0; i < data.length; i++) mean += data[i];
-    mean /= Math.max(1, data.length);
-    const out = new Float32Array(data.length);
-    for (let i = 0; i < data.length; i++) out[i] = data[i] - mean;
-    return { data: out, dcOffset: mean };
-  }
-  function softNoiseReduction(data, sampleRate) {
-    const frame = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000));
-    const levels = [];
-    for (let start = 0; start < data.length; start += frame) {
-      levels.push(rms(data, start, Math.min(data.length, start + frame)));
-    }
-    const noiseFloor = percentile(levels, 0.12);
-    const peakFrameLevel = Math.max(0, ...levels);
-    const threshold = Math.max(0.0005, noiseFloor * 1.9);
-    const confidentNoiseFloor = peakFrameLevel > 0 && noiseFloor < peakFrameLevel * 0.18;
-    if (!confidentNoiseFloor) return { data: new Float32Array(data), noiseFloor, threshold, maxReductionDb: 0, applied: false };
-    const maxReduction = Math.pow(10, -MAX_GATE_REDUCTION_DB / 20);
-    const out = new Float32Array(data.length);
-    let gain = 1;
-    const attack = Math.exp(-1 / Math.max(1, sampleRate * 0.008));
-    const release = Math.exp(-1 / Math.max(1, sampleRate * 0.060));
-    for (let start = 0; start < data.length; start += frame) {
-      const end = Math.min(data.length, start + frame);
-      const level = rms(data, start, end);
-      const target = level < threshold ? maxReduction : 1;
-      const coefficient = target < gain ? attack : release;
-      for (let i = start; i < end; i++) {
-        gain = target + coefficient * (gain - target);
-        out[i] = data[i] * gain;
-      }
-    }
-    return { data: out, noiseFloor, threshold, maxReductionDb: MAX_GATE_REDUCTION_DB, applied: true };
   }
   function qualityReport(data, sampleRate, noiseFloor, segmentStartMs = 0, segmentEndMs = data.length / sampleRate * 1000) {
     const startIndex = clamp(Math.floor(segmentStartMs * sampleRate / 1000), 0, Math.max(0, data.length - 1));
@@ -88,23 +51,6 @@
       activeVoiceRatio: Number(activeRatio.toFixed(3)), estimatedSnrDb: Number(snrEstimateDb.toFixed(1)),
       noiseFloorRms: Number(noiseFloor.toFixed(6)), reasons
     };
-  }
-  function wavBlob(data, sampleRate) {
-    const buffer = new ArrayBuffer(44 + data.length * 2);
-    const view = new DataView(buffer);
-    const write = (offset, value) => {
-      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
-    };
-    write(0, "RIFF"); view.setUint32(4, 36 + data.length * 2, true); write(8, "WAVE");
-    write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-    write(36, "data"); view.setUint32(40, data.length * 2, true);
-    for (let i = 0; i < data.length; i++) {
-      const sample = clamp(data[i], -1, 1);
-      view.setInt16(44 + i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
-    }
-    return new Blob([buffer], { type: "audio/wav" });
   }
   function fft(real, imag) {
     const n = real.length;
