@@ -5500,10 +5500,10 @@ async function iniciarSesionPortalSeguro(role, code, password) {
 }
 
 async function invocarFinanceApi(action, payload = {}, token = "") {
-  let accessToken = token || window.jvExamAccessToken || "";
+  let accessToken = token || "";
   if (!accessToken) {
     const sessionResult = await window.supabaseExam?.auth?.getSession?.();
-    accessToken = sessionResult?.data?.session?.access_token || "";
+    accessToken = sessionResult?.data?.session?.access_token || window.jvExamAccessToken || "";
   }
   if (!accessToken) throw new Error("No hay una sesión de portal verificada para consultar cobros.");
   const response = await fetch(SUPABASE_URL + "/functions/v1/finance-api", {
