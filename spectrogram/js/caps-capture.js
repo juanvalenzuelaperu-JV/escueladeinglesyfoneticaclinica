@@ -455,6 +455,7 @@
       window.requestAnimationFrame(observeAnalysisFrame);
       setStatus("Grabando el espectro visible completo durante 1,2 segundos…");
       frameObserverActive = false;
+      const canvas = document.getElementById("spectrogram");
       if (!canvas) throw new Error("No se encontró el espectrograma visible para capturar.");
       await new Promise(resolve => window.setTimeout(resolve, 1200));
       const spectrogramBlob = await new Promise((resolve, reject) => {
@@ -494,17 +495,9 @@
           frequencyBinCount: analyser?.frequencyBinCount ?? null,
           smoothingTimeConstant: analyser?.smoothingTimeConstant ?? null,
           windowFunction: "Web Audio AnalyserNode default Blackman window",
-          hopLengthSamples: null,
-          estimatedHopLengthSamples,
-          medianFrameIntervalMs: medianFrameIntervalMs === null ? null : Math.round(medianFrameIntervalMs * 100) / 100,
-          observedFrameRateHz: medianFrameIntervalMs ? Math.round(100000 / medianFrameIntervalMs) / 100 : null,
-          hopLengthMethod: "No fixed hop; estimate from observed requestAnimationFrame interval",
-          frequencyScale: "logarithmic",
+          frequencyScale: "as displayed by the live spectrogram",
           minimumFrequencyHz: spec.freqStart ?? 20,
           maximumFrequencyHz: spec.freqEnd ?? 20000,
-          generatedSpectrogramWidthPx: 1200,
-          generatedSpectrogramHeightPx: 512,
-          analysisUpdateMethod: "requestAnimationFrame",
           captureDurationMs: 1200
         }
       };
