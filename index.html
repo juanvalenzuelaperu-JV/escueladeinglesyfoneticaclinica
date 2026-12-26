@@ -5643,7 +5643,10 @@ async function cargarCobrosFinancieros(token = window.jvFinanceSessionToken) {
   if (!window.jvFinanceLegacyFilesMigrated) {
     const migration = await financeApiCall("migrate_legacy_files", {}, token);
     if (migration?.ok) {
+      const archive = await financeApiCall("archive_orphaned_public_files", {}, token);
+      if (!archive?.ok) throw new Error("No se pudieron archivar todos los comprobantes históricos: " + (archive?.failures || []).join("; "));
       window.jvFinanceLegacyFilesMigrated = true;
+      console.info("Archivo privado de comprobantes antiguos:", archive);
       result = await financeApiCall("list", {}, token);
       state.cobros = result;
       console.info("Migración de comprobantes finalizada:", migration);
