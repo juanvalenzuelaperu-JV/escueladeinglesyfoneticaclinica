@@ -483,7 +483,7 @@
         processedAudioBlob: audioBlob,
         processedImageBlob: spectrogramBlob,
         quality: { status: "accepted" },
-        processingMetadata: { durationMs: 1200, spectrogram: imageMetadata, imageProcessing: "none" },
+        processingMetadata: { captureMode: "direct_canvas_snapshot", captureDurationMs: 1200, durationMs: 1200, spectrogram: imageMetadata, imageProcessing: "none" },
         category: selectedCategory,
         phoneme: selectedPhoneme,
         capturedAt,
