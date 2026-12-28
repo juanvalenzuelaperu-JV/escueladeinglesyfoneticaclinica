@@ -392,7 +392,10 @@
     const zeros = new Uint8Array(view.freqByteData.length * view.TEXTURE_HEIGHT);
     gl.bindTexture(gl.TEXTURE_2D, view.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, view.freqByteData.length, view.TEXTURE_HEIGHT, 0, gl.ALPHA, gl.UNSIGNED_BYTE, zeros);
+    view.freqByteData.fill(0);
     view.yoffset = 0;
+    // Redraw the WebGL canvas immediately so the previous spectrogram is no longer visible.
+    view.drawGL();
   }
   function createCaptureId() {
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -423,6 +426,8 @@
     let recorder = null;
     try {
       clearSpectrogramHistory(spec);
+      // Allow the cleared canvas to be presented before the countdown begins.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const mimeType = selectAudioMime();
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       const chunks = [];
