@@ -568,13 +568,23 @@
     setStatus("Captura cancelada. No se envió ninguna muestra a CAPS.");
   });
 
-  tryAgainButton.addEventListener("click", () => {
+  tryAgainButton.addEventListener("click", async () => {
     if (busy) return;
     pendingCapture = null;
     clearPreview();
     showReview(false);
-    setStatus("Nuevo intento: prepárate para la cuenta regresiva.");
-    captureForReview();
+    countdown.style.display = "none";
+    countdown.textContent = "";
+    const spec = window.schoolSpectrogram;
+    try {
+      if (!spec?.analyserView) throw new Error("El espectrograma todavía no está disponible.");
+      spec.stopRender();
+      clearSpectrogramHistory(spec);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      setStatus("Espectrograma limpio. Cuando estés listo, pulsa CAPTURAR MUESTRA para iniciar una nueva grabación.");
+    } catch (error) {
+      setStatus(error?.message || "No se pudo limpiar el espectrograma.", true);
+    }
   });
 
   sendButton.addEventListener("click", async () => {
