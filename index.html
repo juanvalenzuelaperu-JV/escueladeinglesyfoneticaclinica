@@ -6477,13 +6477,44 @@ document.getElementById('btnAlumnoCalCerrarDia')?.addEventListener('click', () =
   document.querySelectorAll('#alumnoCalGrid [data-alumno-cal-day]').forEach(el => { el.style.outline = 'none'; });
 });
 
- function renderStudentExams() {
+ // Helpers de compatibilidad: registros antiguos de un grupo y nuevos exámenes compartidos.
+function jvExamGroupIds(ex) {
+  if (!ex) return [];
+  const ids = Array.isArray(ex.grupoIds) ? ex.grupoIds : (ex.grupoId ? [ex.grupoId] : []);
+  return [...new Set(ids.filter(Boolean).map(String))];
+}
+function jvExamBelongsToGroup(ex, groupId) {
+  const ids = jvExamGroupIds(ex);
+  return !ids.length || ids.includes(String(groupId));
+}
+function jvExamAssignmentId(ex, groupId) {
+  if (!ex) return null;
+  const mapped = ex.assignmentIds && (ex.assignmentIds[String(groupId)] || ex.assignmentIds[groupId]);
+  if (mapped) return mapped;
+  if (String(ex.grupoId || '') === String(groupId || '') && ex.assignmentId) return ex.assignmentId;
+  const linked = (state.assignments || []).find(a => a.examId === ex.id && String(a.grupoId) === String(groupId));
+  return linked?.id || (!jvExamGroupIds(ex).length ? ex.assignmentId || null : null);
+}
+function jvStudentGroupsForExam(ex, studentCode) {
+  const mine = (typeof getStudentGroups === 'function' ? getStudentGroups(studentCode) : []).map(g => String(g.id));
+  const examGroups = jvExamGroupIds(ex);
+  return examGroups.length ? mine.filter(gid => examGroups.includes(gid)) : mine;
+}
+function jvExamAssignmentIds(ex) {
+  const mapped = ex?.assignmentIds && typeof ex.assignmentIds === 'object' ? Object.values(ex.assignmentIds).filter(Boolean) : [];
+  const ids = [...mapped];
+  if (ex?.assignmentId) ids.push(ex.assignmentId);
+  (state.assignments || []).filter(a => a.examId === ex?.id).forEach(a => ids.push(a.id));
+  return [...new Set(ids)];
+}
+
+function renderStudentExams() {
   const cont = document.getElementById("studentExamsLista");
   cont.innerHTML = "";
   cont.style.display = "block";
   const myGroups = getStudentGroups(currentStudentCode).map(g => g.id);
 const exams = (state.exams || []).filter(ex => {
-  if (ex.grupoId && !myGroups.includes(ex.grupoId)) return false;
+  if (jvExamGroupIds(ex).length && !jvExamGroupIds(ex).some(gid => myGroups.map(String).includes(gid))) return false;
   const tipo = ex.tipoExamen || "final_exam";
   return tipo === "final_exam";   // solo Examen Final
 });
@@ -6494,11 +6525,10 @@ const exams = (state.exams || []).filter(ex => {
   [...exams].sort((a, b) => (b.fechaPublicacion || "").localeCompare(a.fechaPublicacion || "")).forEach(ex => {
     // 🆕 SALVAVIDAS: Buscar en examResults o, si falla, en las notas normales
     let result = state.examResults[ex.id] && state.examResults[ex.id][currentStudentCode];
-    if (!result && ex.assignmentId) {
-      const notaGuardada = state.grades[currentStudentCode]?.[ex.assignmentId];
-      if (notaGuardada !== undefined && notaGuardada !== null) {
-        result = { nota: notaGuardada, intentos: 1 };
-      }
+    if (!result) {
+      const idsAlumno = jvStudentGroupsForExam(ex, currentStudentCode).map(gid => jvExamAssignmentId(ex, gid)).filter(Boolean);
+      const idConNota = idsAlumno.find(id => state.grades?.[currentStudentCode]?.[id] !== undefined && state.grades[currentStudentCode][id] !== null && state.grades[currentStudentCode][id] !== '');
+      if (idConNota) result = { nota: state.grades[currentStudentCode][idConNota], intentos: 1 };
     }
     
     const completado = !!result;
@@ -6521,7 +6551,7 @@ const historialHtml = historialIntentos.length
      </div>`
   : '';
 
-const grupoNombre = state.groups.find(g => g.id === ex.grupoId)?.nombre || "Todos";
+const grupoNombre = jvExamGroupIds(ex).map(gid => state.groups.find(g => String(g.id) === gid)?.nombre).filter(Boolean).join(", ") || "Todos";
 
     let accionesHtml = "";
     if (!completado) {
@@ -6596,7 +6626,7 @@ function jvPuedeRealizarSegundoIntento(result) {
   if (currentStudentCode) {
     // 1. Debe pertenecer al grupo del examen
     const myGroups = getStudentGroups(currentStudentCode).map(g => g.id);
-    if (exam.grupoId && !myGroups.includes(exam.grupoId)) {
+    if (jvExamGroupIds(exam).length && !jvExamGroupIds(exam).some(gid => myGroups.map(String).includes(gid))) {
       alert('❌ No tienes permiso para rendir este examen.\nNo perteneces al grupo asignado.');
       return;
     }
@@ -7387,77 +7417,37 @@ await window.cancelarBorradorPendiente?.();
     if (!state.grades[studentCode]) state.grades[studentCode] = {};
 
 
-const valorPrevioRegistro = testActual.assignmentId
-  ? state.grades[studentCode][testActual.assignmentId]
-  : undefined;
-
+const gruposAlumnoExamen = jvStudentGroupsForExam(testActual, studentCode);
+const assignmentIdsAlumno = gruposAlumnoExamen.map(gid => jvExamAssignmentId(testActual, gid)).filter(Boolean);
+if (!assignmentIdsAlumno.length && testActual.assignmentId) assignmentIdsAlumno.push(testActual.assignmentId);
+const valorPrevioRegistro = assignmentIdsAlumno.length ? state.grades[studentCode][assignmentIdsAlumno[0]] : undefined;
 if (!state.examResults) state.examResults = {};
 if (!state.examResults[examId]) state.examResults[examId] = {};
-
 const anterior = resultadoPrevio;
-
 const intentos = (anterior?.intentos || (anterior ? 1 : 0)) + 1;
-
-const historial = [
-  ...(anterior?.historial || []),
-  {
-    nota,
-    correctas,
-    total,
-    sinResp: sinRespuesta,
-    fecha: fechaHoyPeru(),
-    horaInicioOficial: horaInicioISOJv,
-    horaFinOficial: horaFinISOJv,
-    zonaHoraria: 'America/Lima'
-  }
-];
-
-// Si el docente modificó la nota,
-// conservar su calificación como nota oficial vigente.
-const conservaNotaDocente =
-  anterior?.ultimaModificacion === 'docente_manual' &&
-  anterior.nota !== undefined &&
-  anterior.nota !== null &&
-  anterior.nota !== '';
-
-// Registrar el resultado del intento y conservar
-// la nota oficial vigente si el docente la modificó.
-if (testActual.assignmentId && !conservaNotaDocente) {
-  state.grades[studentCode][testActual.assignmentId] = nota;
-}
-
+const historial = [...(anterior?.historial || []), {
+  nota, correctas, total, sinResp: sinRespuesta, fecha: fechaHoyPeru(),
+  horaInicioOficial: horaInicioISOJv, horaFinOficial: horaFinISOJv, zonaHoraria: 'America/Lima'
+}];
+const conservaNotaDocente = anterior?.ultimaModificacion === 'docente_manual' &&
+  anterior.nota !== undefined && anterior.nota !== null && anterior.nota !== '';
+const notaOficial = conservaNotaDocente ? anterior.nota : nota;
 state.examResults[examId][studentCode] = {
-  ...(anterior || {}),
-  nota: conservaNotaDocente ? anterior.nota : nota,
-  correctas,
-  total,
-  sinResp: sinRespuesta,
-  fecha: fechaHoyPeru(),
-  horaInicioOficial: horaInicioISOJv,
-  horaFinOficial: horaFinISOJv,
-  zonaHoraria: 'America/Lima',
-  intentos,
-  historial,
-  origen: 'portal_alumno'
+  ...(anterior || {}), nota: notaOficial, correctas, total, sinResp: sinRespuesta,
+  fecha: fechaHoyPeru(), horaInicioOficial: horaInicioISOJv, horaFinOficial: horaFinISOJv,
+  zonaHoraria: 'America/Lima', intentos, historial, origen: 'portal_alumno'
 };
-
-// Vincular el resultado con el Registro Docente.
-if (testActual.assignmentId) {
+if (assignmentIdsAlumno.length) {
   if (!state.gradesMeta) state.gradesMeta = {};
-  if (!state.gradesMeta[studentCode]) {
-    state.gradesMeta[studentCode] = {};
-  }
-
-  // Conservar los metadatos originales si ya existen.
-  if (!state.gradesMeta[studentCode][testActual.assignmentId]) {
-    state.gradesMeta[studentCode][testActual.assignmentId] = {
-      origen: 'portal_alumno',
-      valorOriginal: valorPrevioRegistro,
-      fecha: obtenerMarcaTemporalOficialISO(),
-      examenNombre: testActual.nombre || 'Examen',
-      examenId: examId
+  if (!state.gradesMeta[studentCode]) state.gradesMeta[studentCode] = {};
+  assignmentIdsAlumno.forEach(assignmentId => {
+    const valorAnterior = state.grades[studentCode][assignmentId];
+    if (!conservaNotaDocente) state.grades[studentCode][assignmentId] = notaOficial;
+    if (!state.gradesMeta[studentCode][assignmentId]) state.gradesMeta[studentCode][assignmentId] = {
+      origen: 'portal_alumno', valorOriginal: valorAnterior, fecha: obtenerMarcaTemporalOficialISO(),
+      examenNombre: testActual.nombre || 'Examen', examenId: examId
     };
-  }
+  });
 }
 
     // Resultado y eliminación del borrador en la misma escritura.
@@ -8536,7 +8526,7 @@ document.getElementById("dAsisFecha")?.addEventListener("change", () => {
 function renderTeacherExamsReadOnly() {
   const cont = document.getElementById("dExamenesLista"); cont.innerHTML = "";
   const myGroups = getTeacherGroups(currentTeacherCode).map(g => g.id);
-  const exams = (state.exams || []).filter(ex => !ex.grupoId || myGroups.includes(ex.grupoId));
+  const exams = (state.exams || []).filter(ex => !jvExamGroupIds(ex).length || jvExamGroupIds(ex).some(gid => myGroups.map(String).includes(gid)));
   if (!exams.length) { cont.innerHTML = `<div class="empty-state">📭 Sin exámenes.</div>`; return; }
   [...exams].forEach(ex => { const card = document.createElement("div"); card.className = "exam-link-card"; card.innerHTML = `<div class="exam-link-info"><h4>📝 ${ex.nombre}</h4><p>${ex.preguntas ? ex.preguntas.length : 0} preguntas</p></div>`; cont.appendChild(card); });
 }
@@ -9842,7 +9832,54 @@ if (tipoExamen === 'readers') {
     let creados = 0;
     let reemplazados = 0;
 
-    if (!esNuevaParaGrupos) {
+    if (tipoExamen === 'final_exam' || tipoExamen === 'readers') {
+      const evento = !esNuevaParaGrupos ? {
+        grupoId: optElegida.dataset.grupoId, eventId: optElegida.dataset.eventId,
+        eventNombre: optElegida.dataset.eventNombre, eventFecha: optElegida.dataset.eventFecha,
+        examExistId: optElegida.dataset.examExistId, asgPrevia: optElegida.dataset.asgId
+      } : null;
+      if (evento && !grupoIds.map(String).includes(String(evento.grupoId))) throw new Error('El grupo del evento calendarizado debe estar seleccionado.');
+      if (evento?.examExistId) {
+        const previos = state.examResults?.[evento.examExistId] || {};
+        if (Object.keys(previos).length) throw new Error('La evaluación ya tiene resultados. No se reemplazará para proteger su historial.');
+        state.exams = (state.exams || []).filter(x => x.id !== evento.examExistId);
+        delete state.examResults[evento.examExistId];
+        reemplazados++;
+      }
+      if (!Array.isArray(state.assignments)) state.assignments = [];
+      const examId = 'exam_' + Date.now(), fechaPub = evento?.eventFecha || fechaHoyPeru(), assignmentIds = {};
+      grupoIds.forEach((grupoId, idx) => {
+        const esGrupoEvento = evento && String(evento.grupoId) === String(grupoId);
+        let asg = esGrupoEvento && evento.asgPrevia ? state.assignments.find(a => a.id === evento.asgPrevia) : null;
+        if (!asg) {
+          asg = {
+            id: 'asg_exam_' + Date.now() + '_' + idx, criterio: criterioAsignacion,
+            nombre: '📝 ' + (esGrupoEvento && evento.eventNombre ? evento.eventNombre : nombre),
+            fechaInicio: fechaPub, fechaFin, esExamen: true, examId, grupoId,
+            calendarEventId: esGrupoEvento ? (evento.eventId || null) : null,
+            createdBy: 'examen_manual_multigrupo'
+          };
+          state.assignments.push(asg);
+        } else {
+          Object.assign(asg, {criterio:criterioAsignacion, esExamen:true, examId, grupoId});
+          if (fechaFin) asg.fechaFin = fechaFin;
+          asg.calendarEventId = evento.eventId || null;
+        }
+        assignmentIds[String(grupoId)] = asg.id;
+      });
+      const grupoPrincipal = grupoIds[0];
+      state.exams.push({
+        id: examId, visibleParaAlumnos: false, nombre: evento?.eventNombre || nombre,
+        grupoId: grupoPrincipal, grupoIds: [...grupoIds],
+        assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
+        calendarEventId: evento?.eventId || null, fechaPublicacion: fechaPub,
+        preguntas: JSON.parse(JSON.stringify(preguntasBase)), intentosPermitidos, descripcion, fechaFin,
+        tipoExamen, criterio: criterioAsignacion, readerCover: readerCoverUrl, readerText
+      });
+      state.examResults[examId] = {};
+      creados = 1;
+    } else {
+if (!esNuevaParaGrupos) {
       // ═══════ CASO A: vincular a un evento específico ═══════
       const grupoId      = optElegida.dataset.grupoId;
       const eventId      = optElegida.dataset.eventId;
@@ -9951,6 +9988,7 @@ readerText: readerText
         state.examResults[examId] = {};
         creados++;
       });
+    }
     }
 
     // Reset
@@ -23207,7 +23245,7 @@ function renderStudentReaders() {
 
   const exams = (state.exams || []).filter(ex =>
     ex.tipoExamen === "readers" &&
-    (!ex.grupoId || groupIds.includes(ex.grupoId))
+    (!jvExamGroupIds(ex).length || jvExamGroupIds(ex).some(gid => groupIds.map(String).includes(gid)))
   );
 
   if (!exams.length) {
@@ -23226,7 +23264,8 @@ function renderStudentReaders() {
     const maxIntentos = ex.intentosPermitidos || 1;
     const realizados = result?.intentos || (result ? 1 : 0);
     const puedeReintentar = result && realizados < maxIntentos && (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
-    const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
+    const gruposExamen = jvExamGroupIds(ex).map(gid => (state.groups || []).find(g => String(g.id) === gid)).filter(Boolean);
+    const grupoNombre = gruposExamen.map(g => g.nombre).join(", ") || "—";
 
     let acciones = "";
 
@@ -23253,7 +23292,7 @@ function renderStudentReaders() {
       <div class="exam-link-card" style="align-items:center;">
         <div class="exam-link-info">
           <h4>📗 ${ex.nombre}</h4>
-          <p>${grupo?.nombre || "—"}</p>
+          <p>${grupoNombre}</p>
           <small>
             📅 ${ex.fechaPublicacion ? formatearFecha(ex.fechaPublicacion) : "—"}
             · ${ex.preguntas?.length || 0} preguntas
@@ -24852,7 +24891,55 @@ if (tipoExamen === 'readers') {
       console.log('📌 Evaluación destino:', evaluacionDestino);
 
       let creados = 0;
-      cbsMarcados.forEach((grupoId, idx) => {
+      if (tipoExamen === 'final_exam' || tipoExamen === 'readers') {
+        let grupoEventoId = null, calendarEventId = null, fechaEvento = null, nombreEvento = null, assignmentDestino = null;
+        if (evaluacionDestino.startsWith('ev__')) {
+          const parts = evaluacionDestino.split('__'), fechaEv = parts[1], eventId = parts.slice(2).join('__');
+          const encontrado = cbsMarcados.map(gid => ({gid, ev:(state.calendarEvents?.[fechaEv] || []).find(e => e.id === eventId && String(e.grupoId) === String(gid))})).find(x => x.ev);
+          if (!encontrado) throw new Error('El evento elegido no pertenece a ninguno de los grupos seleccionados.');
+          grupoEventoId = String(encontrado.gid); calendarEventId = encontrado.ev.id; fechaEvento = fechaEv; nombreEvento = encontrado.ev.nombre;
+        } else if (evaluacionDestino !== '__nueva__') {
+          assignmentDestino = (state.assignments || []).find(a => a.id === evaluacionDestino && cbsMarcados.map(String).includes(String(a.grupoId))) || null;
+          if (assignmentDestino) grupoEventoId = String(assignmentDestino.grupoId);
+        }
+        if (!Array.isArray(state.assignments)) state.assignments = [];
+        const examId = 'exam_' + Date.now(), assignmentIds = {};
+        cbsMarcados.forEach((grupoId, idx) => {
+          const esGrupoDestino = grupoEventoId !== null && grupoEventoId === String(grupoId);
+          let asg = esGrupoDestino ? assignmentDestino : null;
+          if (!asg && esGrupoDestino && calendarEventId) asg = state.assignments.find(a =>
+            String(a.grupoId) === String(grupoId) &&
+            (a.calendarEventId === calendarEventId || (a.criterio === criterio && a.fechaInicio === fechaEvento && a.nombre === nombreEvento))
+          ) || null;
+          if (!asg) {
+            asg = {
+              id: 'asg_exam_' + Date.now() + '_' + idx, criterio,
+              nombre: '📝 ' + (esGrupoDestino && nombreEvento ? nombreEvento : nombre),
+              fechaInicio: fechaEvento || fechaPub, fechaFin: esGrupoDestino && fechaEvento ? fechaEvento : null,
+              esExamen: true, examId, grupoId, calendarEventId: esGrupoDestino ? calendarEventId : null,
+              createdBy: 'import-documento-multigrupo'
+            };
+            state.assignments.push(asg);
+          } else {
+            Object.assign(asg, {esExamen:true, examId, grupoId, criterio});
+            if (calendarEventId) asg.calendarEventId = calendarEventId;
+            if (asg.nombre && !asg.nombre.includes(nombre)) asg.nombre += ' · ' + nombre;
+          }
+          assignmentIds[String(grupoId)] = asg.id;
+        });
+        const grupoPrincipal = cbsMarcados[0];
+        state.exams.push({
+          id: examId, visibleParaAlumnos: false, nombre, grupoId: grupoPrincipal,
+          grupoIds: [...cbsMarcados], assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
+          fechaPublicacion: fechaEvento || fechaPub, preguntas: JSON.parse(JSON.stringify(preguntasFinales)),
+          intentosPermitidos: intentos, descripcion: 'Importado desde documento', fechaFin: null,
+          tipoExamen, criterio, readerCover: tipoExamen === 'readers' ? readerCoverUrl : null,
+          readerText: tipoExamen === 'readers' ? readerText : null, calendarEventId: calendarEventId || null
+        });
+        state.examResults[examId] = {};
+        creados = 1;
+      } else {
+        cbsMarcados.forEach((grupoId, idx) => {
         const examId = 'exam_' + (Date.now() + idx);
         let asgId = null;
         let calendarEventId = null;
@@ -24959,6 +25046,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         state.examResults[examId] = {};
         creados++;
       });
+      }
 
       saveState();
       if (typeof renderAdminExams === 'function') renderAdminExams();
@@ -25055,7 +25143,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
         registro && Object.prototype.hasOwnProperty.call(registro, a.id) &&
         registro[a.id] !== undefined && registro[a.id] !== null && registro[a.id] !== ''
       );
-      const vinculadaAExamen = (state.exams || []).some(ex => ex.assignmentId === a.id);
+      const vinculadaAExamen = (state.exams || []).some(ex => jvExamAssignmentIds(ex).includes(a.id));
       return tieneNotas || vinculadaAExamen;
     }
 
@@ -25119,7 +25207,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
           registro && Object.prototype.hasOwnProperty.call(registro, x.id) &&
           registro[x.id] !== undefined && registro[x.id] !== null && registro[x.id] !== ''
         );
-        return tieneNotas || (state.exams || []).some(ex => ex.assignmentId === x.id);
+        return tieneNotas || (state.exams || []).some(ex => jvExamAssignmentIds(ex).includes(x.id));
       };
       return tieneDatos(anterior) || tieneDatos(a);
     });
@@ -26332,12 +26420,12 @@ if (parent) {
       const tipoExamenBuscado = criterioId === 'online_homework' ? 'online_workbook' : criterioId;
 
       exams.forEach(function (ex) {
-        if (ex.grupoId && myGroupIds.indexOf(ex.grupoId) === -1) return;
+        if (jvExamGroupIds(ex).length && !jvExamGroupIds(ex).some(gid => myGroupIds.map(String).includes(gid))) return;
         const exTipo = ex.tipoExamen || 'final_exam';
         if (exTipo !== tipoExamenBuscado) return;
 
         // Si el examen ya fue procesado por asignación, saltarlo
-        if (ex.assignmentId && asgIdsProcesados[ex.assignmentId]) return;
+        if (jvExamAssignmentIds(ex).some(id => asgIdsProcesados[id])) return;
 
         const exRes = examResults[ex.id];
         const res = exRes ? exRes[currentStudentCode] : null;
