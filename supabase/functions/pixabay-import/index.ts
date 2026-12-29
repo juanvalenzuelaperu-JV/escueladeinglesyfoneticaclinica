@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGIN = "https://juanvalenzuelaperu-jv.github.io";
 const ADMIN_EMAIL = "juanvalenzuelaperu@gmail.com";
+const ADMIN_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const corsHeaders = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
@@ -36,7 +37,7 @@ async function authenticate(req: Request) {
   const { data, error } = await admin.auth.getUser(match[1]);
   if (error || !data.user) return null;
   const email = (data.user.email || "").trim().toLowerCase();
-  if (email !== ADMIN_EMAIL || !data.user.email_confirmed_at) return null;
+  if (data.user.id !== ADMIN_USER_ID || email !== ADMIN_EMAIL || !data.user.email_confirmed_at) return null;
   return data.user;
 }
 
