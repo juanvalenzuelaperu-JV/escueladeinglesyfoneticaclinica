@@ -7782,11 +7782,11 @@ function obtenerNotasRC(studentCode, groupId) {
 
     if (criterioId === 'final_exam') {
       const examenVinculado = (state.exams || []).find(ex =>
-        String(ex.grupoId) === String(groupId) &&
+        jvExamBelongsToGroup(ex, groupId) &&
         ex.tipoExamen === 'final_exam' &&
         (
           (ex.calendarEventId && String(ex.calendarEventId) === String(ev.id)) ||
-          (ex.assignmentId && String(ex.assignmentId) === String(assignmentId))
+          (jvExamAssignmentId(ex, groupId) && String(jvExamAssignmentId(ex, groupId)) === String(assignmentId))
         )
       );
 
@@ -10713,9 +10713,9 @@ function renderAdminExams() {
   </div>`;
 
   ordenados.forEach(ex => {
-    const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
-    const grupoNombre = grupo ? grupo.nombre : "Sin grupo";
-    const totalAlumnos = grupo ? (grupo.studentCodes || []).length : 0;
+    const gruposExamen = jvExamGroupIds(ex).map(gid => (state.groups || []).find(g => String(g.id) === gid)).filter(Boolean);
+    const grupoNombre = gruposExamen.map(g => g.nombre).join(", ") || "Sin grupo";
+    const totalAlumnos = new Set(gruposExamen.flatMap(g => g.studentCodes || [])).size;
     const resultados = (state.examResults && state.examResults[ex.id]) || {};
     const rendidos = Object.values(resultados).filter(r => r && r.nota !== undefined).length;
     const intentosMax = ex.intentosPermitidos || 1;
@@ -25825,12 +25825,12 @@ evaluacionesCriterio.forEach(ev => {
   // 3. Buscar el examen vinculado al mismo evento
   // o a su asignación exacta.
   const examen = (state.exams || []).find(ex =>
-    ex.grupoId === ev.grupoId &&
+    jvExamBelongsToGroup(ex, ev.grupoId) &&
     (
       ex.calendarEventId === ev.id ||
       (
         asignacion &&
-        ex.assignmentId === asignacion.id
+        jvExamAssignmentId(ex, ev.grupoId) === asignacion.id
       )
     )
   );
@@ -27259,7 +27259,7 @@ document.addEventListener('jv:examen-confirmado', function () {
     if (!jvExamAssignmentId(ex, gid)) return false;
 
     return (state.assignments || []).some(a =>
-      a.id === ex.assignmentId &&
+      a.id === jvExamAssignmentId(ex, gid) &&
       a.grupoId === gid &&
       a.calendarEventId === col.id
     );
@@ -27300,7 +27300,7 @@ if (
   const asgId = notasAsgId(gid, col, idx);
 
   const metaItem =
-    state.gradesMeta?.[c]?.[exam.assignmentId];
+    state.gradesMeta?.[c]?.[asgId];
 
   const valorOriginal = metaItem?.origen === 'portal_alumno'
     ? metaItem.valorOriginal
@@ -30478,7 +30478,7 @@ window.saveStateRaw = function (s) {
     if (!jvExamAssignmentId(ex, gid)) return false;
 
     const asignacion = (state.assignments || []).find(a =>
-      a.id === ex.assignmentId &&
+      a.id === jvExamAssignmentId(ex, gid) &&
       a.grupoId === gid &&
       a.calendarEventId === col.id
     );
