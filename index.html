@@ -6646,13 +6646,10 @@ function jvPuedeRealizarSegundoIntento(result) {
   state.examResults?.[examId]?.[currentStudentCode] || null;
 
 // Mantener coherencia con la tarjeta del alumno.
-if (!result && exam.assignmentId) {
-  const notaGuardada =
-    state.grades?.[currentStudentCode]?.[exam.assignmentId];
-
-  if (notaGuardada !== undefined && notaGuardada !== null && notaGuardada !== '') {
-    result = { nota: notaGuardada, intentos: 1 };
-  }
+if (!result) {
+  const idsAlumno = jvStudentGroupsForExam(exam, currentStudentCode).map(gid => jvExamAssignmentId(exam, gid)).filter(Boolean);
+  const idConNota = idsAlumno.find(id => state.grades?.[currentStudentCode]?.[id] !== undefined && state.grades[currentStudentCode][id] !== null && state.grades[currentStudentCode][id] !== '');
+  if (idConNota) result = { nota: state.grades[currentStudentCode][idConNota], intentos: 1 };
 }
 
 const realizados = result?.intentos || (result ? 1 : 0);
@@ -10759,7 +10756,7 @@ function abrirEditarExamen(examId) {
   const ex = (state.exams || []).find(e => e.id === examId);
   if (!ex) { alert("Examen no encontrado."); return; }
 
-  const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
+  const grupoNombre = jvExamGroupIds(ex).map(gid => (state.groups || []).find(g => String(g.id) === gid)?.nombre).filter(Boolean).join(", ") || "Sin grupo";
 
   document.getElementById("editExamId").value         = ex.id;
   document.getElementById("editExamNombre").value     = ex.nombre || "";
@@ -10767,7 +10764,7 @@ function abrirEditarExamen(examId) {
   document.getElementById("editExamFechaPub").value   = ex.fechaPublicacion || "";
   document.getElementById("editExamFechaFin").value   = ex.fechaFin || "";
   document.getElementById("editExamIntentos").value   = ex.intentosPermitidos || 1;
-  document.getElementById("editExamGrupo").value      = grupo ? grupo.nombre : "Sin grupo";
+  document.getElementById("editExamGrupo").value      = grupoNombre;
   document.getElementById("editExamPreguntas").value  = `${(ex.preguntas || []).length} pregunta(s)`;
 
   document.getElementById("modalEditarExamen")?.classList.add("visible");
@@ -10789,13 +10786,10 @@ document.getElementById("formEditarExamen")?.addEventListener("submit", (e) => {
   ex.intentosPermitidos = parseInt(document.getElementById("editExamIntentos").value, 10) || 1;
 
   // Sincronizar la asignación asociada (nombre y fecha fin)
-  if (ex.assignmentId) {
-    const asg = (state.assignments || []).find(a => a.id === ex.assignmentId);
-    if (asg) {
-      asg.nombre = "📝 " + nombre;
-      if (ex.fechaFin) asg.fechaFin = ex.fechaFin;
-    }
-  }
+  jvExamAssignmentIds(ex).forEach(assignmentId => {
+    const asg = (state.assignments || []).find(a => a.id === assignmentId);
+    if (asg) { asg.nombre = "📝 " + nombre; if (ex.fechaFin) asg.fechaFin = ex.fechaFin; }
+  });
 
   saveState();
   document.getElementById("modalEditarExamen")?.classList.remove("visible");
@@ -25311,7 +25305,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   if (!gid || !col) return null;
 
   const examenes = (state.exams || []).filter(ex =>
-    ex.grupoId === gid
+    jvExamBelongsToGroup(ex, gid)
   );
 
   // Primero relacionar la columna con la asignación que realmente usa
@@ -25321,7 +25315,7 @@ readerText: tipoExamen === 'readers' ? readerText : null,
     ? notasAsgId(gid, col, idx)
     : null;
   const porAsignacionId = examenes.find(ex =>
-    ex.assignmentId && assignmentId && ex.assignmentId === assignmentId
+    jvExamAssignmentId(ex, gid) && assignmentId && jvExamAssignmentId(ex, gid) === assignmentId
   );
   if (porAsignacionId) return porAsignacionId;
 
@@ -25951,14 +25945,14 @@ evaluacionesCriterio.forEach(ev => {
   function getExamForColumn(gid, col, idx) {
   if (!gid || !col) return null;
 
-  const examenes = (state.exams || []).filter(ex => ex.grupoId === gid);
+  const examenes = (state.exams || []).filter(ex => jvExamBelongsToGroup(ex, gid));
 
   // Priorizar la asignación que el propio Registro Docente usa para la columna.
   const assignmentId = typeof notasAsgId === 'function'
     ? notasAsgId(gid, col, idx)
     : null;
   const porAsignacion = examenes.find(ex =>
-    ex.assignmentId && assignmentId && ex.assignmentId === assignmentId
+    jvExamAssignmentId(ex, gid) && assignmentId && jvExamAssignmentId(ex, gid) === assignmentId
   );
   if (porAsignacion) return porAsignacion;
 
@@ -26219,12 +26213,12 @@ const asignacionPortal =
 // Obtener también el examen vinculado, si existe.
 const examenPortal =
   (state.exams || []).find(ex =>
-    ex.grupoId === gid &&
+    jvExamBelongsToGroup(ex, gid) &&
     (
       ex.calendarEventId === col.id ||
       (
         asignacionPortal &&
-        ex.assignmentId === asignacionPortal.id
+        jvExamAssignmentId(ex, gid) === asignacionPortal.id
       )
     )
   );
@@ -27120,7 +27114,7 @@ document.addEventListener('jv:examen-confirmado', function () {
 
       // Buscamos exámenes del grupo que no estén en las columnas del calendario
       const examenesOcultos = (state.exams || []).filter(ex => 
-        ex.grupoId === gid && 
+        jvExamBelongsToGroup(ex, gid) && 
         (ex.tipoExamen === 'online_workbook' || ex.tipoExamen === 'final_exam')
       );
 
@@ -27243,7 +27237,7 @@ document.addEventListener('jv:examen-confirmado', function () {
   if (!gid || !col || !col.id) return null;
 
   const examenes = (state.exams || []).filter(ex =>
-    ex.grupoId === gid
+    jvExamBelongsToGroup(ex, gid)
   );
 
   // 1. Coincidencia exacta del evento de calendario.
@@ -27255,7 +27249,7 @@ document.addEventListener('jv:examen-confirmado', function () {
 
   // 2. Coincidencia exacta mediante la asignación vinculada.
   const porAsignacion = examenes.find(ex => {
-    if (!ex.assignmentId) return false;
+    if (!jvExamAssignmentId(ex, gid)) return false;
 
     return (state.assignments || []).some(a =>
       a.id === ex.assignmentId &&
@@ -27399,7 +27393,7 @@ input.title = 'Calificación oficial';
 
       // Buscar únicamente un examen vinculado a este evento exacto.
 const examenes = (state.exams || []).filter(ex =>
-  ex.grupoId === gid
+  jvExamBelongsToGroup(ex, gid)
 );
 
 const examPorEvento = examenes.find(ex =>
@@ -27407,10 +27401,10 @@ const examPorEvento = examenes.find(ex =>
 );
 
 const examPorAsignacion = examenes.find(ex => {
-  if (!ex.assignmentId) return false;
+  if (!jvExamAssignmentId(ex, gid)) return false;
 
   return (state.assignments || []).some(a =>
-    a.id === ex.assignmentId &&
+    a.id === jvExamAssignmentId(ex, gid) &&
     a.grupoId === gid &&
     a.calendarEventId === col.id
   );
@@ -27881,14 +27875,16 @@ function fechaCreacionExamen(ex) {
 
 // ¿El examen pertenece al ciclo presente de su grupo?
 function examEnCicloActual(ex) {
-  const g = (state.groups || []).find(x => x.id === ex.grupoId);
-  if (!g || g.cerrado) return false;
-
-  const r = rangoCicloGrupo(g);
-  if (!r) return true; // sin ciclo definido: no lo ocultamos
-
-  const enRango = f => f && f >= r.ini && f <= r.fin;
-  return enRango(ex.fechaPublicacion) || enRango(fechaCreacionExamen(ex));
+  const grupos = jvExamGroupIds(ex).length
+    ? jvExamGroupIds(ex).map(gid => (state.groups || []).find(x => String(x.id) === gid)).filter(Boolean)
+    : (state.groups || []).filter(g => !g.cerrado);
+  return grupos.some(g => {
+    if (!g || g.cerrado) return false;
+    const r = rangoCicloGrupo(g);
+    if (!r) return true;
+    const enRango = f => f && f >= r.ini && f <= r.fin;
+    return enRango(ex.fechaPublicacion) || enRango(fechaCreacionExamen(ex));
+  });
 }
    window.renderAdminExams = function () {
     inyectarFiltrosUI();
@@ -27912,10 +27908,10 @@ if (sinFiltro && badge) badge.style.display = 'none';
     let exams = [...(state.exams || [])];
 
     if (filtroGrupoId) {
-      exams = exams.filter(ex => ex.grupoId === filtroGrupoId);
+      exams = exams.filter(ex => jvExamBelongsToGroup(ex, filtroGrupoId));
     } else if (filtroDocenteCode) {
       const gruposDelDocente = (state.groups || []).filter(g => g.teacherCode === filtroDocenteCode).map(g => g.id);
-      exams = exams.filter(ex => gruposDelDocente.includes(ex.grupoId));
+      exams = exams.filter(ex => jvExamGroupIds(ex).some(gid => gruposDelDocente.map(String).includes(gid)));
     }
  // Solo exámenes del ciclo presente de cada grupo
 exams = exams.filter(examEnCicloActual);
@@ -27953,9 +27949,9 @@ exams = exams.filter(examEnCicloActual);
 
     let html = '';
     exams.forEach(ex => {
-      const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
-      const grupoNombre = grupo ? grupo.nombre : "Sin grupo";
-      const totalAlumnos = grupo ? (grupo.studentCodes || []).length : 0;
+      const gruposExamen = jvExamGroupIds(ex).map(gid => (state.groups || []).find(g => String(g.id) === gid)).filter(Boolean);
+      const grupoNombre = gruposExamen.map(g => g.nombre).join(", ") || "Sin grupo";
+      const totalAlumnos = new Set(gruposExamen.flatMap(g => g.studentCodes || [])).size;
       const resultados = (state.examResults && state.examResults[ex.id]) || {};
       const rendidos = Object.values(resultados).filter(r => r && r.nota !== undefined).length;
       const intentosMax = ex.intentosPermitidos || 1;
@@ -28086,7 +28082,7 @@ exams = exams.filter(examEnCicloActual);
 
     // 4) Fallback: examResults, solo con vínculo inequívoco.
 const examenesGrupo = (state.exams || []).filter(ex =>
-  ex.grupoId === gid &&
+  jvExamBelongsToGroup(ex, gid) &&
   (ex.tipoExamen === 'online_workbook'
     ? 'online_homework'
     : (ex.tipoExamen || 'final_exam')) === crit
@@ -28098,7 +28094,7 @@ const examPorEvento = col.id
 
 const examPorAsignacion = col.id
   ? examenesGrupo.find(ex => {
-      if (!ex.assignmentId) return false;
+      if (!jvExamAssignmentId(ex, gid)) return false;
 
       return (state.assignments || []).some(a =>
         a.id === ex.assignmentId &&
@@ -30458,7 +30454,7 @@ window.saveStateRaw = function (s) {
   if (!gid || !col || !col.id) return null;
 
   const examenes = (state.exams || []).filter(ex =>
-    ex.grupoId === gid &&
+    jvExamBelongsToGroup(ex, gid) &&
     normT(ex.tipoExamen || 'final_exam') === normT(col.tipo)
   );
 
@@ -30472,7 +30468,7 @@ window.saveStateRaw = function (s) {
 
   // 2. Segunda opción: asignación vinculada al evento exacto.
   const porAsignacion = examenes.find(ex => {
-    if (!ex.assignmentId) return false;
+    if (!jvExamAssignmentId(ex, gid)) return false;
 
     const asignacion = (state.assignments || []).find(a =>
       a.id === ex.assignmentId &&
@@ -33041,9 +33037,8 @@ function alumnoTieneNotaEnColumna(gid, col, indice, codigo) {
     if (esNotaValida(resultado?.nota)) return true;
 
     // Nota vinculada directamente a la asignación del examen.
-    const notaExamen = exam.assignmentId
-      ? state.grades?.[codigo]?.[exam.assignmentId]
-      : undefined;
+    const idsAsignacion = jvStudentGroupsForExam(exam, codigo).map(gid => jvExamAssignmentId(exam, gid)).filter(Boolean);
+    const notaExamen = idsAsignacion.map(id => state.grades?.[codigo]?.[id]).find(v => v !== undefined && v !== null && v !== '');
 
     if (esNotaValida(notaExamen)) return true;
   }
@@ -37976,7 +37971,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 
     const group = (state.groups || []).find(g => g.id === gid);
     const codes = group?.studentCodes || [];
-    const exams = (state.exams || []).filter(ex => ex.grupoId === gid);
+    const exams = (state.exams || []).filter(ex => jvExamBelongsToGroup(ex, gid));
 
     notasCalColumns.forEach((col, i) => {
       const idx = i + 1;
@@ -37987,7 +37982,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
         (typeof notasAsgId === 'function' ? notasAsgId(gid, col, idx) : null);
 
       const exam = exams.find(ex =>
-        (ex.assignmentId && assignmentId && ex.assignmentId === assignmentId) ||
+        (jvExamAssignmentId(ex, gid) && assignmentId && jvExamAssignmentId(ex, gid) === assignmentId) ||
         (ex.calendarEventId && col.id && ex.calendarEventId === col.id)
       );
       if (!exam) return;
@@ -38004,7 +37999,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
           attemptResult.nota !== null &&
           attemptResult.nota !== ''
             ? attemptResult.nota
-            : (exam.assignmentId ? state.grades?.[code]?.[exam.assignmentId] : undefined);
+            : (jvStudentGroupsForExam(exam, code).map(gid => jvExamAssignmentId(exam, gid)).map(id => id ? state.grades?.[code]?.[id] : undefined).find(v => v !== undefined && v !== null && v !== ''));
 
         if (officialGrade === undefined || officialGrade === null || officialGrade === '') return;
 
