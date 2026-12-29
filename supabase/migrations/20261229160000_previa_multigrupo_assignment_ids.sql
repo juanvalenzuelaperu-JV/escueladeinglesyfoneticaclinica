@@ -107,4 +107,49 @@ begin
 end;
 $function$;
 
+
+-- Ejecuta la sincronización de todas las asignaciones del alumno en una sola
+-- llamada RPC/una sola transacción. Si cualquier asignación falla, se revierte todo.
+create or replace function public.persist_exam_grades_with_override(
+  p_exam_id text,
+  p_student_code text,
+  p_assignment_ids text[],
+  p_result jsonb,
+  p_automatic_score numeric,
+  p_operation_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_assignment_id text;
+  v_result jsonb;
+  v_ids text[] := coalesce(p_assignment_ids, array[null::text]);
+  v_suffix text;
+begin
+  if cardinality(v_ids) = 0 then
+    v_ids := array[null::text];
+  end if;
+
+  foreach v_assignment_id in array v_ids loop
+    v_suffix := case when v_assignment_id is null then '' else ':' || v_assignment_id end;
+    v_result := public.persist_exam_grade_with_override(
+      p_exam_id,
+      p_student_code,
+      v_assignment_id,
+      p_result,
+      p_automatic_score,
+      p_operation_id || v_suffix
+    );
+  end loop;
+
+  return coalesce(v_result, jsonb_build_object('ok', true, 'result', p_result));
+end;
+$function$;
+
+revoke all on function public.persist_exam_grades_with_override(text,text,text[],jsonb,numeric,text) from public, anon, authenticated;
+grant execute on function public.persist_exam_grades_with_override(text,text,text[],jsonb,numeric,text) to service_role;
+
 commit;
