@@ -34,4 +34,8 @@ La configuración de `verify_jwt = false` está documentada también en `supabas
 6. Comprobar que una solicitud sin token, con token de otro usuario o desde otro origen es rechazada.
 7. Confirmar que una imagen importada queda guardada en la pregunta sin volver a descargarla desde Pixabay.
 
-El HTML del branch no debe publicarse en `main` hasta que las dos funciones estén desplegadas y estas pruebas se completen.
+## Alcance de seguridad
+
+Estas dos funciones protegen las operaciones de búsqueda e importación de Pixabay. No equivalen todavía a una migración completa del acceso administrativo del portal: la auditoría encontró políticas públicas preexistentes que permiten operaciones anónimas sobre `app_state`, `students`, `teachers` y objetos del bucket `evidencias`, además de llamadas directas desde el HTML. No se deben retirar esas políticas sin migrar primero los flujos legítimos de alumnos, docentes y administración.
+
+El HTML del branch no debe publicarse en `main` hasta que las dos funciones estén desplegadas y estas pruebas se completen. La sustitución global del acceso administrativo debe esperar a la protección integral de los datos y operaciones existentes.
