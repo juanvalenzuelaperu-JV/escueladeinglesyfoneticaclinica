@@ -7196,7 +7196,7 @@ cont.appendChild(destinoPreguntas);
       label.className = "opcion";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
       if (audioUrl) {
-        const letra = ["X", "Y", "Z", "W"][j];
+        const letra = ["A", "B", "C", "D"][j];
         label.innerHTML = `<input type="radio" name="rp${i}" value="${j}"><strong style="min-width:24px;font-size:1rem;">${letra}</strong><button type="button" class="btn btn-mini btn-slate" aria-label="Reproducir alternativa ${letra}" style="margin-left:auto;min-width:42px;">▶</button>`;
         const playButton = label.querySelector("button");
         playButton.addEventListener("click", ev => {
@@ -9714,7 +9714,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado"></div>
     <div class="q-opciones-manual">
-      ${["X","Y","Z","W"].map((letra, idx) => `
+      ${["A","B","C","D"].map((letra, idx) => `
         <div class="q-alternativa-manual" data-alternativa-index="${idx}" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0;background:#fff;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <strong style="min-width:24px;">${letra}</strong>
@@ -9731,10 +9731,10 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
     <div class="campo"><label>Correcta</label>
       <select class="q-correcta">
-        <option value="0">X</option>
-        <option value="1">Y</option>
-        <option value="2">Z</option>
-        <option value="3">W</option>
+        <option value="0">A</option>
+        <option value="1">B</option>
+        <option value="2">C</option>
+        <option value="3">D</option>
       </select>
     </div>
   `;
@@ -9742,7 +9742,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   // Estado temporal de las cuatro grabaciones de esta pregunta.
   div._audioAlternativas = [null, null, null, null];
   const grabadoras = {};
-  const letrasAlternativas = ["X", "Y", "Z", "W"];
+  const letrasAlternativas = ["A", "B", "C", "D"];
   div.querySelectorAll(".q-op").forEach((input, idx) => {
     input.addEventListener("input", () => {
       if (input.value.trim() && div._audioAlternativas[idx]) {
@@ -9912,7 +9912,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         const blob = p._audioBlobs[j];
         if (blob) {
           const extension = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
-          const audioFile = new File([blob], `alternativa-${["x","y","z","w"][j]}.${extension}`, { type: blob.type || "audio/webm" });
+          const audioFile = new File([blob], `alternativa-${["a","b","c","d"][j]}.${extension}`, { type: blob.type || "audio/webm" });
           const audioUrl = await procesarAudioAlternativa(audioFile);
           opcionesFinales.push("");
           opcionesAudio.push(audioUrl);
