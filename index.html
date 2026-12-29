@@ -4043,26 +4043,14 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <div class="modal-icon talento">🌟</div>
     <h3>Portal Talento</h3>
     <span class="modal-sub">Acceso administrativo seguro</span>
-    <div id="adminAuthStepEmail">
-      <p style="font-size:.9rem;color:var(--gris);margin:12px 0 18px;">
-        Enviaremos un código de un solo uso a <strong>juanvalenzuelaperu@gmail.com</strong>.
-      </p>
-      <form id="loginFormTalento">
-        <button type="submit" class="btn btn-talento" id="btnSolicitarCodigoAdmin">Enviar código de acceso</button>
-      </form>
-    </div>
-    <div id="adminAuthStepOtp" style="display:none;">
-      <p id="adminOtpSentMessage" style="font-size:.9rem;color:var(--gris);margin:12px 0 18px;">
-        Revisa tu correo e introduce el código de seis dígitos.
-      </p>
-      <form id="verifyAdminOtpForm">
-        <input type="text" id="adminOtpCode" inputmode="numeric" autocomplete="one-time-code"
-          pattern="[0-9]{6}" maxlength="6" placeholder="CÓDIGO DE 6 DÍGITOS" required>
-        <button type="submit" class="btn btn-talento" id="btnVerificarCodigoAdmin">Verificar y entrar</button>
-      </form>
-      <button type="button" class="btn btn-mini" id="btnReenviarCodigoAdmin" style="margin-top:10px;">Reenviar código</button>
-      <button type="button" class="btn btn-mini" id="btnVolverCorreoAdmin" style="margin-top:10px;">Volver</button>
-    </div>
+    <form id="loginFormTalento">
+      <input type="email" id="adminAuthEmail" value="juanvalenzuelaperu@gmail.com"
+        autocomplete="username" readonly aria-label="Correo administrativo"
+        style="background:#f1f5f9;color:#475569;">
+      <input type="password" id="adminAuthPassword" placeholder="Contraseña de acceso"
+        autocomplete="current-password" required minlength="8">
+      <button type="submit" class="btn btn-talento" id="btnIngresarAdmin">Ingresar</button>
+    </form>
     <div class="modal-error" id="errorTalento" role="alert">No se pudo completar el acceso.</div>
   </div>
 </div>
@@ -5564,71 +5552,29 @@ function mostrarErrorAdminAuth(message) {
   error.textContent = message || "No se pudo completar el acceso.";
   error.classList.add("visible");
 }
-function resetAdminAuthModal() {
-  document.getElementById("adminAuthStepEmail").style.display = "block";
-  document.getElementById("adminAuthStepOtp").style.display = "none";
-  document.getElementById("adminOtpCode").value = "";
-  document.getElementById("errorTalento").classList.remove("visible");
-}
-async function solicitarCodigoAdmin() {
-  const button = document.getElementById("btnSolicitarCodigoAdmin");
+document.getElementById("loginFormTalento").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const button = document.getElementById("btnIngresarAdmin");
+  const password = document.getElementById("adminAuthPassword").value;
   const error = document.getElementById("errorTalento");
   error.classList.remove("visible");
+  if (!password || password.length < 8) {
+    mostrarErrorAdminAuth("Introduce tu contraseña de acceso.");
+    return;
+  }
   if (!supabaseStateReady) {
     mostrarErrorAdminAuth("Los datos oficiales todavía se están cargando. Inténtalo nuevamente.");
     return;
   }
   button.disabled = true;
-  button.textContent = "Enviando...";
-  try {
-    const response = await fetch(`${SUPABASE_URL}/functions/v1/admin-auth`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_ANON_KEY
-      },
-      body: JSON.stringify({ email: ADMIN_AUTH_EMAIL }),
-      cache: "no-store"
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok !== true) {
-      throw new Error(result.error || "No se pudo solicitar el código. Inténtalo nuevamente.");
-    }
-    document.getElementById("adminAuthStepEmail").style.display = "none";
-    document.getElementById("adminAuthStepOtp").style.display = "block";
-    document.getElementById("adminOtpCode").focus();
-  } catch (err) {
-    mostrarErrorAdminAuth(err.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Enviar código de acceso";
-  }
-}
-document.getElementById("loginFormTalento").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await solicitarCodigoAdmin();
-});
-document.getElementById("btnReenviarCodigoAdmin").addEventListener("click", solicitarCodigoAdmin);
-document.getElementById("btnVolverCorreoAdmin").addEventListener("click", resetAdminAuthModal);
-document.getElementById("verifyAdminOtpForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const button = document.getElementById("btnVerificarCodigoAdmin");
-  const token = document.getElementById("adminOtpCode").value.trim();
-  document.getElementById("errorTalento").classList.remove("visible");
-  if (!/^[0-9]{6}$/.test(token)) {
-    mostrarErrorAdminAuth("Introduce el código de seis dígitos que recibiste por correo.");
-    return;
-  }
-  button.disabled = true;
   button.textContent = "Verificando...";
   try {
-    const { data, error } = await window.supabase.auth.verifyOtp({
+    const { data, error: signInError } = await window.supabase.auth.signInWithPassword({
       email: ADMIN_AUTH_EMAIL,
-      token,
-      type: "email"
+      password
     });
-    if (error || !data?.session || !data?.user) {
-      throw new Error("El código es incorrecto o ha vencido. Solicita uno nuevo.");
+    if (signInError || !data?.session || !data?.user) {
+      throw new Error("Correo o contraseña incorrectos. Comprueba tus datos e inténtalo nuevamente.");
     }
     const { data: verifiedData, error: verifiedError } = await window.supabase.auth.getUser();
     const verifiedUser = verifiedData?.user;
@@ -5643,14 +5589,14 @@ document.getElementById("verifyAdminOtpForm").addEventListener("submit", async (
       throw new Error("La cuenta autenticada no está autorizada para el acceso administrativo.");
     }
     adminAuthVerified = true;
+    document.getElementById("adminAuthPassword").value = "";
     document.getElementById("modalTalento").classList.remove("visible");
-    document.getElementById("adminOtpCode").value = "";
     loginTalento();
   } catch (err) {
-    mostrarErrorAdminAuth(err.message || "No se pudo verificar el código.");
+    mostrarErrorAdminAuth(err.message || "No se pudo verificar el acceso.");
   } finally {
     button.disabled = false;
-    button.textContent = "Verificar y entrar";
+    button.textContent = "Ingresar";
   }
 });
 
@@ -5828,7 +5774,7 @@ function renderTeacherLegajo() {
 
 function loginTalento() {
    if (!adminAuthVerified) {
-    alert("Debes autenticarte con el código enviado a tu correo administrativo.");
+    alert("Debes iniciar sesión con tu correo y contraseña administrativos.");
     return;
   }
    if (!supabaseStateReady) {
