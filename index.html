@@ -4394,6 +4394,7 @@ console.log("✅ Clientes Supabase principal y de evaluaciones inicializados");
    CONSTANTES
    ============================================================ */
 const ADMIN_AUTH_EMAIL = "juanvalenzuelaperu@gmail.com";
+const ADMIN_AUTH_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
 const STORAGE_KEY = "jv2026_state_v20";
 const MAX_AUDIO_SIZE = 2 * 1024 * 1024;
 const MAX_IMG_SIZE = 2 * 1024 * 1024;
@@ -5630,8 +5631,14 @@ document.getElementById("verifyAdminOtpForm").addEventListener("submit", async (
       throw new Error("El código es incorrecto o ha vencido. Solicita uno nuevo.");
     }
     const { data: verifiedData, error: verifiedError } = await window.supabase.auth.getUser();
-    const verifiedEmail = (verifiedData?.user?.email || "").trim().toLowerCase();
-    if (verifiedError || verifiedEmail !== ADMIN_AUTH_EMAIL) {
+    const verifiedUser = verifiedData?.user;
+    const verifiedEmail = (verifiedUser?.email || "").trim().toLowerCase();
+    if (
+      verifiedError ||
+      verifiedUser?.id !== ADMIN_AUTH_USER_ID ||
+      verifiedEmail !== ADMIN_AUTH_EMAIL ||
+      !verifiedUser?.email_confirmed_at
+    ) {
       await window.supabase.auth.signOut();
       throw new Error("La cuenta autenticada no está autorizada para el acceso administrativo.");
     }
