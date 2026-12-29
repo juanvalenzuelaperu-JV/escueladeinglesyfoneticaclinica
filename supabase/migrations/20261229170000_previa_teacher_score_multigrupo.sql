@@ -255,10 +255,10 @@ begin
         for v_link in
           select kv.key as group_id, kv.value as assignment_id
           from jsonb_each_text(coalesce(v_exam->'assignmentIds','{}'::jsonb)) kv
-          join lateral jsonb_array_elements(coalesce(v_state->'groups','[]'::jsonb)) g
-            on g->>'id'=kv.key
+          join lateral jsonb_array_elements(coalesce(v_state->'groups','[]'::jsonb)) as group_json(group_data)
+            on group_json.group_data->>'id'=kv.key
           where kv.value <> v_assignment_id
-            and coalesce(g->'studentCodes','[]'::jsonb) ? v_student
+            and coalesce(group_json.group_data->'studentCodes','[]'::jsonb) ? v_student
         loop
           v_link_previous_score := nullif(v_state #>> array['grades',v_student,v_link.assignment_id],'')::numeric;
           if v_new_score is null then
@@ -312,10 +312,10 @@ begin
         for v_link in
           select kv.key as group_id, kv.value as assignment_id
           from jsonb_each_text(coalesce(v_exam->'assignmentIds','{}'::jsonb)) kv
-          join lateral jsonb_array_elements(coalesce(v_state->'groups','[]'::jsonb)) g
-            on g->>'id'=kv.key
+          join lateral jsonb_array_elements(coalesce(v_state->'groups','[]'::jsonb)) as group_json(group_data)
+            on group_json.group_data->>'id'=kv.key
           where kv.value <> v_assignment_id
-            and coalesce(g->'studentCodes','[]'::jsonb) ? v_student
+            and coalesce(group_json.group_data->'studentCodes','[]'::jsonb) ? v_student
         loop
           v_link_previous_score := nullif(v_state #>> array['grades',v_student,v_link.assignment_id],'')::numeric;
           if v_new_score is null then
