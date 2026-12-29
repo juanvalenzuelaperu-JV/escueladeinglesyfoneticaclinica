@@ -10861,22 +10861,22 @@ function eliminarExamen(examId) {
   const exam = (state.exams || []).find(e => e.id === examId);
   if (!exam) return;
 
-  const grupo = (state.groups || []).find(g => g.id === exam.grupoId);
+  const gruposExamen = jvExamGroupIds(exam).map(gid => (state.groups || []).find(g => String(g.id) === gid)).filter(Boolean);
+  const grupoNombre = gruposExamen.map(g => g.nombre).join(", ") || "Todos";
   const rendidos = Object.keys((state.examResults && state.examResults[examId]) || {}).length;
 
   let msg = `¿Eliminar el examen "${exam.nombre}"?\n\n`;
-  if (grupo) msg += `Grupo: ${grupo.nombre}\n`;
+  if (grupoNombre) msg += `Grupo(s): ${grupoNombre}\n`;
   msg += `Alumnos con nota registrada: ${rendidos}\n\n`;
   msg += `También se eliminarán las notas y la evaluación asociada en Registro de Notas.\n\n⛔ Esta acción no se puede deshacer.`;
 
   if (!confirm(msg)) return;
 
-  if (exam.assignmentId) {
-    state.assignments = (state.assignments || []).filter(a => a.id !== exam.assignmentId);
-    Object.keys(state.grades || {}).forEach(code => {
-      if (state.grades[code]) delete state.grades[code][exam.assignmentId];
-    });
-  }
+  const assignmentIdsEliminar = jvExamAssignmentIds(exam);
+  state.assignments = (state.assignments || []).filter(a => !assignmentIdsEliminar.includes(a.id));
+  Object.keys(state.grades || {}).forEach(code => {
+    if (state.grades[code]) assignmentIdsEliminar.forEach(id => { delete state.grades[code][id]; });
+  });
 
   if (state.examResults && state.examResults[examId]) delete state.examResults[examId];
 
@@ -27469,7 +27469,7 @@ if (input.value !== '') return;
 
   // IDs de asignaciones a borrar
   const asgIdsABorrar = new Set();
-  if (exam.assignmentId) asgIdsABorrar.add(exam.assignmentId);
+  jvExamAssignmentIds(exam).forEach(id => asgIdsABorrar.add(id));
 
   // Asignaciones vinculadas por examId / calendarEventId / nombre+grupo+criterio
   const critNorm = (exam.tipoExamen === 'online_workbook')
@@ -27480,7 +27480,7 @@ if (input.value !== '') return;
     if (a.examId === examId) asgIdsABorrar.add(a.id);
     if (exam.calendarEventId && a.calendarEventId === exam.calendarEventId) asgIdsABorrar.add(a.id);
     if (
-      a.grupoId === exam.grupoId &&
+      jvExamGroupIds(exam).includes(String(a.grupoId)) &&
       a.criterio === critNorm &&
       a.nombre && exam.nombre &&
       String(a.nombre).replace(/^📝\s*/, '').trim().toLowerCase() ===
