@@ -12,7 +12,7 @@ Los secretos necesarios son:
 
 - `PIXABAY_API_KEY` (ya configurado en DATABASEJV).
 - `SUPABASE_URL` (variable estándar de Supabase).
-- `SUPABASE_SERVICE_ROLE_KEY` (variable estándar de servidor; nunca copiar al HTML ni al repositorio).
+- `SUPABASE_SECRET_KEYS` (clave secreta de servidor; nunca copiar al HTML ni al repositorio).
 
 No agregues claves privadas al código fuente.
 
@@ -20,7 +20,7 @@ No agregues claves privadas al código fuente.
 
 Crear o actualizar las funciones desde **Edge Functions → Deploy a new function → Via Editor**. Copiar el contenido de cada archivo `index.ts` correspondiente.
 
-Para `pixabay-search` y `pixabay-import`, configurar **Verify JWT with legacy secret = OFF**. Ambas funciones verifican el token de sesión por su cuenta llamando a Supabase Auth y comparan tanto el correo confirmado como el identificador fijo del usuario administrador.
+Para `pixabay-search` y `pixabay-import`, mantener **Verify JWT with legacy secret = ON**. Además, cada función vuelve a validar el token consultando Supabase Auth y compara el correo confirmado y el identificador fijo del usuario administrador. `admin-auth` mantiene `verify_jwt = false` porque es el punto público que solicita el código OTP y aplica su propia restricción de origen y correo.
 
 La configuración de `verify_jwt = false` está documentada también en `supabase/config.toml`.
 
