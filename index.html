@@ -9847,20 +9847,24 @@ if (tipoExamen === 'readers') {
       const examId = 'exam_' + Date.now(), fechaPub = evento?.eventFecha || fechaHoyPeru(), assignmentIds = {};
       grupoIds.forEach((grupoId, idx) => {
         const esGrupoEvento = evento && String(evento.grupoId) === String(grupoId);
+        const eventoDelGrupo = evento ? (state.calendarEvents?.[evento.eventFecha] || []).find(ev =>
+          String(ev.grupoId) === String(grupoId) && ev.nombre === evento.eventNombre
+        ) : null;
+        const calendarEventIdGrupo = eventoDelGrupo?.id || (esGrupoEvento ? evento.eventId : null);
         let asg = esGrupoEvento && evento.asgPrevia ? state.assignments.find(a => a.id === evento.asgPrevia) : null;
         if (!asg) {
           asg = {
             id: 'asg_exam_' + Date.now() + '_' + idx, criterio: criterioAsignacion,
             nombre: '📝 ' + (esGrupoEvento && evento.eventNombre ? evento.eventNombre : nombre),
             fechaInicio: fechaPub, fechaFin, esExamen: true, examId, grupoId,
-            calendarEventId: esGrupoEvento ? (evento.eventId || null) : null,
+            calendarEventId: calendarEventIdGrupo || null,
             createdBy: 'examen_manual_multigrupo'
           };
           state.assignments.push(asg);
         } else {
           Object.assign(asg, {criterio:criterioAsignacion, esExamen:true, examId, grupoId});
           if (fechaFin) asg.fechaFin = fechaFin;
-          asg.calendarEventId = evento.eventId || null;
+          asg.calendarEventId = calendarEventIdGrupo || null;
         }
         assignmentIds[String(grupoId)] = asg.id;
       });
@@ -24900,6 +24904,10 @@ if (tipoExamen === 'readers') {
         const examId = 'exam_' + Date.now(), assignmentIds = {};
         cbsMarcados.forEach((grupoId, idx) => {
           const esGrupoDestino = grupoEventoId !== null && grupoEventoId === String(grupoId);
+          const eventoDelGrupo = calendarEventId ? (state.calendarEvents?.[fechaEvento] || []).find(ev =>
+            String(ev.grupoId) === String(grupoId) && ev.nombre === nombreEvento
+          ) : null;
+          const calendarEventIdGrupo = eventoDelGrupo?.id || (esGrupoDestino ? calendarEventId : null);
           let asg = esGrupoDestino ? assignmentDestino : null;
           if (!asg && esGrupoDestino && calendarEventId) asg = state.assignments.find(a =>
             String(a.grupoId) === String(grupoId) &&
@@ -24910,13 +24918,13 @@ if (tipoExamen === 'readers') {
               id: 'asg_exam_' + Date.now() + '_' + idx, criterio,
               nombre: '📝 ' + (esGrupoDestino && nombreEvento ? nombreEvento : nombre),
               fechaInicio: fechaEvento || fechaPub, fechaFin: esGrupoDestino && fechaEvento ? fechaEvento : null,
-              esExamen: true, examId, grupoId, calendarEventId: esGrupoDestino ? calendarEventId : null,
+              esExamen: true, examId, grupoId, calendarEventId: calendarEventIdGrupo || null,
               createdBy: 'import-documento-multigrupo'
             };
             state.assignments.push(asg);
           } else {
             Object.assign(asg, {esExamen:true, examId, grupoId, criterio});
-            if (calendarEventId) asg.calendarEventId = calendarEventId;
+            if (calendarEventIdGrupo) asg.calendarEventId = calendarEventIdGrupo;
             if (asg.nombre && !asg.nombre.includes(nombre)) asg.nombre += ' · ' + nombre;
           }
           assignmentIds[String(grupoId)] = asg.id;
@@ -25325,13 +25333,12 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   );
   if (porEvento) return porEvento;
 
-  const porAsignacion = examenes.find(ex =>
-    ex.assignmentId && (state.assignments || []).some(a =>
-      a.id === ex.assignmentId &&
-      a.grupoId === gid &&
-      a.calendarEventId === col.id
-    )
-  );
+  const porAsignacion = examenes.find(ex => {
+    const assignmentIdGrupo = jvExamAssignmentId(ex, gid);
+    return assignmentIdGrupo && (state.assignments || []).some(a =>
+      a.id === assignmentIdGrupo && a.grupoId === gid && a.calendarEventId === col.id
+    );
+  });
   return porAsignacion || null;
 }
 
