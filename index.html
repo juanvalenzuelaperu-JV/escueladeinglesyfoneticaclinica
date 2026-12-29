@@ -9803,9 +9803,18 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     <div class="q-context-section">
       <label class="q-context-label">📎 Contexto / Lectura (opcional)</label>
       <textarea class="q-contexto" placeholder="Escribe aquí el texto, lectura o instrucción que el alumno verá antes de la pregunta..." rows="3"></textarea>
-      <div class="q-context-img-row">
+      <div class="q-context-img-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input type="file" class="q-contexto-img" accept="image/*">
+        <button type="button" class="btn btn-mini btn-talento q-pixabay-open">🔎 Buscar en Pixabay</button>
         <button type="button" class="btn btn-mini btn-slate q-remove-img" style="display:none;">🗑️ Quitar imagen</button>
+      </div>
+      <div class="q-pixabay-panel" style="display:none;border:1px solid var(--borde);border-radius:10px;padding:10px;margin-top:8px;background:#f8fafc;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="search" class="q-pixabay-query" placeholder="Ej. human heart, classroom, phonetics..." style="flex:1;min-width:180px;">
+          <button type="button" class="btn btn-mini btn-talento q-pixabay-search">Buscar</button>
+        </div>
+        <div class="q-pixabay-status" style="font-size:.8rem;color:var(--gris);margin:8px 0;"></div>
+        <div class="q-pixabay-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;"></div>
       </div>
       <div class="q-contexto-img-preview" style="display:none;"></div>
     </div>
@@ -9934,8 +9943,17 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   const fileInput = div.querySelector(".q-contexto-img");
   const preview   = div.querySelector(".q-contexto-img-preview");
   const btnRemove = div.querySelector(".q-remove-img");
+  const pixabayOpen = div.querySelector(".q-pixabay-open");
+  const pixabayPanel = div.querySelector(".q-pixabay-panel");
+  const pixabayQuery = div.querySelector(".q-pixabay-query");
+  const pixabaySearch = div.querySelector(".q-pixabay-search");
+  const pixabayStatus = div.querySelector(".q-pixabay-status");
+  const pixabayResults = div.querySelector(".q-pixabay-results");
+
   fileInput.addEventListener("change", () => {
     const f = fileInput.files && fileInput.files[0];
+    preview.dataset.importedImageUrl = "";
+    preview.dataset.importedImageSource = "";
     if (!f) { preview.style.display = "none"; btnRemove.style.display = "none"; return; }
     if (!f.type.startsWith("image/")) { alert("Selecciona una imagen válida."); fileInput.value = ""; return; }
     const reader = new FileReader();
@@ -9946,11 +9964,138 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     };
     reader.readAsDataURL(f);
   });
+
   btnRemove.addEventListener("click", () => {
     fileInput.value = "";
     preview.innerHTML = "";
+    preview.dataset.importedImageUrl = "";
+    preview.dataset.importedImageSource = "";
     preview.style.display = "none";
     btnRemove.style.display = "none";
+  });
+
+  async function obtenerSesionPixabay() {
+    if (!adminAuthVerified) throw new Error("Inicia sesión en el Portal Talento antes de buscar imágenes.");
+    const { data, error } = await window.supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (error || !token) throw new Error("Tu sesión administrativa ha vencido. Vuelve a ingresar.");
+    return token;
+  }
+
+  pixabayOpen.addEventListener("click", () => {
+    pixabayPanel.style.display = pixabayPanel.style.display === "none" ? "block" : "none";
+    if (pixabayPanel.style.display === "block") pixabayQuery.focus();
+  });
+
+  async function buscarImagenesPixabay() {
+    const query = pixabayQuery.value.trim();
+    if (query.length < 2) {
+      pixabayStatus.textContent = "Escribe al menos dos caracteres para buscar.";
+      return;
+    }
+    pixabaySearch.disabled = true;
+    pixabaySearch.textContent = "Buscando...";
+    pixabayStatus.textContent = "";
+    pixabayResults.replaceChildren();
+    try {
+      const token = await obtenerSesionPixabay();
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/pixabay-search`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ query, imageType: "photo", orientation: "all" }),
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok !== true) throw new Error(result.error || "No se pudo realizar la búsqueda.");
+      pixabayStatus.textContent = `${result.totalHits || 0} resultados ${result.cached ? "· búsqueda guardada en caché" : ""}. Selecciona una imagen para importarla.`;
+      if (!Array.isArray(result.hits) || !result.hits.length) {
+        pixabayStatus.textContent = "No se encontraron imágenes. Prueba con otras palabras.";
+        return;
+      }
+      result.hits.forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.style.cssText = "border:1px solid var(--borde);border-radius:8px;padding:5px;background:#fff;cursor:pointer;text-align:left;min-width:0;";
+        const img = document.createElement("img");
+        img.src = item.previewURL;
+        img.alt = item.tags || "Imagen de Pixabay";
+        img.loading = "lazy";
+        img.style.cssText = "width:100%;height:82px;object-fit:cover;border-radius:5px;display:block;";
+        const caption = document.createElement("span");
+        caption.textContent = (item.tags || "Imagen de Pixabay").slice(0, 62);
+        caption.style.cssText = "display:block;font-size:.7rem;color:var(--texto);margin-top:4px;line-height:1.3;";
+        card.append(img, caption);
+        card.addEventListener("click", () => importarImagenPixabay(item, card));
+        pixabayResults.appendChild(card);
+      });
+    } catch (err) {
+      pixabayStatus.textContent = err.message || "No se pudo realizar la búsqueda.";
+    } finally {
+      pixabaySearch.disabled = false;
+      pixabaySearch.textContent = "Buscar";
+    }
+  }
+
+  async function importarImagenPixabay(item, selectedCard) {
+    selectedCard.disabled = true;
+    pixabayStatus.textContent = "Importando imagen a la biblioteca escolar...";
+    try {
+      const token = await obtenerSesionPixabay();
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/pixabay-import`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          imageId: item.id,
+          imageUrl: item.largeImageURL,
+          pageUrl: item.pageURL,
+          tags: item.tags,
+          user: item.user
+        }),
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok !== true || !result.publicUrl) {
+        throw new Error(result.error || "No se pudo importar la imagen.");
+      }
+      fileInput.value = "";
+      preview.replaceChildren();
+      const img = document.createElement("img");
+      img.src = result.publicUrl;
+      img.alt = item.tags || "Imagen importada de Pixabay";
+      img.style.cssText = "max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--borde);display:block;margin-top:6px;";
+      const attribution = document.createElement("a");
+      attribution.href = result.sourcePageUrl;
+      attribution.target = "_blank";
+      attribution.rel = "noopener noreferrer";
+      attribution.textContent = `Imagen de Pixabay · ${item.user || "colaborador"}`;
+      attribution.style.cssText = "display:inline-block;font-size:.75rem;color:var(--gris);margin-top:5px;";
+      preview.append(img, attribution);
+      preview.dataset.importedImageUrl = result.publicUrl;
+      preview.dataset.importedImageSource = "Pixabay";
+      preview.style.display = "block";
+      btnRemove.style.display = "inline-block";
+      pixabayPanel.style.display = "none";
+      pixabayStatus.textContent = "Imagen importada y guardada en Supabase Storage.";
+    } catch (err) {
+      pixabayStatus.textContent = err.message || "No se pudo importar la imagen.";
+      selectedCard.disabled = false;
+    }
+  }
+
+  pixabaySearch.addEventListener("click", buscarImagenesPixabay);
+  pixabayQuery.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      buscarImagenesPixabay();
+    }
   });
 
   cont.appendChild(div);
@@ -9985,7 +10130,8 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     _audioBlobs: [...(b._audioAlternativas || [null, null, null, null])],
     correcta: Number(b.querySelector(".q-correcta").value),
     contexto: (b.querySelector(".q-contexto")?.value || "").trim() || null,
-    _imgFile: b.querySelector(".q-contexto-img")?.files?.[0] || null
+    _imgFile: b.querySelector(".q-contexto-img")?.files?.[0] || null,
+    _imgUrl: b.querySelector(".q-contexto-img-preview")?.dataset.importedImageUrl || null
   }));
 
   if (pendientes.some(p => !p.enunciado || p.opciones.some((o, i) => !o && !p._audioBlobs[i]))) {
@@ -10003,6 +10149,8 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       if (p._imgFile) {
         try { contextoImagen = await procesarImagen(p._imgFile, "examenes-contexto"); }
         catch (err) { alert(`No se pudo subir una imagen: ${err.message || err}`); return; }
+      } else if (p._imgUrl) {
+        contextoImagen = p._imgUrl;
       }
       const opcionesFinales = [];
       const opcionesAudio = [];
