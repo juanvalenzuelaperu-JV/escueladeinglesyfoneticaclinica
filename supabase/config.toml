@@ -1,0 +1,10 @@
+project_id = "clkbwhyqpuiegwnpcntn"
+
+[functions.admin-auth]
+verify_jwt = false
+
+[functions.pixabay-search]
+verify_jwt = true
+
+[functions.pixabay-import]
+verify_jwt = true
