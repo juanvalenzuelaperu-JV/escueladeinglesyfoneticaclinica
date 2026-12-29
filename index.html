@@ -9731,10 +9731,10 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
     <div class="campo"><label>Correcta</label>
       <select class="q-correcta">
-        <option value="0">A</option>
-        <option value="1">B</option>
-        <option value="2">C</option>
-        <option value="3">D</option>
+        <option value="0">X</option>
+        <option value="1">Y</option>
+        <option value="2">Z</option>
+        <option value="3">W</option>
       </select>
     </div>
   `;
@@ -9770,6 +9770,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         grabadoras[idx] = { recorder, stream };
         recorder.ondataavailable = ev => { if (ev.data?.size) partes.push(ev.data); };
         recorder.onstop = () => {
+          btn.disabled = false;
           stream.getTracks().forEach(track => track.stop());
           const blob = new Blob(partes, { type: recorder.mimeType || "audio/webm" });
           if (!blob.size) { alert("No se obtuvo audio. Inténtalo nuevamente."); return; }
