@@ -6140,8 +6140,8 @@ function renderStudentResumen() {
   const elAsis = document.getElementById("resumenAsisA");
   if (elAsis) elAsis.textContent = asis !== null ? asis + "%" : "—";
   
-  const myGroups = getStudentGroups(currentStudentCode).map(g => g.id);
-  const exs = (state.exams || []).filter(ex => !ex.grupoId || myGroups.includes(ex.grupoId));
+  const myGroups = getStudentGroups(currentStudentCode).map(g => String(g.id));
+  const exs = (state.exams || []).filter(ex => !jvExamGroupIds(ex).length || jvExamGroupIds(ex).some(gid => myGroups.includes(gid)));
   const completados = exs.filter(ex => state.examResults[ex.id] && state.examResults[ex.id][currentStudentCode]).length;
   const elExams = document.getElementById("resumenExamsA");
   if (elExams) elExams.textContent = `${completados}/${exs.length}`;
