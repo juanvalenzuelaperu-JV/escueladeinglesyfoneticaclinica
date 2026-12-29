@@ -28104,7 +28104,7 @@ const examPorAsignacion = col.id
       if (!jvExamAssignmentId(ex, gid)) return false;
 
       return (state.assignments || []).some(a =>
-        a.id === ex.assignmentId &&
+        a.id === jvExamAssignmentId(ex, gid) &&
         a.grupoId === gid &&
         a.calendarEventId === col.id
       );
