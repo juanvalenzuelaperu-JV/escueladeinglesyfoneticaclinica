@@ -17,20 +17,15 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function getSecretKey() {
-  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  if (raw) {
-    const keys = JSON.parse(raw);
-    if (keys.default) return keys.default as string;
-  }
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  throw new Error("No está configurada la clave privada de Supabase.");
+function getServiceRoleKey() {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en los secretos de Edge Functions.");
+  return key;
 }
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 if (!supabaseUrl) throw new Error("Falta SUPABASE_URL.");
-const admin = createClient(supabaseUrl, getSecretKey(), {
+const admin = createClient(supabaseUrl, getServiceRoleKey(), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
