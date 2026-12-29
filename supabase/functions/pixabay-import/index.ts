@@ -1,161 +1,131 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const ALLOWED_ORIGIN = "https://juanvalenzuelaperu-jv.github.io";
+const ORIGIN = "https://juanvalenzuelaperu-jv.github.io";
 const ADMIN_EMAIL = "juanvalenzuelaperu@gmail.com";
 const ADMIN_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const corsHeaders = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+const MAX_BYTES = 12 * 1024 * 1024;
+const cors = {
+  "Access-Control-Allow-Origin": ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
+  "Content-Type": "application/json",
+  "Vary": "Origin"
 };
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
+function publicKey() {
+  const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
+  return keys.default ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 }
-
-function getServiceRoleKey() {
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en los secretos de Edge Functions.");
-  return key;
+function secretKey() {
+  const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+  return keys.default ?? "";
 }
-
-const supabaseUrl = Deno.env.get("SUPABASE_URL");
-if (!supabaseUrl) throw new Error("Falta SUPABASE_URL.");
-const admin = createClient(supabaseUrl, getServiceRoleKey(), {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
-
-async function authenticate(req: Request) {
-  const header = req.headers.get("Authorization") || "";
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const { data, error } = await admin.auth.getUser(match[1]);
-  if (error || !data.user) return null;
-  const email = (data.user.email || "").trim().toLowerCase();
-  if (data.user.id !== ADMIN_USER_ID || email !== ADMIN_EMAIL || !data.user.email_confirmed_at) return null;
-  return data.user;
+async function adminUser(req: Request) {
+  const auth = req.headers.get("Authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return null;
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = publicKey();
+  if (!url || !key) throw new Error("Auth environment missing");
+  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: key, Authorization: auth } });
+  if (!response.ok) return null;
+  const user = await response.json();
+  if (user.id !== ADMIN_USER_ID || (user.email ?? "").toLowerCase() !== ADMIN_EMAIL || !user.email_confirmed_at) return null;
+  return user;
 }
-
-function getImageExtension(contentType: string, bytes: Uint8Array) {
-  if (contentType === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (contentType === "image/png" && bytes.length >= 8 &&
-      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
-      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "png";
-  if (contentType === "image/webp" && bytes.length >= 12 &&
-      String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
-      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "webp";
-  return null;
-}
-
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("origin") !== ALLOWED_ORIGIN) {
-    return json({ error: "Origen no permitido." }, 403);
-  }
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.headers.get("origin") !== ORIGIN) return json({ error: "Solicitud no permitida." }, 403);
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
-
-  const user = await authenticate(req);
-  if (!user) return json({ error: "Debes iniciar sesión como administrador." }, 401);
-
-  let storagePath = "";
   try {
+    const user = await adminUser(req);
+    if (!user) return json({ error: "Debes iniciar sesión con la cuenta administrativa autorizada." }, 401);
     const body = await req.json();
     const imageId = Number(body.imageId);
-    const imageUrl = new URL(String(body.imageUrl || ""));
-    const pageUrl = new URL(String(body.pageUrl || ""));
-    const tags = String(body.tags || "").slice(0, 500);
-    const pixabayUser = String(body.user || "").slice(0, 100);
-
-    if (!Number.isSafeInteger(imageId) || imageId <= 0) {
-      return json({ error: "Identificador de imagen no válido." }, 400);
+    if (!Number.isSafeInteger(imageId) || imageId <= 0) return json({ error: "La imagen seleccionada no es válida." }, 400);
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = secretKey();
+    const pixabayKey = Deno.env.get("PIXABAY_API_KEY");
+    if (!url || !serviceKey || !pixabayKey) return json({ error: "El servicio de importación no está configurado." }, 500);
+    const pixabayUrl = new URL("https://pixabay.com/api/");
+    pixabayUrl.searchParams.set("key", pixabayKey);
+    pixabayUrl.searchParams.set("id", String(imageId));
+    pixabayUrl.searchParams.set("image_type", "photo");
+    pixabayUrl.searchParams.set("safesearch", "true");
+    const lookup = await fetch(pixabayUrl);
+    if (!lookup.ok) return json({ error: "No se pudo verificar la imagen en Pixabay." }, 502);
+    const lookupData = await lookup.json();
+    const item = Array.isArray(lookupData.hits) ? lookupData.hits.find((hit: any) => Number(hit.id) === imageId) : null;
+    if (!item?.largeImageURL || !item?.pageURL) return json({ error: "Pixabay ya no ofrece esa imagen." }, 404);
+    const sourceUrl = new URL(item.largeImageURL);
+    const pageUrl = new URL(item.pageURL);
+    if (sourceUrl.protocol !== "https:" || !["pixabay.com", "cdn.pixabay.com"].includes(sourceUrl.hostname) ||
+        pageUrl.protocol !== "https:" || pageUrl.hostname !== "pixabay.com") {
+      return json({ error: "La fuente de la imagen no es válida." }, 400);
     }
-    if (imageUrl.protocol !== "https:" ||
-        !["pixabay.com", "cdn.pixabay.com"].includes(imageUrl.hostname) ||
-        !imageUrl.pathname.startsWith("/get/")) {
-      return json({ error: "La imagen no pertenece a una dirección válida de Pixabay." }, 400);
+    const imageResponse = await fetch(sourceUrl, { redirect: "error" });
+    if (!imageResponse.ok) return json({ error: "No se pudo descargar la imagen desde Pixabay." }, 502);
+    const mime = (imageResponse.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    const extension = extensions[mime];
+    if (!extension) return json({ error: "Pixabay devolvió un formato de imagen no permitido." }, 415);
+    const length = Number(imageResponse.headers.get("content-length") ?? 0);
+    if (length > MAX_BYTES) return json({ error: "La imagen supera el límite de 12 MB." }, 413);
+    const reader = imageResponse.body?.getReader();
+    if (!reader) return json({ error: "No se pudo leer el archivo de imagen." }, 502);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.length;
+      if (total > MAX_BYTES) {
+        await reader.cancel();
+        return json({ error: "La imagen supera el límite de 12 MB." }, 413);
+      }
+      chunks.push(part.value);
     }
-    if (pageUrl.protocol !== "https:" ||
-        pageUrl.hostname !== "pixabay.com" ||
-        !pageUrl.pathname.startsWith("/")) {
-      return json({ error: "La página de atribución no es válida." }, 400);
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
-    let imageResponse: Response;
-    try {
-      imageResponse = await fetch(imageUrl, { redirect: "error", signal: controller.signal });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!imageResponse.ok) return json({ error: "No se pudo descargar la imagen de Pixabay." }, 502);
-    const contentType = (imageResponse.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-      return json({ error: "Pixabay devolvió un formato de imagen no permitido." }, 415);
-    }
-    const lengthHeader = Number(imageResponse.headers.get("content-length") || 0);
-    if (lengthHeader > MAX_IMAGE_BYTES) return json({ error: "La imagen supera el límite de 8 MB." }, 413);
-
-    const bytes = new Uint8Array(await imageResponse.arrayBuffer());
-    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
-      return json({ error: "La imagen está vacía o supera el límite de 8 MB." }, 413);
-    }
-    const extension = getImageExtension(contentType, bytes);
-    if (!extension) return json({ error: "El archivo descargado no coincide con un formato de imagen válido." }, 415);
-
-    storagePath = `preguntas/pixabay/${imageId}-${crypto.randomUUID()}.${extension}`;
-    const { error: uploadError } = await admin.storage
-      .from("evidencias")
-      .upload(storagePath, bytes, {
-        contentType,
-        cacheControl: "31536000",
-        upsert: false,
-      });
-    if (uploadError) {
-      console.error("Storage upload error:", uploadError.message);
-      return json({ error: "No se pudo guardar la imagen en la biblioteca escolar." }, 500);
-    }
-
-    const { data: publicData } = admin.storage.from("evidencias").getPublicUrl(storagePath);
-    const { error: metadataError } = await admin.from("pixabay_imports").insert({
-      pixabay_image_id: imageId,
-      storage_path: storagePath,
-      public_url: publicData.publicUrl,
-      source_page_url: pageUrl.toString(),
-      source_image_url: imageUrl.toString(),
-      tags,
-      pixabay_user: pixabayUser,
-      imported_by: user.id,
-      imported_email: (user.email || ADMIN_EMAIL).toLowerCase(),
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    const storagePath = "examenes-contexto/pixabay/" + imageId + "." + extension;
+    const encodedPath = storagePath.split("/").map(encodeURIComponent).join("/");
+    const storageUrl = url + "/storage/v1/object/evidencias/" + encodedPath;
+    const storageResponse = await fetch(storageUrl, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey, Authorization: "Bearer " + serviceKey,
+        "Content-Type": mime, "Cache-Control": "31536000", "x-upsert": "true"
+      },
+      body: bytes
     });
-
-    if (metadataError) {
-      console.error("Pixabay metadata insert error:", metadataError.message);
-      await admin.storage.from("evidencias").remove([storagePath]);
-      storagePath = "";
-      return json({ error: "No se pudo guardar la información de atribución de la imagen." }, 500);
+    if (!storageResponse.ok) {
+      console.error("pixabay-import storage:", await storageResponse.text());
+      return json({ error: "No se pudo guardar la imagen en el almacenamiento escolar." }, 502);
     }
-
+    const publicUrl = url + "/storage/v1/object/public/evidencias/" + encodedPath;
+    const metadata = [{
+      pixabay_image_id: imageId, storage_path: storagePath, public_url: publicUrl,
+      source_page_url: item.pageURL, source_image_url: item.largeImageURL,
+      tags: String(item.tags ?? ""), pixabay_user: String(item.user ?? ""),
+      imported_by: user.id, imported_email: ADMIN_EMAIL
+    }];
+    const dbResponse = await fetch(url + "/rest/v1/pixabay_imports?on_conflict=storage_path", {
+      method: "POST",
+      headers: {
+        apikey: serviceKey, Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal"
+      },
+      body: JSON.stringify(metadata)
+    });
+    if (!dbResponse.ok) {
+      console.error("pixabay-import metadata:", await dbResponse.text());
+      await fetch(storageUrl, { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } });
+      return json({ error: "No se pudo registrar la procedencia de la imagen." }, 500);
+    }
     return json({
-      ok: true,
-      path: storagePath,
-      publicUrl: publicData.publicUrl,
-      source: "Pixabay",
-      sourcePageUrl: pageUrl.toString(),
-      imageId,
-      tags,
+      ok: true, publicUrl, sourcePageUrl: item.pageURL,
+      attribution: "Pixabay · " + String(item.user ?? "colaborador")
     });
   } catch (error) {
-    console.error("pixabay-import error:", error);
-    if (storagePath) {
-      try { await admin.storage.from("evidencias").remove([storagePath]); } catch (_) {}
-    }
-    return json({ error: "No se pudo importar la imagen." }, 500);
+    console.error("pixabay-import:", error);
+    return json({ error: "No se pudo importar la imagen. Inténtalo nuevamente." }, 500);
   }
 });
