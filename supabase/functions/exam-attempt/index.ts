@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
       if (stateError || !stateRow?.data) throw stateError ?? new Error("Estado no disponible.");
       const state = stateRow.data;
       const groups = (state.groups ?? []).filter((g: any) => g.teacherCode === code && !g.cerrado);
-      const groupIds = new Set(groups.map((g: any) => g.id));
+      const groupIds = new Set(groups.map((g: any) => String(g.id)));
       const studentCodes = new Set(groups.flatMap((g: any) => g.studentCodes ?? []));
       const examIds = new Set((state.exams ?? []).filter((exam: any) => {
         const assignedGroups = examGroupIds(exam);
