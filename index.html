@@ -9955,7 +9955,14 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     preview.dataset.importedImageUrl = "";
     preview.dataset.importedImageSource = "";
     if (!f) { preview.style.display = "none"; btnRemove.style.display = "none"; return; }
-    if (!f.type.startsWith("image/")) { alert("Selecciona una imagen válida."); fileInput.value = ""; return; }
+    if (!f.type.startsWith("image/")) {
+      alert("Selecciona una imagen válida.");
+      fileInput.value = "";
+      preview.innerHTML = "";
+      preview.style.display = "none";
+      btnRemove.style.display = "none";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
       preview.innerHTML = `<img src="${ev.target.result}" alt="Contexto" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--borde);display:block;margin-top:6px;">`;
