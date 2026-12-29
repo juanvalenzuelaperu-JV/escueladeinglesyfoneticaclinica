@@ -131,25 +131,20 @@ async function persistExamGrade(admin: any, examId: string, studentCode: string)
     sameOfficialGrade;
   if (sameResult) return previous;
 
-  const targets: Array<string | null> = assignmentIds.length
+  const targets: Array<string> = assignmentIds.length
     ? assignmentIds
-    : [exam.assignmentId ?? null];
-  let persistedResult = result;
-  for (const assignmentId of targets) {
-    const operationSuffix = assignmentId ? `:${assignmentId}` : "";
-    const { data, error } = await admin.rpc("persist_exam_grade_with_override", {
-      p_exam_id: examId,
-      p_student_code: studentCode,
-      p_assignment_id: assignmentId,
-      p_result: persistedResult,
-      p_automatic_score: Number(last.score ?? 0),
-      p_operation_id: `auto:${examId}:${studentCode}:${last.attempt_number}${operationSuffix}`
-    });
-    if (error) throw error;
-    if (!data?.ok) throw new Error("No se confirmó la sincronización de la nota automática.");
-    persistedResult = data.result ?? persistedResult;
-  }
-  return persistedResult;
+    : (exam.assignmentId ? [String(exam.assignmentId)] : []);
+  const { data, error } = await admin.rpc("persist_exam_grades_with_override", {
+    p_exam_id: examId,
+    p_student_code: studentCode,
+    p_assignment_ids: targets,
+    p_result: result,
+    p_automatic_score: Number(last.score ?? 0),
+    p_operation_id: `auto:${examId}:${studentCode}:${last.attempt_number}`
+  });
+  if (error) throw error;
+  if (!data?.ok) throw new Error("No se confirmó la sincronización atómica de las notas.");
+  return data.result ?? result;
 }
 
 Deno.serve(async (req: Request) => {
