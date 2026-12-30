@@ -5578,9 +5578,13 @@ document.getElementById("loginFormTalento").addEventListener("submit", async (e)
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.ok !== true) throw new Error(result.error || "La clave administrativa no es válida.");
     window.jvPortalTalentoCode = code;
+    loginTalento();
+    if (!adminLoggedIn) {
+      window.jvPortalTalentoCode = null;
+      throw new Error("La clave fue aceptada, pero los datos del portal aún no permiten abrir el panel. Reintenta la conexión con Supabase.");
+    }
     document.getElementById("modalTalento").classList.remove("visible");
     input.value = "";
-    loginTalento();
   } catch (error) {
     errorBox.textContent = error.message || "No se pudo verificar la clave. Comprueba tu conexión e inténtalo nuevamente.";
     errorBox.classList.add("visible");
