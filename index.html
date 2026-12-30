@@ -4455,6 +4455,9 @@ const DEFAULT_STATE = {
 
 let state = null;
 let supabaseStateReady = false;
+// Estado disponible para abrir el portal; no implica que la nube esté conectada.
+let portalStateAvailable = false;
+let portalOfflineMode = false;
 let currentStudentCode = null;
 let currentStudent = null;
 let currentTeacherCode = null;
@@ -4611,6 +4614,8 @@ if (window.__antiResurrection) {
   window.__antiResurrection.updateSnapshot(estadoValidado);
 }
 
+portalStateAvailable = true;
+portalOfflineMode = false;
 supabaseStateReady = true;
 return estadoValidado;
 
@@ -5501,8 +5506,8 @@ async function iniciarSesionPortalSeguro(role, code, password) {
 
 document.getElementById("loginFormAlumno").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!supabaseStateReady) {
-    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
   const user = document.getElementById("userAlumno").value.trim().toUpperCase();
@@ -5523,8 +5528,8 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
 
 document.getElementById("loginFormDocente").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!supabaseStateReady) {
-    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
   const user = document.getElementById("userDocente").value.trim().toUpperCase();
@@ -5544,8 +5549,8 @@ document.getElementById("loginFormDocente").addEventListener("submit", async (e)
 });
 document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (!supabaseStateReady) {
-    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
   const code = document.getElementById("codigoTalento").value;
@@ -5734,8 +5739,8 @@ function renderTeacherLegajo() {
 }
 
 function loginTalento() {
-   if (!supabaseStateReady) {
-    alert('Los datos oficiales de Supabase todavía no están disponibles. Inténtalo nuevamente.');
+   if (!portalStateAvailable) {
+    alert('Los datos del portal todavía no están disponibles. Inténtalo nuevamente.');
     return;
   }
   if (
@@ -13956,66 +13961,61 @@ window.addEventListener('popstate', (e) => {
 
   try {
     state = await loadState();
-
-    // Avisar a los módulos que dependen del estado oficial ya asignado.
     window.dispatchEvent(new Event('portal:state-ready'));
-
-if (window.__antiResurrection) {
-  window.__antiResurrection.applyTombstones(state);
-  window.__antiResurrection.updateSnapshot(state);
-}
+    if (window.__antiResurrection) {
+      window.__antiResurrection.applyTombstones(state);
+      window.__antiResurrection.updateSnapshot(state);
+    }
   } catch (err) {
     console.error("❌ Falló la carga del estado oficial:", err);
 
-    document.body.innerHTML = `
-      <div style="
-        min-height:100vh;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#071426;
-        color:#ffffff;
-        font-family:Arial,sans-serif;
-        padding:24px;
-        box-sizing:border-box;
-        text-align:center;
-      ">
-        <div style="
-          max-width:560px;
-          padding:32px;
-          border:1px solid #20bfff;
-          border-radius:16px;
-          background:#10243b;
-          box-shadow:0 0 25px rgba(32,191,255,.18);
-        ">
-          <div style="font-size:42px;margin-bottom:16px;">☁️</div>
-          <h2 style="color:#55cfff;">No se pudo conectar con la base de datos</h2>
-          <p style="line-height:1.6;">
-            El sistema no puede verificar los datos oficiales en Supabase.
-            Por seguridad, el portal no se ha iniciado.
-          </p>
-          <p style="color:#b8c9dc;font-size:14px;">
-            Comprueba tu conexión a Internet e inténtalo nuevamente.
-            Tus datos no han sido reemplazados por información local.
-          </p>
-          <button
-            onclick="location.reload()"
-            style="
-              margin-top:12px;
-              padding:12px 22px;
-              border:0;
-              border-radius:8px;
-              background:#16a9e8;
-              color:white;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >Reintentar conexión</button>
-        </div>
-      </div>
-    `;
+    // Usar solo la última copia que se guardó después de una lectura válida de Supabase.
+    // Nunca usar DEFAULT_STATE ni reemplazar la base oficial con información local.
+    try {
+      const cachedRaw = localStorage.getItem(STORAGE_KEY);
+      const cached = cachedRaw ? JSON.parse(cachedRaw) : null;
+      const cachedPayload = cached && cached.data && !cached.students && !cached.teachers ? cached.data : cached;
+      const cacheValida = cachedPayload &&
+        typeof cachedPayload === 'object' && !Array.isArray(cachedPayload) &&
+        cachedPayload.students && typeof cachedPayload.students === 'object' && !Array.isArray(cachedPayload.students) &&
+        cachedPayload.teachers && typeof cachedPayload.teachers === 'object' && !Array.isArray(cachedPayload.teachers) &&
+        Array.isArray(cachedPayload.groups);
 
-    return;
+      if (cacheValida) {
+        state = backfillState(cachedPayload);
+        portalStateAvailable = true;
+        portalOfflineMode = true;
+        supabaseStateReady = false;
+        console.warn("⚠️ Portal abierto con copia local validada. Modo de consulta; no se guardarán cambios.");
+        window.dispatchEvent(new Event('portal:state-ready'));
+      }
+    } catch (cacheError) {
+      console.error("No se pudo recuperar la copia local:", cacheError);
+    }
+
+    if (!state) {
+      document.body.innerHTML = `
+        <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071426;color:#fff;font-family:Arial,sans-serif;padding:24px;text-align:center;">
+          <div style="max-width:560px;padding:32px;border:1px solid #20bfff;border-radius:16px;background:#10243b;">
+            <div style="font-size:42px;margin-bottom:16px;">☁️</div>
+            <h2 style="color:#55cfff;">No se pudo cargar el portal</h2>
+            <p>Supabase no responde y no hay una copia local válida para abrir el portal.</p>
+            <p style="color:#b8c9dc;font-size:14px;">Los datos oficiales no han sido modificados. Comprueba la conexión e inténtalo nuevamente.</p>
+            <button onclick="location.reload()" style="margin-top:12px;padding:12px 22px;border:0;border-radius:8px;background:#16a9e8;color:white;font-weight:bold;cursor:pointer;">Reintentar conexión</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+  }
+
+  if (portalOfflineMode) {
+    const aviso = document.createElement('div');
+    aviso.id = 'jvOfflineModeNotice';
+    aviso.textContent = '⚠️ Modo de consulta: se muestran datos de la última sincronización. Los cambios y evaluaciones no se guardarán hasta recuperar la conexión con Supabase.';
+    aviso.style.cssText = 'position:fixed;z-index:999999;top:0;left:0;right:0;padding:9px 14px;background:#7a4b08;color:#fff;text-align:center;font:600 13px Arial,sans-serif;box-shadow:0 2px 8px #0005;';
+    document.body.appendChild(aviso);
+    document.body.style.paddingTop = '38px';
   }
 
   if (!state) {
@@ -14060,8 +14060,8 @@ let padreHijosSel = [];
 document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
   e.preventDefault();
 
-  if (!supabaseStateReady) {
-    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+  if (!portalStateAvailable) {
+    alert('Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
     return;
   }
 
