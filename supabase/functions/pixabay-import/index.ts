@@ -4,7 +4,7 @@ const ADMIN_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
 const MAX_BYTES = 12 * 1024 * 1024;
 const cors = {
   "Access-Control-Allow-Origin": ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-portal-code",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
   "Vary": "Origin"
@@ -19,16 +19,11 @@ function secretKey() {
   return keys.default ?? "";
 }
 async function adminUser(req: Request) {
-  const auth = req.headers.get("Authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) return null;
-  const url = Deno.env.get("SUPABASE_URL");
-  const key = publicKey();
-  if (!url || !key) throw new Error("Auth environment missing");
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: key, Authorization: auth } });
-  if (!response.ok) return null;
-  const user = await response.json();
-  if (user.id !== ADMIN_USER_ID || (user.email ?? "").toLowerCase() !== ADMIN_EMAIL || !user.email_confirmed_at) return null;
-  return user;
+  const code = (req.headers.get("x-portal-code") ?? "").trim();
+  const expected = Deno.env.get("PORTAL_ADMIN_CODE") ?? "";
+  return /^[0-9]{6}$/.test(code) && /^[0-9]{6}$/.test(expected) && code === expected
+    ? { id: ADMIN_USER_ID, email: ADMIN_EMAIL }
+    : null;
 }
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -105,7 +100,7 @@ Deno.serve(async (req: Request) => {
       pixabay_image_id: imageId, storage_path: storagePath, public_url: publicUrl,
       source_page_url: item.pageURL, source_image_url: item.largeImageURL,
       tags: String(item.tags ?? ""), pixabay_user: String(item.user ?? ""),
-      imported_by: user.id, imported_email: ADMIN_EMAIL
+      imported_by: ADMIN_USER_ID, imported_email: ADMIN_EMAIL
     }];
     const dbResponse = await fetch(url + "/rest/v1/pixabay_imports?on_conflict=storage_path", {
       method: "POST",
