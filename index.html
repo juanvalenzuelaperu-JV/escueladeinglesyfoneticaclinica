@@ -7245,6 +7245,11 @@ cont.appendChild(destinoPreguntas);
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
       const imageUrl = Array.isArray(p.opcionesImagenes) ? p.opcionesImagenes[j] : null;
       const radio=document.createElement("input");radio.type="radio";radio.name=`rp${i}`;radio.value=String(j);label.appendChild(radio);
+      if (audioUrl || imageUrl || !op) {
+        let n=j+1, letra="";
+        while(n){const resto=(n-1)%26;letra=String.fromCharCode(65+resto)+letra;n=Math.floor((n-1)/26);}
+        const letter=document.createElement("strong");letter.textContent=letra;letter.style.cssText="min-width:24px;font-size:1rem;";label.appendChild(letter);
+      }
       if (op) { const span=document.createElement("span");span.textContent=op;label.appendChild(span); }
       if (imageUrl) { const img=document.createElement("img");img.src=imageUrl;img.alt=`Imagen de alternativa ${j+1}`;img.loading="lazy";img.style.cssText="display:block;max-width:190px;max-height:130px;object-fit:contain;margin:6px 0;border-radius:8px;";label.appendChild(img); }
       if (audioUrl) {
