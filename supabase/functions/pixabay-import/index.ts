@@ -30,7 +30,7 @@ function isPixabayHost(hostname: string) {
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (origin && origin !== ORIGIN) return json({ error: "Origen no autorizado." }, 403);
-  if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
 
   const url = Deno.env.get("SUPABASE_URL") ?? "";
