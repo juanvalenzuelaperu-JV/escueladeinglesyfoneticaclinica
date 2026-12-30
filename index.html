@@ -9766,7 +9766,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado" placeholder="Escribe el enunciado; puedes combinar texto y recursos."></div>
-    <div class="q-pregunta-audio-box" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
+    <div class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
       <strong>🔊 Audio de la pregunta (opcional)</strong>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0;">
         <input type="file" class="q-pregunta-audio-file" accept="audio/*">
@@ -9788,6 +9788,13 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
     <div class="campo"><label>Correcta</label><select class="q-correcta"></select></div>
   `;
+
+  const syncMediosManual = () => {
+    const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
+    div.querySelectorAll(".q-media-manual-only").forEach(el => { el.style.display = tipo === "online_workbook" ? "none" : ""; });
+  };
+  document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => radio.addEventListener("change", syncMediosManual));
+  syncMediosManual();
 
   // Alternativas dinámicas: el índice se conserva para la respuesta correcta y el audio.
   div._audioAlternativas = [null, null, null, null];
@@ -9817,7 +9824,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
           <audio class="q-audio-preview" controls style="max-width:100%;height:34px;"></audio>
           <button type="button" class="btn btn-mini btn-rojo q-quitar-audio" data-index="${idx}">Quitar audio</button>
         </div>
-        <div style="margin:9px 0 0 34px;display:grid;gap:7px;">
+        <div class="q-media-manual-only" style="margin:9px 0 0 34px;display:grid;gap:7px;">
           <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
             <label style="font-size:.78rem;">Imagen:</label>
             <input type="file" class="q-alt-img-file" data-index="${idx}" accept="image/*">
@@ -10366,16 +10373,20 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         const qAudio = p._audioPreguntaBlob instanceof File ? p._audioPreguntaBlob : new File([p._audioPreguntaBlob], "audio-pregunta.webm", { type: p._audioPreguntaBlob.type || "audio/webm" });
         audioPregunta = await procesarAudioAlternativa(qAudio, "examenes-preguntas");
       }
-      preguntasBase.push({
+      const preguntaGuardada = {
         enunciado: p.enunciado,
         opciones: opcionesFinales,
         opcionesAudio,
-        opcionesImagenes,
-        audioPregunta,
         correcta: p.correcta,
         contexto: p.contexto || null,
         contextoImagen: contextoImagen || null
-      });
+      };
+      const tipoActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
+      if (tipoActual !== "online_workbook") {
+        preguntaGuardada.opcionesImagenes = opcionesImagenes;
+        preguntaGuardada.audioPregunta = audioPregunta;
+      }
+      preguntasBase.push(preguntaGuardada);
     }
 
     const descripcion = (document.getElementById("admExamDesc").value || "").trim() || null;
