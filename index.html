@@ -5550,6 +5550,7 @@ document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
   }
   const code = document.getElementById("codigoTalento").value;
   if (code.toUpperCase() === "JESUS" || code === TALENTO_CODE || code === ADMIN_CODE) {
+    window.jvPortalTalentoCode = code;
     document.getElementById("modalTalento").classList.remove("visible");
     document.getElementById("codigoTalento").value = "";
     loginTalento();
@@ -5774,7 +5775,7 @@ function loginTalento() {
 }
 document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; window.jvPortalTalentoCode = null; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 
 /* ============================================================
    TABS
@@ -9885,11 +9886,9 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   });
 
   async function obtenerSesionPixabay() {
-    if (!adminAuthVerified) throw new Error("Inicia sesión en el Portal Talento antes de buscar imágenes.");
-    const { data, error } = await window.supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (error || !token) throw new Error("Tu sesión administrativa ha vencido. Vuelve a ingresar.");
-    return token;
+    const code = String(window.jvPortalTalentoCode || "");
+    if (!adminLoggedIn || !code) throw new Error("Inicia sesión en el Portal Talento antes de buscar imágenes.");
+    return code;
   }
 
   pixabayOpen.addEventListener("click", () => {
@@ -9914,7 +9913,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         headers: {
           "Content-Type": "application/json",
           "apikey": SUPABASE_ANON_KEY,
-          "Authorization": `Bearer ${token}`
+          "X-Portal-Code": token
         },
         body: JSON.stringify({ query, imageType: "photo", orientation: "all" }),
         cache: "no-store"
