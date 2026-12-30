@@ -7239,7 +7239,7 @@ cont.appendChild(destinoPreguntas);
       label.className = "opcion";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
       if (audioUrl) {
-        const letra = ["A", "B", "C", "D"][j];
+        const letra = String.fromCharCode(65 + j);
         label.innerHTML = `<input type="radio" name="rp${i}" value="${j}"><strong style="min-width:24px;font-size:1rem;">${letra}</strong><button type="button" class="btn btn-mini btn-slate" aria-label="Reproducir alternativa ${letra}" style="margin-left:auto;min-width:42px;">▶</button>`;
         const playButton = label.querySelector("button");
         playButton.addEventListener("click", ev => {
@@ -9866,7 +9866,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       grabar.disabled = true;
       grabar.textContent = "● Grabando…";
       btnDetener.style.display = "inline-block";
-      fila.querySelectorAll(".q-quitar-alternativa").forEach(b => b.disabled = true);
+      contOpciones.querySelectorAll(".q-quitar-alternativa").forEach(b => b.disabled = true);
       btnAgregarAlternativa.disabled = true;
       recorder.ondataavailable = ev2 => { if (ev2.data?.size) partes.push(ev2.data); };
       recorder.onstop = () => {
@@ -10096,15 +10096,15 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   const pendientes = blocks.map(b => ({
     enunciado: b.querySelector(".q-enunciado").value.trim(),
     opciones: [...b.querySelectorAll(".q-op")].map(i => i.value.trim()),
-    _audioBlobs: [...(b._audioAlternativas || [null, null, null, null])],
+    _audioBlobs: [...(b._audioAlternativas || [])],
     correcta: Number(b.querySelector(".q-correcta").value),
     contexto: (b.querySelector(".q-contexto")?.value || "").trim() || null,
     _imgFile: b.querySelector(".q-contexto-img")?.files?.[0] || null,
     _imgUrl: b.querySelector(".q-contexto-img-preview")?.dataset.importedImageUrl || null
   }));
 
-  if (pendientes.some(p => !p.enunciado || p.opciones.some((o, i) => !o && !p._audioBlobs[i]))) {
-    alert("Completa el enunciado y cada una de las cuatro alternativas: escribe el texto o graba una voz.");
+  if (pendientes.some(p => !p.enunciado || p.opciones.length < 2 || p.opciones.some((o, i) => !o && !p._audioBlobs[i]))) {
+    alert("Cada pregunta debe tener un enunciado y al menos dos alternativas completas. Escribe el texto o graba una voz en cada alternativa.");
     return;
   }
 
@@ -10123,11 +10123,11 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       }
       const opcionesFinales = [];
       const opcionesAudio = [];
-      for (let j = 0; j < 4; j++) {
+      for (let j = 0; j < p.opciones.length; j++) {
         const blob = p._audioBlobs[j];
         if (blob) {
           const extension = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
-          const audioFile = new File([blob], `alternativa-${["a","b","c","d"][j]}.${extension}`, { type: blob.type || "audio/webm" });
+          const audioFile = new File([blob], `alternativa-${String.fromCharCode(97 + j)}.${extension}`, { type: blob.type || "audio/webm" });
           const audioUrl = await procesarAudioAlternativa(audioFile);
           opcionesFinales.push("");
           opcionesAudio.push(audioUrl);
