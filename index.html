@@ -9827,15 +9827,19 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       const activo = grabadoras[idx];
       if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
       else activo?.stream?.getTracks().forEach(track => track.stop());
+      const seleccion = Number(selectorCorrecta.value || 0);
       const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
       if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
       div._audioAlternativas.splice(idx, 1);
+      selectorCorrecta.value = String(seleccion > idx ? seleccion - 1 : Math.min(seleccion, div._audioAlternativas.length - 1));
       renderAlternativas();
       return;
     }
     const quitarAudio = ev.target.closest(".q-quitar-audio");
     if (quitarAudio) {
       const idx = Number(quitarAudio.dataset.index);
+      const player = quitarAudio.closest(".q-alternativa-manual").querySelector("audio");
+      if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
       div._audioAlternativas[idx] = null;
       renderAlternativas();
       return;
@@ -9871,17 +9875,19 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       recorder.ondataavailable = ev2 => { if (ev2.data?.size) partes.push(ev2.data); };
       recorder.onstop = () => {
         stream.getTracks().forEach(track => track.stop());
+        delete grabadoras[idx];
         const blob = new Blob(partes, { type: recorder.mimeType || "audio/webm" });
-        if (blob.size && blob.size <= 2 * 1024 * 1024 && div._audioAlternativas[idx] !== undefined) {
-          div._audioAlternativas[idx] = blob;
-          renderAlternativas();
+        const audioGuardado = blob.size > 0 && blob.size <= 2 * 1024 * 1024 && div._audioAlternativas[idx] !== undefined;
+        if (audioGuardado) div._audioAlternativas[idx] = blob;
+        else if (!blob.size) alert("No se obtuvo audio. Inténtalo nuevamente.");
+        else if (blob.size > 2 * 1024 * 1024) alert("La grabación supera 2 MB. Vuelve a grabar una alternativa más breve.");
+        renderAlternativas();
+        if (audioGuardado) {
           const nuevaFila = contOpciones.querySelectorAll(".q-alternativa-manual")[idx];
           const player = nuevaFila.querySelector("audio");
           player.dataset.objectUrl = URL.createObjectURL(blob);
           player.src = player.dataset.objectUrl;
-        } else if (!blob.size) alert("No se obtuvo audio. Inténtalo nuevamente.");
-        else if (blob.size > 2 * 1024 * 1024) alert("La grabación supera 2 MB. Vuelve a grabar una alternativa más breve.");
-        renderAlternativas();
+        }
       };
       recorder.start();
     } catch (error) {
