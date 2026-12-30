@@ -7232,24 +7232,30 @@ cont.appendChild(destinoPreguntas);
       contextoHTML += `</div>`;
     }
 
-    div.innerHTML = `${contextoHTML}<p class="enunciado"><span class="num">${i + 1}</span>${p.enunciado}</p>`;
+    div.innerHTML = `${contextoHTML}<p class="enunciado"><span class="num">${i + 1}</span>${esc(p.enunciado || "")}</p>`;
+    if (p.audioPregunta) {
+      const qAudio=document.createElement("div");qAudio.style.cssText="margin:8px 0 12px;";
+      const qPlay=document.createElement("button");qPlay.type="button";qPlay.className="btn btn-mini btn-slate";qPlay.textContent="▶ Escuchar audio de la pregunta";
+      qPlay.addEventListener("click",()=>{const a=new Audio(p.audioPregunta);a.play().catch(()=>alert("No se pudo reproducir el audio."));});
+      qAudio.appendChild(qPlay);div.appendChild(qAudio);
+    }
     const ops = document.createElement("div"); ops.className = exam.tipoExamen === "online_workbook" ? "opciones online-workbook-opciones" : "opciones";
     p.opciones.forEach((op, j) => {
-      const label = document.createElement("label");
-      label.className = "opcion";
+      const label = document.createElement("label"); label.className = "opcion";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
+      const imageUrl = Array.isArray(p.opcionesImagenes) ? p.opcionesImagenes[j] : null;
+      const radio=document.createElement("input");radio.type="radio";radio.name=`rp${i}`;radio.value=String(j);label.appendChild(radio);
+      if (audioUrl || imageUrl || !op) {
+        let n=j+1, letra="";
+        while(n){const resto=(n-1)%26;letra=String.fromCharCode(65+resto)+letra;n=Math.floor((n-1)/26);}
+        const letter=document.createElement("strong");letter.textContent=letra;letter.style.cssText="min-width:24px;font-size:1rem;";label.appendChild(letter);
+      }
+      if (op) { const span=document.createElement("span");span.textContent=op;label.appendChild(span); }
+      if (imageUrl) { const img=document.createElement("img");img.src=imageUrl;img.alt=`Imagen de alternativa ${j+1}`;img.loading="lazy";img.style.cssText="display:block;max-width:190px;max-height:130px;object-fit:contain;margin:6px 0;border-radius:8px;";label.appendChild(img); }
       if (audioUrl) {
-        const letra = (() => { let n = j + 1, out = ""; while (n) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); } return out; })();
-        label.innerHTML = `<input type="radio" name="rp${i}" value="${j}"><strong style="min-width:24px;font-size:1rem;">${letra}</strong><button type="button" class="btn btn-mini btn-slate" aria-label="Reproducir alternativa ${letra}" style="margin-left:auto;min-width:42px;">▶</button>`;
-        const playButton = label.querySelector("button");
-        playButton.addEventListener("click", ev => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const audio = new Audio(audioUrl);
-          audio.play().catch(() => alert("No se pudo reproducir este audio. Comprueba tu conexión."));
-        });
-      } else {
-        label.innerHTML = `<input type="radio" name="rp${i}" value="${j}"><span>${op ?? ""}</span>`;
+        const playButton=document.createElement("button");playButton.type="button";playButton.className="btn btn-mini btn-slate";playButton.textContent="▶";playButton.setAttribute("aria-label",`Reproducir alternativa ${j+1}`);playButton.style.marginLeft="auto";
+        playButton.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();const a=new Audio(audioUrl);a.play().catch(()=>alert("No se pudo reproducir este audio. Comprueba tu conexión."));});
+        label.appendChild(playButton);
       }
       ops.appendChild(label);
     });
@@ -9764,7 +9770,22 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       <div class="q-contexto-img-preview" style="display:none;"></div>
     </div>
 
-    <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado"></div>
+    <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado" placeholder="Escribe el enunciado; puedes combinar texto y recursos."></div>
+    <div class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
+      <strong>🔊 Audio de la pregunta (opcional)</strong>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0;">
+        <input type="file" class="q-pregunta-audio-file" accept="audio/*">
+        <button type="button" class="btn btn-mini btn-slate q-pregunta-audio-record">🎙 Grabar</button>
+        <button type="button" class="btn btn-mini btn-azul q-pregunta-audio-stop" style="display:none;">■ Detener</button>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <input type="search" class="q-pregunta-sfx-query" placeholder="Buscar sonido en SFXMint" style="flex:1;min-width:180px;">
+        <button type="button" class="btn btn-mini btn-talento q-pregunta-sfx-search">Buscar sonido</button>
+      </div>
+      <div class="q-pregunta-sfx-results" style="display:grid;gap:7px;margin-top:8px;"></div>
+      <audio class="q-pregunta-audio-preview" controls style="display:none;width:100%;margin-top:8px;"></audio>
+      <button type="button" class="btn btn-mini btn-rojo q-pregunta-audio-remove" style="display:none;margin-top:6px;">Quitar audio</button>
+    </div>
     <div class="q-opciones-manual"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px;">
       <button type="button" class="btn btn-mini btn-talento q-agregar-alternativa">＋ Agregar alternativa</button>
@@ -9773,8 +9794,21 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     <div class="campo"><label>Correcta</label><select class="q-correcta"></select></div>
   `;
 
+  const syncMediosManual = () => {
+    const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
+    div.querySelectorAll(".q-media-manual-only").forEach(el => { el.style.display = tipo === "online_workbook" ? "none" : ""; });
+  };
+  document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => radio.addEventListener("change", syncMediosManual));
+  syncMediosManual();
+
   // Alternativas dinámicas: el índice se conserva para la respuesta correcta y el audio.
+  div._textoAlternativas = ["", "", "", ""];
   div._audioAlternativas = [null, null, null, null];
+  div._audioUrlsAlternativas = [null, null, null, null];
+  div._imagenFilesAlternativas = [null, null, null, null];
+  div._imagenUrlsAlternativas = [null, null, null, null];
+  div._audioPreguntaBlob = null;
+  div._audioPreguntaUrl = null;
   const grabadoras = {};
   const letrasAlternativas = idx => { let n = idx + 1, letra = ""; while (n) { const resto = (n - 1) % 26; letra = String.fromCharCode(65 + resto) + letra; n = Math.floor((n - 1) / 26); } return letra; };
   const contOpciones = div.querySelector(".q-opciones-manual");
@@ -9787,7 +9821,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       return `<div class="q-alternativa-manual" data-alternativa-index="${idx}" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0;background:#fff;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <strong style="min-width:24px;">${letra}</strong>
-          <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;" ${blob ? "disabled" : ""}>
+          <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;">
           <button type="button" class="btn btn-mini btn-slate q-grabar-audio" data-index="${idx}">${blob ? "🎙 Grabar de nuevo" : "🎙 Grabar voz"}</button>
           <button type="button" class="btn btn-mini btn-azul q-detener-audio" data-index="${idx}" style="display:none;">■ Detener</button>
           <button type="button" class="btn btn-mini btn-rojo q-quitar-alternativa" data-index="${idx}" ${div._audioAlternativas.length <= 2 ? "disabled" : ""}>Quitar</button>
@@ -9796,27 +9830,61 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
           <audio class="q-audio-preview" controls style="max-width:100%;height:34px;"></audio>
           <button type="button" class="btn btn-mini btn-rojo q-quitar-audio" data-index="${idx}">Quitar audio</button>
         </div>
-        <small class="q-audio-ayuda" style="display:block;color:var(--gris);margin:5px 0 0 34px;">${blob ? "Alternativa de voz: el alumno verá solo la letra y el botón de reproducción." : "Puedes escribir o grabar la alternativa."}</small>
+        <div class="q-media-manual-only" style="margin:9px 0 0 34px;display:grid;gap:7px;">
+          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+            <label style="font-size:.78rem;">Imagen:</label>
+            <input type="file" class="q-alt-img-file" data-index="${idx}" accept="image/*">
+            <button type="button" class="btn btn-mini btn-talento q-alt-pixabay-open" data-index="${idx}">🔎 Buscar imagen Pixabay</button>
+          </div>
+          <div class="q-alt-pixabay-panel" data-index="${idx}" style="display:none;border:1px solid var(--borde);border-radius:8px;padding:8px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;"><input type="search" class="q-alt-pixabay-query" placeholder="Buscar imagen..." style="flex:1;min-width:130px;"><button type="button" class="btn btn-mini btn-talento q-alt-pixabay-search" data-index="${idx}">Buscar</button></div>
+            <div class="q-alt-pixabay-status" style="font-size:.75rem;margin:5px 0;"></div>
+            <div class="q-alt-pixabay-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:6px;"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <img class="q-alt-img-preview" data-index="${idx}" alt="Imagen de alternativa" style="display:none;max-width:180px;max-height:110px;object-fit:contain;border-radius:7px;">
+            <button type="button" class="btn btn-mini btn-rojo q-alt-img-remove" data-index="${idx}" style="display:none;">Quitar imagen</button>
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+            <label style="font-size:.78rem;">Audio:</label>
+            <input type="file" class="q-alt-audio-file" data-index="${idx}" accept="audio/*">
+            <input type="search" class="q-alt-sfx-query" data-index="${idx}" placeholder="Buscar sonido SFXMint..." style="flex:1;min-width:150px;">
+            <button type="button" class="btn btn-mini btn-talento q-alt-sfx-search" data-index="${idx}">Buscar sonido</button>
+          </div>
+          <div class="q-alt-sfx-results" data-index="${idx}" style="display:grid;gap:6px;"></div>
+          <small class="q-audio-ayuda" style="color:var(--gris);">${blob || div._audioUrlsAlternativas[idx] ? "Puedes combinar texto, imagen y audio." : "Puedes escribir la respuesta y añadir imagen o audio."}</small>
+        </div>
       </div>`;
     }).join("");
     selectorCorrecta.innerHTML = div._audioAlternativas.map((_, idx) => `<option value="${idx}">${letrasAlternativas(idx)}</option>`).join("");
     selectorCorrecta.value = String(Math.min(seleccionAnterior, div._audioAlternativas.length - 1));
-
+    contOpciones.querySelectorAll(".q-op").forEach((input, idx) => { input.value = div._textoAlternativas[idx] || ""; });
+    div._audioAlternativas.forEach((audioItem, idx) => {
+      const row=contOpciones.querySelectorAll(".q-alternativa-manual")[idx];
+      if(!row)return;
+      const img=row.querySelector(".q-alt-img-preview"), imgRemove=row.querySelector(".q-alt-img-remove");
+      const imgUrl=div._imagenUrlsAlternativas[idx], imgFile=div._imagenFilesAlternativas[idx];
+      if(imgUrl || imgFile){img.src=imgUrl || URL.createObjectURL(imgFile);img.style.display="block";imgRemove.style.display="inline-block";}
+      const audioUrl=div._audioUrlsAlternativas[idx];
+      if(audioUrl || audioItem){const player=row.querySelector(".q-audio-preview");player.src=audioUrl || URL.createObjectURL(audioItem);row.querySelector(".q-audio-preview-wrap").style.display="flex";}
+    });
   };
   renderAlternativas();
 
   contOpciones.addEventListener("input", ev => {
+    // El texto siempre permanece disponible, incluso cuando la alternativa también tiene audio.
     const input = ev.target.closest(".q-op");
     if (!input) return;
     const idx = Number(input.closest(".q-alternativa-manual").dataset.alternativaIndex);
-    if (input.value.trim() && div._audioAlternativas[idx]) {
-      div._audioAlternativas[idx] = null;
-      renderAlternativas();
-    }
+    div._textoAlternativas[idx] = input.value;
   });
   btnAgregarAlternativa.addEventListener("click", () => {
 
+    div._textoAlternativas.push("");
     div._audioAlternativas.push(null);
+    div._audioUrlsAlternativas.push(null);
+    div._imagenFilesAlternativas.push(null);
+    div._imagenUrlsAlternativas.push(null);
     renderAlternativas();
   });
   contOpciones.addEventListener("click", async ev => {
@@ -9830,7 +9898,11 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       const seleccion = Number(selectorCorrecta.value || 0);
       const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
       if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+      div._textoAlternativas.splice(idx, 1);
       div._audioAlternativas.splice(idx, 1);
+      div._audioUrlsAlternativas.splice(idx, 1);
+      div._imagenFilesAlternativas.splice(idx, 1);
+      div._imagenUrlsAlternativas.splice(idx, 1);
       selectorCorrecta.value = String(seleccion > idx ? seleccion - 1 : Math.min(seleccion, div._audioAlternativas.length - 1));
       renderAlternativas();
       return;
@@ -9841,6 +9913,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       const player = quitarAudio.closest(".q-alternativa-manual").querySelector("audio");
       if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
       div._audioAlternativas[idx] = null;
+      div._audioUrlsAlternativas[idx] = null;
       renderAlternativas();
       return;
     }
@@ -9895,8 +9968,107 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       renderAlternativas();
     }
   });
+  // Recursos de imagen/audio para cada alternativa. Las búsquedas se hacen desde el navegador.
+  contOpciones.addEventListener("change", ev => {
+    const imgInput = ev.target.closest(".q-alt-img-file");
+    const audioInput = ev.target.closest(".q-alt-audio-file");
+    if (imgInput) {
+      const idx = Number(imgInput.dataset.index), file = imgInput.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) { alert("Selecciona una imagen válida."); imgInput.value=""; return; }
+      div._imagenFilesAlternativas[idx] = file;
+      div._imagenUrlsAlternativas[idx] = null;
+      const img = contOpciones.querySelector(`.q-alt-img-preview[data-index="${idx}"]`);
+      img.src = URL.createObjectURL(file); img.style.display = "block"; imgInput.closest(".q-alternativa-manual").querySelector(".q-alt-img-remove").style.display = "inline-block";
+    }
+    if (audioInput) {
+      const idx = Number(audioInput.dataset.index), file = audioInput.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("audio/")) { alert("Selecciona un audio válido."); audioInput.value=""; return; }
+      if (file.size > 2 * 1024 * 1024) { alert("El audio supera 2 MB."); audioInput.value=""; return; }
+      div._audioAlternativas[idx] = file;
+      div._audioUrlsAlternativas[idx] = null;
+      const row = audioInput.closest(".q-alternativa-manual");
+      const player = row.querySelector(".q-audio-preview");
+      const wrap = row.querySelector(".q-audio-preview-wrap");
+      player.src = URL.createObjectURL(file); player.style.display=""; wrap.style.display="flex";
+    }
+  });
+  contOpciones.addEventListener("click", async ev => {
+    const imgRemove=ev.target.closest(".q-alt-img-remove");
+    if(imgRemove){const idx=Number(imgRemove.dataset.index);div._imagenFilesAlternativas[idx]=null;div._imagenUrlsAlternativas[idx]=null;const row=imgRemove.closest(".q-alternativa-manual");const img=row.querySelector(".q-alt-img-preview");img.removeAttribute("src");img.style.display="none";imgRemove.style.display="none";row.querySelector(".q-alt-img-file").value="";return;}
+    const pixOpen = ev.target.closest(".q-alt-pixabay-open");
+    if (pixOpen) {
+      const idx = Number(pixOpen.dataset.index), panel = contOpciones.querySelector(`.q-alt-pixabay-panel[data-index="${idx}"]`);
+      panel.style.display = panel.style.display === "none" ? "block" : "none";
+      return;
+    }
+    const pixSearch = ev.target.closest(".q-alt-pixabay-search");
+    if (pixSearch) {
+      const idx = Number(pixSearch.dataset.index), row = pixSearch.closest(".q-alternativa-manual");
+      const query = row.querySelector(".q-alt-pixabay-query").value.trim();
+      const status = row.querySelector(".q-alt-pixabay-status"), results = row.querySelector(".q-alt-pixabay-results");
+      if (query.length < 2) { status.textContent = "Escribe al menos dos caracteres."; return; }
+      pixSearch.disabled = true; status.textContent = "Buscando en Pixabay..."; results.replaceChildren();
+      try {
+        const token = await obtenerSesionPixabay();
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/pixabay-search`, {method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({query,imageType:"photo",orientation:"all"}),cache:"no-store"});
+        const result = await response.json().catch(()=>({}));
+        if (!response.ok || result.ok !== true) throw new Error(result.error || "No se pudo buscar en Pixabay.");
+        status.textContent = `${result.totalHits || 0} resultados.`;
+        (result.hits || []).forEach(item => {
+          const card=document.createElement("button"); card.type="button"; card.style.cssText="border:1px solid var(--borde);padding:4px;border-radius:7px;background:white;cursor:pointer;";
+          const img=document.createElement("img"); img.src=item.previewURL || item.webformatURL; img.alt=item.tags || "Imagen"; img.style.cssText="width:100%;height:68px;object-fit:cover;";
+          card.appendChild(img);
+          card.addEventListener("click", async()=>{
+            card.disabled=true; status.textContent="Importando imagen a la biblioteca escolar...";
+            try {
+              const importResponse=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-import`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({imageId:item.id,imageUrl:item.largeImageURL,pageUrl:item.pageURL,tags:item.tags,user:item.user}),cache:"no-store"});
+              const imported=await importResponse.json().catch(()=>({}));
+              if(!importResponse.ok || imported.ok!==true || !imported.publicUrl) throw new Error(imported.error || "No se pudo importar la imagen.");
+              div._imagenFilesAlternativas[idx]=null; div._imagenUrlsAlternativas[idx]=imported.publicUrl;
+              const preview=row.querySelector(".q-alt-img-preview"); preview.src=imported.publicUrl; preview.style.display="block"; row.querySelector(".q-alt-img-remove").style.display="inline-block";
+              status.textContent="Imagen seleccionada.";
+            } catch(err) { status.textContent=err.message || "Error al importar."; card.disabled=false; }
+          });
+          results.appendChild(card);
+        });
+      } catch(err) { status.textContent=err.message || "Error de búsqueda."; }
+      finally { pixSearch.disabled=false; }
+      return;
+    }
+    const sfxSearch = ev.target.closest(".q-alt-sfx-search");
+    if (sfxSearch) {
+      const idx=Number(sfxSearch.dataset.index), row=sfxSearch.closest(".q-alternativa-manual"), query=row.querySelector(".q-alt-sfx-query").value.trim(), results=row.querySelector(".q-alt-sfx-results");
+      if(query.length<2){results.textContent="Escribe al menos dos caracteres.";return;}
+      sfxSearch.disabled=true; sfxSearch.textContent="Buscando...";
+      try {
+        const response=await fetch(`https://sfxmint.com/api/v1/search?q=${encodeURIComponent(query)}&limit=5&response=structured`,{cache:"no-store"});
+        if(response.status===429) throw new Error("SFXMint alcanzó el límite diario de búsquedas de esta red.");
+        if(!response.ok) throw new Error("SFXMint no pudo completar la búsqueda.");
+        const data=await response.json();
+        const rawSounds=Array.isArray(data)?data:(data.results || data.sounds || data.candidates || data.matches || []);
+      const sounds=Array.isArray(rawSounds)?rawSounds:Object.values(rawSounds || {});
+        results.replaceChildren();
+        if(!sounds.length){results.textContent="No se encontraron sonidos.";return;}
+        sounds.slice(0,5).forEach(sound=>{
+          const url=sound.mp3_url || sound.preview_url || sound.url;
+          if(!url)return;
+          const item=document.createElement("div"); item.style.cssText="border:1px solid var(--borde);border-radius:8px;padding:7px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;";
+          const title=document.createElement("span"); title.textContent=sound.title || sound.slug || "Sonido SFXMint"; title.style.cssText="flex:1;font-size:.8rem;";
+          const player=document.createElement("audio"); player.controls=true; player.preload="none"; player.src=url; player.style.cssText="max-width:180px;height:32px;";
+          const choose=document.createElement("button"); choose.type="button"; choose.className="btn btn-mini btn-talento"; choose.textContent="Usar sonido";
+          choose.addEventListener("click",()=>{div._audioAlternativas[idx]=null;div._audioUrlsAlternativas[idx]=url;const old=row.querySelector(".q-audio-preview");old.src=url;old.style.display="";row.querySelector(".q-audio-preview-wrap").style.display="flex";});
+          item.append(title,player,choose);results.appendChild(item);
+        });
+      } catch(err){results.textContent=err.message || "Error al buscar sonidos.";}
+      finally{sfxSearch.disabled=false;sfxSearch.textContent="Buscar sonido";}
+    }
+  });
   // Eliminar pregunta
   div.querySelector(".btn-remove-q").addEventListener("click", () => {
+    if(qRecorder && qRecorder.state!=="inactive") qRecorder.stop();
+    qRecorderStream?.getTracks().forEach(t=>t.stop());
     Object.values(grabadoras).forEach(x => {
       if (x.recorder.state !== "inactive") x.recorder.stop();
       else x.stream.getTracks().forEach(track => track.stop());
@@ -9908,6 +10080,13 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   // 🆕 Preview de la imagen del contexto
   const fileInput = div.querySelector(".q-contexto-img");
   const preview   = div.querySelector(".q-contexto-img-preview");
+  const qAudioFile = div.querySelector(".q-pregunta-audio-file");
+  const qAudioPreview = div.querySelector(".q-pregunta-audio-preview");
+  const qAudioRemove = div.querySelector(".q-pregunta-audio-remove");
+  const qSfxQuery = div.querySelector(".q-pregunta-sfx-query");
+  const qSfxSearch = div.querySelector(".q-pregunta-sfx-search");
+  const qSfxResults = div.querySelector(".q-pregunta-sfx-results");
+  let qRecorder = null, qRecorderStream = null, qRecorderParts = [];
   const btnRemove = div.querySelector(".q-remove-img");
   const pixabayOpen = div.querySelector(".q-pixabay-open");
   const pixabayPanel = div.querySelector(".q-pixabay-panel");
@@ -9915,6 +10094,54 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   const pixabaySearch = div.querySelector(".q-pixabay-search");
   const pixabayStatus = div.querySelector(".q-pixabay-status");
   const pixabayResults = div.querySelector(".q-pixabay-results");
+
+  qAudioFile.addEventListener("change", () => {
+    const file=qAudioFile.files?.[0]; if(!file)return;
+    if(!file.type.startsWith("audio/") || file.size>2*1024*1024){alert("Selecciona un audio válido de máximo 2 MB.");qAudioFile.value="";return;}
+    div._audioPreguntaBlob=file; div._audioPreguntaUrl=null;
+    qAudioPreview.src=URL.createObjectURL(file); qAudioPreview.style.display="block"; qAudioRemove.style.display="inline-block";
+  });
+  qAudioRemove.addEventListener("click",()=>{div._audioPreguntaBlob=null;div._audioPreguntaUrl=null;qAudioFile.value="";qAudioPreview.removeAttribute("src");qAudioPreview.style.display="none";qAudioRemove.style.display="none";});
+  div.querySelector(".q-pregunta-audio-record").addEventListener("click",async()=>{
+    if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==="undefined"){alert("Tu navegador no permite grabar audio.");return;}
+    try{
+      qRecorderStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const types=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],mime=types.find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+      qRecorder=new MediaRecorder(qRecorderStream,mime?{mimeType:mime}:undefined);qRecorderParts=[];
+      const stopBtn=div.querySelector(".q-pregunta-audio-stop");stopBtn.style.display="inline-block";
+      div.querySelector(".q-pregunta-audio-record").disabled=true;
+      qRecorder.ondataavailable=e=>{if(e.data?.size)qRecorderParts.push(e.data);};
+      qRecorder.onstop=()=>{
+        qRecorderStream?.getTracks().forEach(t=>t.stop());qRecorderStream=null;
+        const blob=new Blob(qRecorderParts,{type:qRecorder.mimeType||"audio/webm"});
+        if(!blob.size||blob.size>2*1024*1024){alert("La grabación está vacía o supera 2 MB.");}
+        else{div._audioPreguntaBlob=blob;div._audioPreguntaUrl=null;qAudioPreview.src=URL.createObjectURL(blob);qAudioPreview.style.display="block";qAudioRemove.style.display="inline-block";}
+        stopBtn.style.display="none";div.querySelector(".q-pregunta-audio-record").disabled=false;
+      };qRecorder.start();
+    }catch(err){alert("No se pudo acceder al micrófono.");}
+  });
+  div.querySelector(".q-pregunta-audio-stop").addEventListener("click",()=>{if(qRecorder&&qRecorder.state!=="inactive")qRecorder.stop();});
+  qSfxSearch.addEventListener("click",async()=>{
+    const query=qSfxQuery.value.trim();if(query.length<2){qSfxResults.textContent="Escribe al menos dos caracteres.";return;}
+    qSfxSearch.disabled=true;qSfxSearch.textContent="Buscando...";
+    try{
+      const response=await fetch(`https://sfxmint.com/api/v1/search?q=${encodeURIComponent(query)}&limit=5&response=structured`,{cache:"no-store"});
+      if(response.status===429)throw new Error("SFXMint alcanzó el límite diario de búsquedas de esta red.");
+      if(!response.ok)throw new Error("No se pudo buscar en SFXMint.");
+      const data=await response.json(),rawSounds=Array.isArray(data)?data:(data.results||data.sounds||data.candidates||data.matches||[]),sounds=Array.isArray(rawSounds)?rawSounds:Object.values(rawSounds||{});
+      qSfxResults.replaceChildren();if(!sounds.length){qSfxResults.textContent="No se encontraron sonidos.";return;}
+      sounds.slice(0,5).forEach(sound=>{
+        const url=sound.mp3_url||sound.preview_url||sound.url;if(!url)return;
+        const item=document.createElement("div");item.style.cssText="border:1px solid var(--borde);border-radius:8px;padding:7px;display:grid;gap:6px;";
+        const title=document.createElement("strong");title.textContent=sound.title||sound.slug||"Sonido SFXMint";title.style.fontSize=".8rem";
+        const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=url;player.style.width="100%";
+        const choose=document.createElement("button");choose.type="button";choose.className="btn btn-mini btn-talento";choose.textContent="Usar sonido";
+        choose.addEventListener("click",()=>{div._audioPreguntaBlob=null;div._audioPreguntaUrl=url;qAudioPreview.src=url;qAudioPreview.style.display="block";qAudioRemove.style.display="inline-block";});
+        item.append(title,player,choose);qSfxResults.appendChild(item);
+      });
+    }catch(err){qSfxResults.textContent=err.message||"Error al buscar sonidos.";}
+    finally{qSfxSearch.disabled=false;qSfxSearch.textContent="Buscar sonido";}
+  });
 
   fileInput.addEventListener("change", () => {
     const f = fileInput.files && fileInput.files[0];
@@ -10103,14 +10330,23 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     enunciado: b.querySelector(".q-enunciado").value.trim(),
     opciones: [...b.querySelectorAll(".q-op")].map(i => i.value.trim()),
     _audioBlobs: [...(b._audioAlternativas || [])],
+    _audioUrls: [...(b._audioUrlsAlternativas || [])],
+    _imagenFiles: [...(b._imagenFilesAlternativas || [])],
+    _imagenUrls: [...(b._imagenUrlsAlternativas || [])],
+    _audioPreguntaBlob: b._audioPreguntaBlob || null,
+    _audioPreguntaUrl: b._audioPreguntaUrl || null,
     correcta: Number(b.querySelector(".q-correcta").value),
     contexto: (b.querySelector(".q-contexto")?.value || "").trim() || null,
     _imgFile: b.querySelector(".q-contexto-img")?.files?.[0] || null,
     _imgUrl: b.querySelector(".q-contexto-img-preview")?.dataset.importedImageUrl || null
   }));
 
-  if (pendientes.some(p => !p.enunciado || p.opciones.length < 2 || p.opciones.some((o, i) => !o && !p._audioBlobs[i]))) {
-    alert("Cada pregunta debe tener un enunciado y al menos dos alternativas completas. Escribe el texto o graba una voz en cada alternativa.");
+  if (pendientes.some(p => {
+    const preguntaTieneContenido = !!p.enunciado || !!p.contexto || !!p._imgFile || !!p._imgUrl || !!p._audioPreguntaBlob || !!p._audioPreguntaUrl;
+    const alternativasInvalidas = p.opciones.length < 2 || p.opciones.some((o, i) => !o && !p._audioBlobs[i] && !p._audioUrls[i] && !p._imagenFiles[i] && !p._imagenUrls[i]);
+    return !preguntaTieneContenido || alternativasInvalidas;
+  })) {
+    alert("Cada pregunta necesita texto o algún recurso multimedia, y al menos dos alternativas. Cada alternativa puede contener texto, imagen o audio.");
     return;
   }
 
@@ -10129,27 +10365,39 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       }
       const opcionesFinales = [];
       const opcionesAudio = [];
+      const opcionesImagenes = [];
       for (let j = 0; j < p.opciones.length; j++) {
-        const blob = p._audioBlobs[j];
-        if (blob) {
-          const extension = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
-          const audioFile = new File([blob], `alternativa-${j + 1}.${extension}`, { type: blob.type || "audio/webm" });
-          const audioUrl = await procesarAudioAlternativa(audioFile);
-          opcionesFinales.push("");
-          opcionesAudio.push(audioUrl);
+        const audioItem = p._audioBlobs[j];
+        if (audioItem) {
+          const audioFile = audioItem instanceof File ? audioItem : new File([audioItem], `alternativa-${j + 1}.webm`, { type: audioItem.type || "audio/webm" });
+          opcionesAudio.push(await procesarAudioAlternativa(audioFile));
         } else {
-          opcionesFinales.push(p.opciones[j]);
-          opcionesAudio.push(null);
+          opcionesAudio.push(p._audioUrls[j] || null);
         }
+        let imagenUrl = p._imagenUrls[j] || null;
+        if (p._imagenFiles[j]) imagenUrl = await procesarImagen(p._imagenFiles[j], "examenes-alternativas");
+        opcionesFinales.push(p.opciones[j]);
+        opcionesImagenes.push(imagenUrl);
       }
-      preguntasBase.push({
+      let audioPregunta = p._audioPreguntaUrl || null;
+      if (p._audioPreguntaBlob) {
+        const qAudio = p._audioPreguntaBlob instanceof File ? p._audioPreguntaBlob : new File([p._audioPreguntaBlob], "audio-pregunta.webm", { type: p._audioPreguntaBlob.type || "audio/webm" });
+        audioPregunta = await procesarAudioAlternativa(qAudio, "examenes-preguntas");
+      }
+      const preguntaGuardada = {
         enunciado: p.enunciado,
         opciones: opcionesFinales,
         opcionesAudio,
         correcta: p.correcta,
         contexto: p.contexto || null,
         contextoImagen: contextoImagen || null
-      });
+      };
+      const tipoActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
+      if (tipoActual !== "online_workbook") {
+        preguntaGuardada.opcionesImagenes = opcionesImagenes;
+        preguntaGuardada.audioPregunta = audioPregunta;
+      }
+      preguntasBase.push(preguntaGuardada);
     }
 
     const descripcion = (document.getElementById("admExamDesc").value || "").trim() || null;
