@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ADMIN_UID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
-const ORIGIN = "https://juanvalenzuelaperu-jv.github.io";
+const ORIGIN = "https://juanvalenzuelaperu-j.github.io";
 const BUCKET = "evidencias";
 const MAX_BYTES = 12 * 1024 * 1024;
 const corsHeaders = {
