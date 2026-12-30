@@ -4043,26 +4043,14 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <div class="modal-icon talento">🌟</div>
     <h3>Portal Talento</h3>
     <span class="modal-sub">Acceso administrativo seguro</span>
-    <div id="adminAuthStepEmail">
-      <p style="font-size:.9rem;color:var(--gris);margin:12px 0 18px;">
-        Enviaremos un código de un solo uso a <strong>juanvalenzuelaperu@gmail.com</strong>.
-      </p>
-      <form id="loginFormTalento">
-        <button type="submit" class="btn btn-talento" id="btnSolicitarCodigoAdmin">Enviar código de acceso</button>
-      </form>
-    </div>
-    <div id="adminAuthStepOtp" style="display:none;">
-      <p id="adminOtpSentMessage" style="font-size:.9rem;color:var(--gris);margin:12px 0 18px;">
-        Revisa tu correo e introduce el código de seis dígitos.
-      </p>
-      <form id="verifyAdminOtpForm">
-        <input type="text" id="adminOtpCode" inputmode="numeric" autocomplete="one-time-code"
-          pattern="[0-9]{6}" maxlength="6" placeholder="CÓDIGO DE 6 DÍGITOS" required>
-        <button type="submit" class="btn btn-talento" id="btnVerificarCodigoAdmin">Verificar y entrar</button>
-      </form>
-      <button type="button" class="btn btn-mini" id="btnReenviarCodigoAdmin" style="margin-top:10px;">Reenviar código</button>
-      <button type="button" class="btn btn-mini" id="btnVolverCorreoAdmin" style="margin-top:10px;">Volver</button>
-    </div>
+    <form id="loginFormTalento">
+      <input type="email" id="adminAuthEmail" value="juanvalenzuelaperu@gmail.com"
+        autocomplete="username" readonly aria-label="Correo administrativo"
+        style="background:#f1f5f9;color:#475569;">
+      <input type="password" id="adminAuthPassword" placeholder="Contraseña de acceso"
+        autocomplete="current-password" required minlength="8">
+      <button type="submit" class="btn btn-talento" id="btnIngresarAdmin">Ingresar</button>
+    </form>
     <div class="modal-error" id="errorTalento" role="alert">No se pudo completar el acceso.</div>
   </div>
 </div>
@@ -5564,71 +5552,29 @@ function mostrarErrorAdminAuth(message) {
   error.textContent = message || "No se pudo completar el acceso.";
   error.classList.add("visible");
 }
-function resetAdminAuthModal() {
-  document.getElementById("adminAuthStepEmail").style.display = "block";
-  document.getElementById("adminAuthStepOtp").style.display = "none";
-  document.getElementById("adminOtpCode").value = "";
-  document.getElementById("errorTalento").classList.remove("visible");
-}
-async function solicitarCodigoAdmin() {
-  const button = document.getElementById("btnSolicitarCodigoAdmin");
+document.getElementById("loginFormTalento").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const button = document.getElementById("btnIngresarAdmin");
+  const password = document.getElementById("adminAuthPassword").value;
   const error = document.getElementById("errorTalento");
   error.classList.remove("visible");
+  if (!password || password.length < 8) {
+    mostrarErrorAdminAuth("Introduce tu contraseña de acceso.");
+    return;
+  }
   if (!supabaseStateReady) {
     mostrarErrorAdminAuth("Los datos oficiales todavía se están cargando. Inténtalo nuevamente.");
     return;
   }
   button.disabled = true;
-  button.textContent = "Enviando...";
-  try {
-    const response = await fetch(`${SUPABASE_URL}/functions/v1/admin-auth`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_ANON_KEY
-      },
-      body: JSON.stringify({ email: ADMIN_AUTH_EMAIL }),
-      cache: "no-store"
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok !== true) {
-      throw new Error(result.error || "No se pudo solicitar el código. Inténtalo nuevamente.");
-    }
-    document.getElementById("adminAuthStepEmail").style.display = "none";
-    document.getElementById("adminAuthStepOtp").style.display = "block";
-    document.getElementById("adminOtpCode").focus();
-  } catch (err) {
-    mostrarErrorAdminAuth(err.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Enviar código de acceso";
-  }
-}
-document.getElementById("loginFormTalento").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await solicitarCodigoAdmin();
-});
-document.getElementById("btnReenviarCodigoAdmin").addEventListener("click", solicitarCodigoAdmin);
-document.getElementById("btnVolverCorreoAdmin").addEventListener("click", resetAdminAuthModal);
-document.getElementById("verifyAdminOtpForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const button = document.getElementById("btnVerificarCodigoAdmin");
-  const token = document.getElementById("adminOtpCode").value.trim();
-  document.getElementById("errorTalento").classList.remove("visible");
-  if (!/^[0-9]{6}$/.test(token)) {
-    mostrarErrorAdminAuth("Introduce el código de seis dígitos que recibiste por correo.");
-    return;
-  }
-  button.disabled = true;
   button.textContent = "Verificando...";
   try {
-    const { data, error } = await window.supabase.auth.verifyOtp({
+    const { data, error: signInError } = await window.supabase.auth.signInWithPassword({
       email: ADMIN_AUTH_EMAIL,
-      token,
-      type: "email"
+      password
     });
-    if (error || !data?.session || !data?.user) {
-      throw new Error("El código es incorrecto o ha vencido. Solicita uno nuevo.");
+    if (signInError || !data?.session || !data?.user) {
+      throw new Error("Correo o contraseña incorrectos. Comprueba tus datos e inténtalo nuevamente.");
     }
     const { data: verifiedData, error: verifiedError } = await window.supabase.auth.getUser();
     const verifiedUser = verifiedData?.user;
@@ -5643,14 +5589,14 @@ document.getElementById("verifyAdminOtpForm").addEventListener("submit", async (
       throw new Error("La cuenta autenticada no está autorizada para el acceso administrativo.");
     }
     adminAuthVerified = true;
+    document.getElementById("adminAuthPassword").value = "";
     document.getElementById("modalTalento").classList.remove("visible");
-    document.getElementById("adminOtpCode").value = "";
     loginTalento();
   } catch (err) {
-    mostrarErrorAdminAuth(err.message || "No se pudo verificar el código.");
+    mostrarErrorAdminAuth(err.message || "No se pudo verificar el acceso.");
   } finally {
     button.disabled = false;
-    button.textContent = "Verificar y entrar";
+    button.textContent = "Ingresar";
   }
 });
 
@@ -5828,7 +5774,7 @@ function renderTeacherLegajo() {
 
 function loginTalento() {
    if (!adminAuthVerified) {
-    alert("Debes autenticarte con el código enviado a tu correo administrativo.");
+    alert("Debes iniciar sesión con tu correo y contraseña administrativos.");
     return;
   }
    if (!supabaseStateReady) {
@@ -13960,6 +13906,105 @@ window.addEventListener('popstate', (e) => {
 });
 
 (async () => {
+  // Recuperación de contraseña: se atiende antes de cargar app_state.
+  // Supabase puede devolver el flujo como hash (type=recovery) o como
+  // código PKCE (?code=...). Esta ruta no inicia ningún módulo del portal.
+  const recoveryParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const queryParams = new URLSearchParams(window.location.search);
+  const isPasswordRecovery =
+    recoveryParams.get("type") === "recovery" ||
+    queryParams.has("code") ||
+    queryParams.get("type") === "recovery";
+
+  if (isPasswordRecovery) {
+    document.body.innerHTML = `
+      <main style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071426;color:#fff;font-family:Arial,sans-serif;padding:24px;box-sizing:border-box;">
+        <section style="width:100%;max-width:440px;padding:30px;border:1px solid #20bfff;border-radius:16px;background:#10243b;box-shadow:0 0 25px rgba(32,191,255,.18);">
+          <div style="font-size:38px;text-align:center;margin-bottom:12px;">🔐</div>
+          <h2 style="text-align:center;color:#55cfff;margin:0 0 10px;">Crear nueva contraseña</h2>
+          <p id="recoveryMessage" style="line-height:1.5;color:#d5e4f3;text-align:center;">Verificando el enlace de recuperación…</p>
+          <form id="recoveryPasswordForm" style="display:none;">
+            <label for="recoveryPassword" style="display:block;margin:12px 0 6px;">Nueva contraseña</label>
+            <input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #8aa4bf;margin-bottom:12px;">
+            <label for="recoveryPasswordConfirm" style="display:block;margin:4px 0 6px;">Confirmar contraseña</label>
+            <input id="recoveryPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #8aa4bf;margin-bottom:16px;">
+            <button id="recoveryPasswordSubmit" type="submit" style="width:100%;padding:12px;border:0;border-radius:8px;background:#16a9e8;color:white;font-weight:bold;cursor:pointer;">Guardar nueva contraseña</button>
+          </form>
+          <button id="recoveryReturn" type="button" style="display:none;width:100%;margin-top:12px;padding:12px;border:1px solid #55cfff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;">Volver al portal</button>
+        </section>
+      </main>`;
+
+    const message = document.getElementById("recoveryMessage");
+    const form = document.getElementById("recoveryPasswordForm");
+    const returnButton = document.getElementById("recoveryReturn");
+    const cleanRecoveryUrl = () => {
+      try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+    };
+
+    try {
+      const { data: sessionData, error: sessionError } = await window.supabase.auth.getSession();
+      const recoverySession = sessionData?.session;
+      if (sessionError || !recoverySession?.access_token) {
+        throw new Error("El enlace no pudo validarse o ya venció. Solicita un nuevo correo de recuperación.");
+      }
+      const { data: userData, error: userError } = await window.supabase.auth.getUser();
+      const recoveryUser = userData?.user;
+      if (
+        userError ||
+        recoveryUser?.id !== ADMIN_AUTH_USER_ID ||
+        (recoveryUser?.email || "").trim().toLowerCase() !== ADMIN_AUTH_EMAIL ||
+        !recoveryUser?.email_confirmed_at
+      ) {
+        await window.supabase.auth.signOut();
+        throw new Error("El enlace no corresponde a la cuenta administrativa autorizada.");
+      }
+
+      message.textContent = "Enlace verificado. Crea una contraseña de al menos 8 caracteres.";
+      form.style.display = "block";
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const password = document.getElementById("recoveryPassword").value;
+        const confirmation = document.getElementById("recoveryPasswordConfirm").value;
+        const submit = document.getElementById("recoveryPasswordSubmit");
+        if (password.length < 8) {
+          message.textContent = "La contraseña debe tener al menos 8 caracteres.";
+          return;
+        }
+        if (password !== confirmation) {
+          message.textContent = "Las contraseñas no coinciden. Vuelve a comprobarlas.";
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = "Guardando…";
+        try {
+          const { error: updateError } = await window.supabase.auth.updateUser({ password });
+          if (updateError) throw updateError;
+          document.getElementById("recoveryPassword").value = "";
+          document.getElementById("recoveryPasswordConfirm").value = "";
+          await window.supabase.auth.signOut();
+          cleanRecoveryUrl();
+          form.style.display = "none";
+          message.textContent = "Contraseña actualizada correctamente. Ya puedes ingresar al Portal Talento con tu correo y tu nueva contraseña.";
+          returnButton.style.display = "block";
+        } catch (updateError) {
+          message.textContent = updateError?.message || "No se pudo actualizar la contraseña. Inténtalo nuevamente.";
+          submit.disabled = false;
+          submit.textContent = "Guardar nueva contraseña";
+        }
+      });
+      returnButton.addEventListener("click", () => {
+        cleanRecoveryUrl();
+        window.location.reload();
+      });
+    } catch (recoveryError) {
+      cleanRecoveryUrl();
+      message.textContent = recoveryError?.message || "No se pudo validar el enlace. Solicita uno nuevo.";
+      returnButton.style.display = "block";
+      returnButton.addEventListener("click", () => window.location.reload());
+    }
+    return;
+  }
+
   try {
     state = await loadState();
 
