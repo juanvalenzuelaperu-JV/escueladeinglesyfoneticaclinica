@@ -9765,115 +9765,130 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado"></div>
-    <div class="q-opciones-manual">
-      ${["A","B","C","D"].map((letra, idx) => `
-        <div class="q-alternativa-manual" data-alternativa-index="${idx}" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0;background:#fff;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <strong style="min-width:24px;">${letra}</strong>
-            <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;">
-            <button type="button" class="btn btn-mini btn-slate q-grabar-audio" data-index="${idx}">🎙 Grabar voz</button>
-            <button type="button" class="btn btn-mini btn-azul q-detener-audio" data-index="${idx}" style="display:none;">■ Detener</button>
-          </div>
-          <div class="q-audio-preview-wrap" style="display:none;margin:9px 0 0 34px;gap:8px;align-items:center;flex-wrap:wrap;">
-            <audio class="q-audio-preview" controls style="max-width:100%;height:34px;"></audio>
-            <button type="button" class="btn btn-mini btn-rojo q-quitar-audio" data-index="${idx}">Quitar audio</button>
-          </div>
-          <small class="q-audio-ayuda" style="display:block;color:var(--gris);margin:5px 0 0 34px;">Puedes escribir o grabar la alternativa.</small>
-        </div>`).join("")}
+    <div class="q-opciones-manual"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px;">
+      <button type="button" class="btn btn-mini btn-talento q-agregar-alternativa">＋ Agregar alternativa</button>
+      <small style="color:var(--gris);">Puedes utilizar entre 2 y 26 alternativas.</small>
     </div>
-    <div class="campo"><label>Correcta</label>
-      <select class="q-correcta">
-        <option value="0">A</option>
-        <option value="1">B</option>
-        <option value="2">C</option>
-        <option value="3">D</option>
-      </select>
-    </div>
+    <div class="campo"><label>Correcta</label><select class="q-correcta"></select></div>
   `;
 
-  // Estado temporal de las cuatro grabaciones de esta pregunta.
+  // Alternativas dinámicas: el índice se conserva para la respuesta correcta y el audio.
   div._audioAlternativas = [null, null, null, null];
   const grabadoras = {};
-  const letrasAlternativas = ["A", "B", "C", "D"];
-  div.querySelectorAll(".q-op").forEach((input, idx) => {
-    input.addEventListener("input", () => {
-      if (input.value.trim() && div._audioAlternativas[idx]) {
-        div._audioAlternativas[idx] = null;
-        const wrap = div.querySelectorAll(".q-audio-preview-wrap")[idx];
-        const audio = wrap?.querySelector("audio");
-        if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
-        if (wrap) wrap.style.display = "none";
-      }
-    });
+  const letrasAlternativas = idx => String.fromCharCode(65 + idx);
+  const contOpciones = div.querySelector(".q-opciones-manual");
+  const selectorCorrecta = div.querySelector(".q-correcta");
+  const btnAgregarAlternativa = div.querySelector(".q-agregar-alternativa");
+  const renderAlternativas = () => {
+    const seleccionAnterior = Number(selectorCorrecta.value || 0);
+    contOpciones.innerHTML = div._audioAlternativas.map((blob, idx) => {
+      const letra = letrasAlternativas(idx);
+      return `<div class="q-alternativa-manual" data-alternativa-index="${idx}" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0;background:#fff;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="min-width:24px;">${letra}</strong>
+          <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;" ${blob ? "disabled" : ""}>
+          <button type="button" class="btn btn-mini btn-slate q-grabar-audio" data-index="${idx}">${blob ? "🎙 Grabar de nuevo" : "🎙 Grabar voz"}</button>
+          <button type="button" class="btn btn-mini btn-azul q-detener-audio" data-index="${idx}" style="display:none;">■ Detener</button>
+          <button type="button" class="btn btn-mini btn-rojo q-quitar-alternativa" data-index="${idx}" ${div._audioAlternativas.length <= 2 ? "disabled" : ""}>Quitar</button>
+        </div>
+        <div class="q-audio-preview-wrap" style="display:${blob ? "flex" : "none"};margin:9px 0 0 34px;gap:8px;align-items:center;flex-wrap:wrap;">
+          <audio class="q-audio-preview" controls style="max-width:100%;height:34px;"></audio>
+          <button type="button" class="btn btn-mini btn-rojo q-quitar-audio" data-index="${idx}">Quitar audio</button>
+        </div>
+        <small class="q-audio-ayuda" style="display:block;color:var(--gris);margin:5px 0 0 34px;">${blob ? "Alternativa de voz: el alumno verá solo la letra y el botón de reproducción." : "Puedes escribir o grabar la alternativa."}</small>
+      </div>`;
+    }).join("");
+    selectorCorrecta.innerHTML = div._audioAlternativas.map((_, idx) => `<option value="${idx}">${letrasAlternativas(idx)}</option>`).join("");
+    selectorCorrecta.value = String(Math.min(seleccionAnterior, div._audioAlternativas.length - 1));
+    btnAgregarAlternativa.disabled = div._audioAlternativas.length >= 26;
+  };
+  renderAlternativas();
+
+  contOpciones.addEventListener("input", ev => {
+    const input = ev.target.closest(".q-op");
+    if (!input) return;
+    const idx = Number(input.closest(".q-alternativa-manual").dataset.alternativaIndex);
+    if (input.value.trim() && div._audioAlternativas[idx]) {
+      div._audioAlternativas[idx] = null;
+      renderAlternativas();
+    }
   });
-  div.querySelectorAll(".q-grabar-audio").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const idx = Number(btn.dataset.index);
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-        alert("Este navegador no permite grabar audio. Prueba con Chrome o Edge actualizado y permite el acceso al micrófono.");
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const tipos = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];
-        const mimeType = tipos.find(t => MediaRecorder.isTypeSupported?.(t)) || "";
-        const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-        const partes = [];
-        grabadoras[idx] = { recorder, stream };
-        recorder.ondataavailable = ev => { if (ev.data?.size) partes.push(ev.data); };
-        recorder.onstop = () => {
-          btn.disabled = false;
-          stream.getTracks().forEach(track => track.stop());
-          const blob = new Blob(partes, { type: recorder.mimeType || "audio/webm" });
-          if (!blob.size) { alert("No se obtuvo audio. Inténtalo nuevamente."); return; }
-          if (blob.size > 2 * 1024 * 1024) {
-            alert("La grabación supera 2 MB. Vuelve a grabar una alternativa más breve.");
-            return;
-          }
+  btnAgregarAlternativa.addEventListener("click", () => {
+    if (div._audioAlternativas.length >= 26) return;
+    div._audioAlternativas.push(null);
+    renderAlternativas();
+  });
+  contOpciones.addEventListener("click", async ev => {
+    const quitar = ev.target.closest(".q-quitar-alternativa");
+    if (quitar) {
+      if (div._audioAlternativas.length <= 2) return;
+      const idx = Number(quitar.dataset.index);
+      const activo = grabadoras[idx];
+      if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
+      else activo?.stream?.getTracks().forEach(track => track.stop());
+      const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
+      if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+      div._audioAlternativas.splice(idx, 1);
+      renderAlternativas();
+      return;
+    }
+    const quitarAudio = ev.target.closest(".q-quitar-audio");
+    if (quitarAudio) {
+      const idx = Number(quitarAudio.dataset.index);
+      div._audioAlternativas[idx] = null;
+      renderAlternativas();
+      return;
+    }
+    const detener = ev.target.closest(".q-detener-audio");
+    if (detener) {
+      const idx = Number(detener.dataset.index);
+      const activo = grabadoras[idx];
+      if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
+      return;
+    }
+    const grabar = ev.target.closest(".q-grabar-audio");
+    if (!grabar) return;
+    const idx = Number(grabar.dataset.index);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      alert("Este navegador no permite grabar audio. Prueba con Chrome o Edge actualizado y permite el acceso al micrófono.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tipos = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];
+      const mimeType = tipos.find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const partes = [];
+      grabadoras[idx] = { recorder, stream };
+      const fila = grabar.closest(".q-alternativa-manual");
+      const btnDetener = fila.querySelector(".q-detener-audio");
+      grabar.disabled = true;
+      grabar.textContent = "● Grabando…";
+      btnDetener.style.display = "inline-block";
+      fila.querySelectorAll(".q-quitar-alternativa").forEach(b => b.disabled = true);
+      btnAgregarAlternativa.disabled = true;
+      recorder.ondataavailable = ev2 => { if (ev2.data?.size) partes.push(ev2.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+        const blob = new Blob(partes, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size && blob.size <= 2 * 1024 * 1024 && div._audioAlternativas[idx] !== undefined) {
           div._audioAlternativas[idx] = blob;
-          const fila = div.querySelectorAll(".q-alternativa-manual")[idx];
-          const input = fila.querySelector(".q-op");
-          input.value = "";
-          input.disabled = true;
-          const wrap = fila.querySelector(".q-audio-preview-wrap");
-          const player = wrap.querySelector("audio");
-          if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+          renderAlternativas();
+          const nuevaFila = contOpciones.querySelectorAll(".q-alternativa-manual")[idx];
+          const player = nuevaFila.querySelector("audio");
           player.dataset.objectUrl = URL.createObjectURL(blob);
           player.src = player.dataset.objectUrl;
-          wrap.style.display = "flex";
-          fila.querySelector(".q-audio-ayuda").textContent = "Alternativa de voz: el alumno verá solo la letra y el botón de reproducción.";
-          btn.textContent = "🎙 Grabar de nuevo";
-          fila.querySelector(".q-detener-audio").style.display = "none";
-        };
-        recorder.start();
-        btn.disabled = true;
-        btn.textContent = "● Grabando…";
-        const detener = div.querySelectorAll(".q-detener-audio")[idx];
-        detener.style.display = "inline-block";
-        detener.addEventListener("click", () => {
-          if (recorder.state !== "inactive") recorder.stop();
-          btn.disabled = false;
-        }, { once: true });
-      } catch (error) {
-        alert("No se pudo acceder al micrófono. Revisa el permiso de tu navegador.");
-      }
-    });
+        } else if (!blob.size) alert("No se obtuvo audio. Inténtalo nuevamente.");
+        else if (blob.size > 2 * 1024 * 1024) alert("La grabación supera 2 MB. Vuelve a grabar una alternativa más breve.");
+        renderAlternativas();
+      };
+      recorder.start();
+    } catch (error) {
+      alert("No se pudo acceder al micrófono. Revisa el permiso de tu navegador.");
+      renderAlternativas();
+    }
   });
-  div.querySelectorAll(".q-quitar-audio").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.index);
-      div._audioAlternativas[idx] = null;
-      const fila = div.querySelectorAll(".q-alternativa-manual")[idx];
-      const player = fila.querySelector("audio");
-      if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
-      player.pause(); player.removeAttribute("src"); player.load();
-      fila.querySelector(".q-audio-preview-wrap").style.display = "none";
-      fila.querySelector(".q-op").disabled = false;
-      fila.querySelector(".q-grabar-audio").textContent = "🎙 Grabar voz";
-      fila.querySelector(".q-audio-ayuda").textContent = "Puedes escribir o grabar la alternativa.";
-    });
-  });
-
   // Eliminar pregunta
   div.querySelector(".btn-remove-q").addEventListener("click", () => {
     Object.values(grabadoras).forEach(x => {
