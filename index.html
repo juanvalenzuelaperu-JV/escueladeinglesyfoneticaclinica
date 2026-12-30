@@ -9797,6 +9797,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   syncMediosManual();
 
   // Alternativas dinámicas: el índice se conserva para la respuesta correcta y el audio.
+  div._textoAlternativas = ["", "", "", ""];
   div._audioAlternativas = [null, null, null, null];
   div._audioUrlsAlternativas = [null, null, null, null];
   div._imagenFilesAlternativas = [null, null, null, null];
@@ -9852,6 +9853,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     }).join("");
     selectorCorrecta.innerHTML = div._audioAlternativas.map((_, idx) => `<option value="${idx}">${letrasAlternativas(idx)}</option>`).join("");
     selectorCorrecta.value = String(Math.min(seleccionAnterior, div._audioAlternativas.length - 1));
+    contOpciones.querySelectorAll(".q-op").forEach((input, idx) => { input.value = div._textoAlternativas[idx] || ""; });
     div._audioAlternativas.forEach((audioItem, idx) => {
       const row=contOpciones.querySelectorAll(".q-alternativa-manual")[idx];
       if(!row)return;
@@ -9868,9 +9870,12 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     // El texto siempre permanece disponible, incluso cuando la alternativa también tiene audio.
     const input = ev.target.closest(".q-op");
     if (!input) return;
+    const idx = Number(input.closest(".q-alternativa-manual").dataset.alternativaIndex);
+    div._textoAlternativas[idx] = input.value;
   });
   btnAgregarAlternativa.addEventListener("click", () => {
 
+    div._textoAlternativas.push("");
     div._audioAlternativas.push(null);
     div._audioUrlsAlternativas.push(null);
     div._imagenFilesAlternativas.push(null);
@@ -9888,6 +9893,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       const seleccion = Number(selectorCorrecta.value || 0);
       const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
       if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+      div._textoAlternativas.splice(idx, 1);
       div._audioAlternativas.splice(idx, 1);
       div._audioUrlsAlternativas.splice(idx, 1);
       div._imagenFilesAlternativas.splice(idx, 1);
