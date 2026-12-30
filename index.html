@@ -4387,8 +4387,6 @@ console.log("✅ Clientes Supabase principal y de evaluaciones inicializados");
 /* ============================================================
    CONSTANTES
    ============================================================ */
-const ADMIN_CODE = "JV2026A";
-const TALENTO_CODE = "JV2026T";
 const STORAGE_KEY = "jv2026_state_v20";
 const MAX_AUDIO_SIZE = 2 * 1024 * 1024;
 const MAX_IMG_SIZE = 2 * 1024 * 1024;
@@ -13886,7 +13884,7 @@ function navigateToPortal(portal) {
   if (portal === 'main') {
     document.getElementById('portalCards').style.display = 'grid';
     ['dashboardAlumno','dashboardDocente','dashboardTalento'].forEach(id => document.getElementById(id).classList.remove('visible'));
-    currentStudentCode = null; currentStudent = null; currentTeacherCode = null; currentTeacher = null; adminLoggedIn = false;
+    currentStudentCode = null; currentStudent = null; currentTeacherCode = null; currentTeacher = null; adminLoggedIn = false; adminAuthVerified = false;
     return;
   }
   ['dashboardAlumno','dashboardDocente','dashboardTalento'].forEach(id => document.getElementById(id).classList.remove('visible'));
