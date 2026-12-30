@@ -5459,13 +5459,12 @@ document.getElementById('formCita').addEventListener('submit', (e) => {
 document.querySelectorAll("[data-open-modal]").forEach(btn => btn.addEventListener("click", () => {
   const tipo = btn.dataset.openModal;
   const modalMap = { alumno: "modalAlumno", docente: "modalDocente", talento: "modalTalento", padre: "modalPadre" };
-  const focusMap = { alumno: "userAlumno", docente: "userDocente", talento: "btnSolicitarCodigoAdmin", padre: "userPadre" };
+  const focusMap = { alumno: "userAlumno", docente: "userDocente", talento: "codigoTalento", padre: "userPadre" };
   const modalId = modalMap[tipo];
   if (!modalId) return;
   // Cerrar otros modales de portal para evitar solapamiento
   Object.values(modalMap).forEach(id => document.getElementById(id)?.classList.remove("visible"));
   const modal = document.getElementById(modalId); if (!modal) return;
-  if (tipo === "talento") resetAdminAuthModal();
   modal.classList.add("visible");
   setTimeout(() => { const input = document.getElementById(focusMap[tipo]); if (input) input.focus(); }, 100);
 }));
