@@ -4042,14 +4042,10 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     <button class="modal-close" data-close-modal="talento">✕</button>
     <div class="modal-icon talento">🌟</div>
     <h3>Portal Talento</h3>
-    <span class="modal-sub">Acceso administrativo seguro</span>
+    <span class="modal-sub">Ingresa el código de acceso</span>
     <form id="loginFormTalento">
-      <input type="email" id="adminAuthEmail" value="juanvalenzuelaperu@gmail.com"
-        autocomplete="username" readonly aria-label="Correo administrativo"
-        style="background:#f1f5f9;color:#475569;">
-      <input type="password" id="adminAuthPassword" placeholder="Contraseña de acceso"
-        autocomplete="current-password" required minlength="8">
-      <button type="submit" class="btn btn-talento" id="btnIngresarAdmin">Ingresar</button>
+      <input type="password" id="codigoTalento" placeholder="CÓDIGO" required>
+      <button type="submit" class="btn btn-talento">Entrar</button>
     </form>
     <div class="modal-error" id="errorTalento" role="alert">No se pudo completar el acceso.</div>
   </div>
@@ -4381,8 +4377,8 @@ console.log("✅ Clientes Supabase principal y de evaluaciones inicializados");
 /* ============================================================
    CONSTANTES
    ============================================================ */
-const ADMIN_AUTH_EMAIL = "juanvalenzuelaperu@gmail.com";
-const ADMIN_AUTH_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
+const ADMIN_CODE = "JV2026A";
+const TALENTO_CODE = "JV2026T";
 const STORAGE_KEY = "jv2026_state_v20";
 const MAX_AUDIO_SIZE = 2 * 1024 * 1024;
 const MAX_IMG_SIZE = 2 * 1024 * 1024;
@@ -4459,6 +4455,9 @@ const DEFAULT_STATE = {
 
 let state = null;
 let supabaseStateReady = false;
+// Estado disponible para abrir el portal; no implica que la nube esté conectada.
+let portalStateAvailable = false;
+let portalOfflineMode = false;
 let currentStudentCode = null;
 let currentStudent = null;
 let currentTeacherCode = null;
@@ -4615,6 +4614,8 @@ if (window.__antiResurrection) {
   window.__antiResurrection.updateSnapshot(estadoValidado);
 }
 
+portalStateAvailable = true;
+portalOfflineMode = false;
 supabaseStateReady = true;
 return estadoValidado;
 
@@ -5505,8 +5506,8 @@ async function iniciarSesionPortalSeguro(role, code, password) {
 
 document.getElementById("loginFormAlumno").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!supabaseStateReady) {
-    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
   const user = document.getElementById("userAlumno").value.trim().toUpperCase();
@@ -5527,8 +5528,8 @@ document.getElementById("loginFormAlumno").addEventListener("submit", async (e) 
 
 document.getElementById("loginFormDocente").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!supabaseStateReady) {
-    alert("Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
   const user = document.getElementById("userDocente").value.trim().toUpperCase();
@@ -5546,59 +5547,24 @@ document.getElementById("loginFormDocente").addEventListener("submit", async (e)
     error.classList.add("visible");
   }
 });
-function mostrarErrorAdminAuth(message) {
-  const error = document.getElementById("errorTalento");
-  if (!error) return;
-  error.textContent = message || "No se pudo completar el acceso.";
-  error.classList.add("visible");
-}
-document.getElementById("loginFormTalento").addEventListener("submit", async (e) => {
+document.getElementById("loginFormTalento").addEventListener("submit", (e) => {
   e.preventDefault();
-  const button = document.getElementById("btnIngresarAdmin");
-  const password = document.getElementById("adminAuthPassword").value;
-  const error = document.getElementById("errorTalento");
-  error.classList.remove("visible");
-  if (!password || password.length < 8) {
-    mostrarErrorAdminAuth("Introduce tu contraseña de acceso.");
+  if (!portalStateAvailable) {
+    alert("Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.");
     return;
   }
-  if (!supabaseStateReady) {
-    mostrarErrorAdminAuth("Los datos oficiales todavía se están cargando. Inténtalo nuevamente.");
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "Verificando...";
-  try {
-    const { data, error: signInError } = await window.supabase.auth.signInWithPassword({
-      email: ADMIN_AUTH_EMAIL,
-      password
-    });
-    if (signInError || !data?.session || !data?.user) {
-      throw new Error("Correo o contraseña incorrectos. Comprueba tus datos e inténtalo nuevamente.");
-    }
-    const { data: verifiedData, error: verifiedError } = await window.supabase.auth.getUser();
-    const verifiedUser = verifiedData?.user;
-    const verifiedEmail = (verifiedUser?.email || "").trim().toLowerCase();
-    if (
-      verifiedError ||
-      verifiedUser?.id !== ADMIN_AUTH_USER_ID ||
-      verifiedEmail !== ADMIN_AUTH_EMAIL ||
-      !verifiedUser?.email_confirmed_at
-    ) {
-      await window.supabase.auth.signOut();
-      throw new Error("La cuenta autenticada no está autorizada para el acceso administrativo.");
-    }
-    adminAuthVerified = true;
-    document.getElementById("adminAuthPassword").value = "";
+  const code = document.getElementById("codigoTalento").value;
+  if (code.toUpperCase() === "JESUS" || code === TALENTO_CODE || code === ADMIN_CODE) {
+    window.jvPortalTalentoCode = code;
     document.getElementById("modalTalento").classList.remove("visible");
+    document.getElementById("codigoTalento").value = "";
     loginTalento();
-  } catch (err) {
-    mostrarErrorAdminAuth(err.message || "No se pudo verificar el acceso.");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Ingresar";
+    return;
   }
+  document.getElementById("errorTalento").classList.add("visible");
+  document.getElementById("codigoTalento").value = "";
 });
+
 
 /* ============================================================
    LOGIN / LOGOUT
@@ -5773,12 +5739,8 @@ function renderTeacherLegajo() {
 }
 
 function loginTalento() {
-   if (!adminAuthVerified) {
-    alert("Debes iniciar sesión con tu correo y contraseña administrativos.");
-    return;
-  }
-   if (!supabaseStateReady) {
-    alert('Los datos oficiales de Supabase todavía no están disponibles. Inténtalo nuevamente.');
+   if (!portalStateAvailable) {
+    alert('Los datos del portal todavía no están disponibles. Inténtalo nuevamente.');
     return;
   }
   if (
@@ -5818,13 +5780,7 @@ function loginTalento() {
 }
 document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
-document.getElementById("btnSalirTal").addEventListener("click", async () => {
-  adminLoggedIn = false;
-  adminAuthVerified = false;
-  try { await window.supabase.auth.signOut(); } catch (e) { console.warn("No se pudo cerrar la sesión administrativa:", e); }
-  document.getElementById("dashboardTalento").classList.remove("visible");
-  document.getElementById("portalCards").style.display = "grid";
-});
+document.getElementById("btnSalirTal").addEventListener("click", () => { adminLoggedIn = false; window.jvPortalTalentoCode = null; document.getElementById("dashboardTalento").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 
 /* ============================================================
    TABS
@@ -9935,11 +9891,9 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   });
 
   async function obtenerSesionPixabay() {
-    if (!adminAuthVerified) throw new Error("Inicia sesión en el Portal Talento antes de buscar imágenes.");
-    const { data, error } = await window.supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (error || !token) throw new Error("Tu sesión administrativa ha vencido. Vuelve a ingresar.");
-    return token;
+    const code = String(window.jvPortalTalentoCode || "");
+    if (!adminLoggedIn || !code) throw new Error("Inicia sesión en el Portal Talento antes de buscar imágenes.");
+    return code;
   }
 
   pixabayOpen.addEventListener("click", () => {
@@ -9964,7 +9918,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         headers: {
           "Content-Type": "application/json",
           "apikey": SUPABASE_ANON_KEY,
-          "Authorization": `Bearer ${token}`
+          "X-Portal-Code": token
         },
         body: JSON.stringify({ query, imageType: "photo", orientation: "all" }),
         cache: "no-store"
@@ -10010,7 +9964,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         headers: {
           "Content-Type": "application/json",
           "apikey": SUPABASE_ANON_KEY,
-          "Authorization": `Bearer ${token}`
+          "X-Portal-Code": token
         },
         body: JSON.stringify({
           imageId: item.id,
@@ -14007,66 +13961,61 @@ window.addEventListener('popstate', (e) => {
 
   try {
     state = await loadState();
-
-    // Avisar a los módulos que dependen del estado oficial ya asignado.
     window.dispatchEvent(new Event('portal:state-ready'));
-
-if (window.__antiResurrection) {
-  window.__antiResurrection.applyTombstones(state);
-  window.__antiResurrection.updateSnapshot(state);
-}
+    if (window.__antiResurrection) {
+      window.__antiResurrection.applyTombstones(state);
+      window.__antiResurrection.updateSnapshot(state);
+    }
   } catch (err) {
     console.error("❌ Falló la carga del estado oficial:", err);
 
-    document.body.innerHTML = `
-      <div style="
-        min-height:100vh;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#071426;
-        color:#ffffff;
-        font-family:Arial,sans-serif;
-        padding:24px;
-        box-sizing:border-box;
-        text-align:center;
-      ">
-        <div style="
-          max-width:560px;
-          padding:32px;
-          border:1px solid #20bfff;
-          border-radius:16px;
-          background:#10243b;
-          box-shadow:0 0 25px rgba(32,191,255,.18);
-        ">
-          <div style="font-size:42px;margin-bottom:16px;">☁️</div>
-          <h2 style="color:#55cfff;">No se pudo conectar con la base de datos</h2>
-          <p style="line-height:1.6;">
-            El sistema no puede verificar los datos oficiales en Supabase.
-            Por seguridad, el portal no se ha iniciado.
-          </p>
-          <p style="color:#b8c9dc;font-size:14px;">
-            Comprueba tu conexión a Internet e inténtalo nuevamente.
-            Tus datos no han sido reemplazados por información local.
-          </p>
-          <button
-            onclick="location.reload()"
-            style="
-              margin-top:12px;
-              padding:12px 22px;
-              border:0;
-              border-radius:8px;
-              background:#16a9e8;
-              color:white;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >Reintentar conexión</button>
-        </div>
-      </div>
-    `;
+    // Usar solo la última copia que se guardó después de una lectura válida de Supabase.
+    // Nunca usar DEFAULT_STATE ni reemplazar la base oficial con información local.
+    try {
+      const cachedRaw = localStorage.getItem(STORAGE_KEY);
+      const cached = cachedRaw ? JSON.parse(cachedRaw) : null;
+      const cachedPayload = cached && cached.data && !cached.students && !cached.teachers ? cached.data : cached;
+      const cacheValida = cachedPayload &&
+        typeof cachedPayload === 'object' && !Array.isArray(cachedPayload) &&
+        cachedPayload.students && typeof cachedPayload.students === 'object' && !Array.isArray(cachedPayload.students) &&
+        cachedPayload.teachers && typeof cachedPayload.teachers === 'object' && !Array.isArray(cachedPayload.teachers) &&
+        Array.isArray(cachedPayload.groups);
 
-    return;
+      if (cacheValida) {
+        state = backfillState(cachedPayload);
+        portalStateAvailable = true;
+        portalOfflineMode = true;
+        supabaseStateReady = false;
+        console.warn("⚠️ Portal abierto con copia local validada. Modo de consulta; no se guardarán cambios.");
+        window.dispatchEvent(new Event('portal:state-ready'));
+      }
+    } catch (cacheError) {
+      console.error("No se pudo recuperar la copia local:", cacheError);
+    }
+
+    if (!state) {
+      document.body.innerHTML = `
+        <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071426;color:#fff;font-family:Arial,sans-serif;padding:24px;text-align:center;">
+          <div style="max-width:560px;padding:32px;border:1px solid #20bfff;border-radius:16px;background:#10243b;">
+            <div style="font-size:42px;margin-bottom:16px;">☁️</div>
+            <h2 style="color:#55cfff;">No se pudo cargar el portal</h2>
+            <p>Supabase no responde y no hay una copia local válida para abrir el portal.</p>
+            <p style="color:#b8c9dc;font-size:14px;">Los datos oficiales no han sido modificados. Comprueba la conexión e inténtalo nuevamente.</p>
+            <button onclick="location.reload()" style="margin-top:12px;padding:12px 22px;border:0;border-radius:8px;background:#16a9e8;color:white;font-weight:bold;cursor:pointer;">Reintentar conexión</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+  }
+
+  if (portalOfflineMode) {
+    const aviso = document.createElement('div');
+    aviso.id = 'jvOfflineModeNotice';
+    aviso.textContent = '⚠️ Modo de consulta: se muestran datos de la última sincronización. Los cambios y evaluaciones no se guardarán hasta recuperar la conexión con Supabase.';
+    aviso.style.cssText = 'position:fixed;z-index:999999;top:0;left:0;right:0;padding:9px 14px;background:#7a4b08;color:#fff;text-align:center;font:600 13px Arial,sans-serif;box-shadow:0 2px 8px #0005;';
+    document.body.appendChild(aviso);
+    document.body.style.paddingTop = '38px';
   }
 
   if (!state) {
@@ -14111,8 +14060,8 @@ let padreHijosSel = [];
 document.getElementById('loginFormPadre')?.addEventListener('submit', (e) => {
   e.preventDefault();
 
-  if (!supabaseStateReady) {
-    alert('Los datos oficiales todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
+  if (!portalStateAvailable) {
+    alert('Los datos del portal todavía se están cargando. Espera unos segundos e inténtalo nuevamente.');
     return;
   }
 
