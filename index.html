@@ -9959,7 +9959,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
         headers: {
           "Content-Type": "application/json",
           "apikey": SUPABASE_ANON_KEY,
-          "Authorization": `Bearer ${token}`
+          "X-Portal-Code": token
         },
         body: JSON.stringify({
           imageId: item.id,
