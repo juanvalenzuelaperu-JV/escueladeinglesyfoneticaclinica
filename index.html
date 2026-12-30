@@ -9802,27 +9802,6 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     selectorCorrecta.innerHTML = div._audioAlternativas.map((_, idx) => `<option value="${idx}">${letrasAlternativas(idx)}</option>`).join("");
     selectorCorrecta.value = String(Math.min(seleccionAnterior, div._audioAlternativas.length - 1));
 
-    // El botón Quitar usa un listener directo para que la acción no dependa
-    // de la propagación del evento hasta el contenedor delegado.
-    contOpciones.querySelectorAll(".q-quitar-alternativa").forEach(btn => {
-      btn.addEventListener("click", ev => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (div._audioAlternativas.length <= 2) return;
-        const idx = Number(btn.dataset.index);
-        if (!Number.isInteger(idx) || idx < 0 || idx >= div._audioAlternativas.length) return;
-        const activo = grabadoras[idx];
-        if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
-        else activo?.stream?.getTracks().forEach(track => track.stop());
-        const player = btn.closest(".q-alternativa-manual")?.querySelector("audio");
-        if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
-        const seleccion = Number(selectorCorrecta.value || 0);
-        div._audioAlternativas.splice(idx, 1);
-        selectorCorrecta.value = String(seleccion > idx ? seleccion - 1 : Math.min(seleccion, div._audioAlternativas.length - 1));
-        renderAlternativas();
-      });
-    });
-
   };
   renderAlternativas();
 
@@ -9846,7 +9825,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       if (div._audioAlternativas.length <= 2) return;
       const idx = Number(quitar.dataset.index);
       const activo = grabadoras[idx];
-      if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
+      if (activo?.recorder && activo.recorder.state !== "inactive") activo.recorder.stop();
       else activo?.stream?.getTracks().forEach(track => track.stop());
       const seleccion = Number(selectorCorrecta.value || 0);
       const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
@@ -9869,7 +9848,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     if (detener) {
       const idx = Number(detener.dataset.index);
       const activo = grabadoras[idx];
-      if (activo?.recorder?.state !== "inactive") activo.recorder.stop();
+      if (activo?.recorder && activo.recorder.state !== "inactive") activo.recorder.stop();
       return;
     }
     const grabar = ev.target.closest(".q-grabar-audio");
