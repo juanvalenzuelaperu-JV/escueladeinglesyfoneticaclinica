@@ -4,7 +4,7 @@ project_id = "clkbwhyqpuiegwnpcntn"
 verify_jwt = false
 
 [functions.pixabay-search]
-verify_jwt = false
+verify_jwt = true
 
 [functions.pixabay-import]
-verify_jwt = false
+verify_jwt = true
