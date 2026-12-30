@@ -9974,7 +9974,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       div._imagenFilesAlternativas[idx] = file;
       div._imagenUrlsAlternativas[idx] = null;
       const img = contOpciones.querySelector(`.q-alt-img-preview[data-index="${idx}"]`);
-      img.src = URL.createObjectURL(file); img.style.display = "block";
+      img.src = URL.createObjectURL(file); img.style.display = "block"; imgInput.closest(".q-alternativa-manual").querySelector(".q-alt-img-remove").style.display = "inline-block";
     }
     if (audioInput) {
       const idx = Number(audioInput.dataset.index), file = audioInput.files?.[0];
@@ -10022,7 +10022,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
               const imported=await importResponse.json().catch(()=>({}));
               if(!importResponse.ok || imported.ok!==true || !imported.publicUrl) throw new Error(imported.error || "No se pudo importar la imagen.");
               div._imagenFilesAlternativas[idx]=null; div._imagenUrlsAlternativas[idx]=imported.publicUrl;
-              const preview=row.querySelector(".q-alt-img-preview"); preview.src=imported.publicUrl; preview.style.display="block";
+              const preview=row.querySelector(".q-alt-img-preview"); preview.src=imported.publicUrl; preview.style.display="block"; row.querySelector(".q-alt-img-remove").style.display="inline-block";
               status.textContent="Imagen seleccionada.";
             } catch(err) { status.textContent=err.message || "Error al importar."; card.disabled=false; }
           });
