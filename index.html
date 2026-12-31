@@ -7475,17 +7475,32 @@ cont.appendChild(destinoPreguntas);
   if (items.length) {
     let idx = 0;
 
-    const nav = document.createElement("div");
+    const nav = document.createElement("aside");
     nav.className = "jv-examen-navegacion-unificada";
-    nav.style.cssText = "margin:0 0 3px;padding:0;";
+    nav.style.cssText = "width:108px;min-width:108px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:7px;margin:0;padding:4px 5px;align-self:stretch;";
     nav.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px;">
-        <strong class="jv-examen-progreso" style="color:#1e3a8a;font-size:.92rem;"></strong>
-        <span class="jv-examen-porcentaje" style="color:#475569;font-weight:700;font-size:.92rem;"></span>
+      <strong class="jv-examen-progreso" style="color:#1e3a8a;font-size:.78rem;line-height:1.2;text-align:center;overflow-wrap:anywhere;"></strong>
+      <span class="jv-examen-porcentaje" style="color:#475569;font-weight:800;font-size:.88rem;"></span>
+      <div style="height:180px;width:9px;background:#dbeafe;border-radius:99px;overflow:hidden;display:flex;align-items:flex-end;flex-shrink:0;">
+        <div class="jv-examen-barra" style="height:0;width:100%;background:#2563eb;border-radius:99px;transition:height .25s;"></div>
       </div>
-      <div style="height:7px;background:#dbeafe;border-radius:99px;overflow:hidden;">
-        <div class="jv-examen-barra" style="height:100%;width:0;background:#2563eb;border-radius:99px;transition:width .2s;"></div>
-      </div>`;
+      <div class="jv-examen-estado-guardado" style="width:100%;min-width:0;text-align:center;"></div>`;
+    const layoutPregunta = document.createElement("div");
+    layoutPregunta.className = "jv-examen-layout";
+    layoutPregunta.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 108px;align-items:stretch;column-gap:12px;width:100%;";
+    layoutPregunta.appendChild(destinoPreguntas);
+    layoutPregunta.appendChild(nav);
+    cont.insertBefore(layoutPregunta, destinoPreguntas);
+    const estiloLayout = document.createElement("style");
+    estiloLayout.id = "jv-examen-layout-responsive";
+    estiloLayout.textContent = `
+      @media (max-width:600px) {
+        .jv-examen-layout { grid-template-columns:minmax(0,1fr) 82px !important; column-gap:7px !important; }
+        .jv-examen-navegacion-unificada { width:82px !important; min-width:82px !important; padding-left:2px !important; padding-right:2px !important; }
+        .jv-examen-navegacion-unificada .jv-examen-progreso { font-size:.68rem !important; }
+        .jv-examen-navegacion-unificada .jv-examen-estado-guardado { font-size:.62rem !important; }
+      }`;
+    document.head.appendChild(estiloLayout);
     const controles = document.createElement("div");
     controles.className = "jv-examen-controles";
     controles.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin-top:0;padding-top:0;border-top:0;";
@@ -7515,7 +7530,7 @@ cont.appendChild(destinoPreguntas);
       const porcentaje = Math.round(((idx + 1) / items.length) * 100);
       lblProg.textContent = `Question ${idx + 1} of ${items.length}`;
       lblPct.textContent = porcentaje + "%";
-      barra.style.width = porcentaje + "%";
+      barra.style.height = porcentaje + "%";
       btnPrev.disabled = idx === 0;
       btnPrev.style.opacity = idx === 0 ? ".4" : "1";
       const ultima = idx === items.length - 1;
@@ -32700,13 +32715,14 @@ timerNube = setTimeout(() => {
     const barra = document.createElement('div');
     barra.id = 'barraAutoguardado';
     barra.style.cssText = `
-      display:flex;justify-content:flex-end;align-items:center;gap:8px;
-      margin:0;padding:0;font-size:.72rem;line-height:1.15;
+      display:flex;justify-content:center;align-items:center;gap:4px;
+      width:100%;min-width:0;box-sizing:border-box;margin:0;padding:0;
+      font-size:.68rem;line-height:1.25;text-align:center;
     `;
     barra.innerHTML = `
-      <strong id="estadoAutoguardado" style="color:#64748b;white-space:nowrap;font-weight:600;">💾 Guardado pendiente</strong>
+      <strong id="estadoAutoguardado" style="display:block;width:100%;color:#64748b;white-space:normal;overflow-wrap:anywhere;font-weight:650;">💾 Guardado pendiente</strong>
     `;
-    const cabecera = cont.querySelector('.jv-examen-navegacion-unificada');
+    const cabecera = cont.querySelector('.jv-examen-estado-guardado');
     if (cabecera) cabecera.appendChild(barra);
     else cont.parentNode.insertBefore(barra, cont);
     return barra;
