@@ -10712,7 +10712,7 @@ async function jvCollectAdminExamDraft() {
     coverInput.value = "";
   }
   return {
-    version: 1, tipoExamen: tipo, origenCreacion: window.jvDocumentEditorActive ? (window.jvDocumentEditorOrigin || "documento") : "manual", grupoIds,
+    version: 1, tipoExamen: tipo, grupoIds,
     eventValue: evento?.value || "",
     eventMeta: evento ? { grupoId:evento.dataset.grupoId||null,eventId:evento.dataset.eventId||null,eventNombre:evento.dataset.eventNombre||null,eventFecha:evento.dataset.eventFecha||null,examExistId:evento.dataset.examExistId||null,asgId:evento.dataset.asgId||null } : null,
     nombre: document.getElementById("admExamNombre")?.value || "",
@@ -11067,7 +11067,7 @@ if (tipoExamen === 'readers') {
         assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
         calendarEventId: evento?.eventId || null, fechaPublicacion: fechaPub,
         preguntas: JSON.parse(JSON.stringify(preguntasBase)), intentosPermitidos, descripcion, fechaFin,
-        tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual', readerCover: readerCoverUrl, readerText
+        tipoExamen, criterio: criterioAsignacion, readerCover: readerCoverUrl, readerText
       });
       state.examResults[examId] = {};
       creados = 1;
@@ -11130,7 +11130,7 @@ if (!esNuevaParaGrupos) {
         intentosPermitidos,
         descripcion,
         fechaFin,
-        tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual',
+        tipoExamen, criterio: criterioAsignacion,
 readerCover: readerCoverUrl,
 readerText: readerText
       });
@@ -11158,7 +11158,7 @@ readerText: readerText
           intentosPermitidos,
           descripcion,
           fechaFin,
-          tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual',
+          tipoExamen, criterio: criterioAsignacion,
 readerCover: readerCoverUrl,
 readerText: readerText
         });
@@ -26233,7 +26233,7 @@ if (tipoExamen === 'readers') {
           id: examId, visibleParaAlumnos: false, nombre, grupoId: grupoPrincipal,
           grupoIds: [...cbsMarcados], assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
           fechaPublicacion: fechaEvento || fechaPub, preguntas: JSON.parse(JSON.stringify(preguntasFinales)),
-          intentosPermitidos: intentos, descripcion: window.jvDocumentEditorOrigin === 'manual' ? 'Basado en examen de biblioteca' : 'Importado desde documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento', fechaFin: null,
+          intentosPermitidos: intentos, descripcion: window.jvDocumentEditorOrigin === 'manual' ? 'Basado en examen de biblioteca' : 'Importado desde documento', fechaFin: null,
           tipoExamen, criterio, readerCover: tipoExamen === 'readers' ? readerCoverUrl : null,
           readerText: tipoExamen === 'readers' ? readerText : null, calendarEventId: calendarEventId || null
         });
@@ -26335,7 +26335,7 @@ if (tipoExamen === 'readers') {
           fechaPublicacion: fechaPub,
           preguntas: JSON.parse(JSON.stringify(preguntasFinales)),
           intentosPermitidos: intentos,
-          descripcion: window.jvDocumentEditorOrigin === 'manual' ? 'Basado en examen de biblioteca' : 'Importado desde documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento',
+          descripcion: window.jvDocumentEditorOrigin === 'manual' ? 'Basado en examen de biblioteca' : 'Importado desde documento',
           fechaFin: null,
           tipoExamen,
           criterio,
@@ -26414,7 +26414,7 @@ const $=id=>document.getElementById(id);
 const getState=()=>typeof state!=='undefined'?state:window.state;
 const allExams=()=>Array.isArray(getState()?.exams)?getState().exams:[];
 const examType=ex=>ex?.tipoExamen||ex?.criterio||'final_exam';
-const isAutomatic=ex=>ex?.origenCreacion ? (ex.origenCreacion==='documento'||ex.origenCreacion==='automatico') : String(ex?.descripcion||'').toLowerCase().includes('importado desde documento');
+const isAutomatic=ex=>String(ex?.descripcion||'').toLowerCase().includes('importado desde documento');
 
 function addInnerTabs(view,prefix){
  if(!view||view.dataset.innerTabsReady==='1')return;
