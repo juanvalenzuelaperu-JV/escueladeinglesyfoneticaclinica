@@ -7321,122 +7321,80 @@ cont.appendChild(destinoPreguntas);
     div.appendChild(ops);
     destinoPreguntas.appendChild(div);
   });
-  // ===== READERS: preguntas de una en una =====
-if (exam.tipoExamen === "online_workbook") {
+  // ===== NAVEGACIÓN UNIFICADA: READERS, FINAL EXAM Y ONLINE WORKBOOK =====
+{
   const items = [...destinoPreguntas.querySelectorAll(".pregunta")];
   const enviar = document.querySelector('#runnerFormA button[type="submit"]');
-  const formOWB = document.getElementById("runnerFormA");
-  let idx = 0;
+  const formRunner = document.getElementById("runnerFormA");
 
-  const nav = document.createElement("div");
-  nav.className = "online-workbook-navegacion";
-  nav.style.cssText = "margin-top:24px;padding:18px;border:1px solid #dbeafe;border-radius:14px;background:#f8fbff;";
-  nav.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
-      <strong id="owbQProgreso" style="color:#1e3a8a;font-size:.92rem;"></strong>
-      <span id="owbQPorcentaje" style="color:#475569;font-weight:700;font-size:.85rem;"></span>
-    </div>
-    <div style="height:7px;background:#dbeafe;border-radius:99px;overflow:hidden;margin-bottom:16px;">
-      <div id="owbQBarra" style="height:100%;width:0;background:#2563eb;border-radius:99px;transition:width .2s;"></div>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-      <button type="button" class="btn btn-mini btn-slate" id="owbQPrev">← Previous</button>
-      <button type="button" class="btn btn-mini btn-azul" id="owbQNext">Next →</button>
-    </div>`;
-  destinoPreguntas.appendChild(nav);
+  if (items.length) {
+    let idx = 0;
 
-  const btnPrevQ = nav.querySelector("#owbQPrev");
-  const btnNextQ = nav.querySelector("#owbQNext");
-  const lblProg = nav.querySelector("#owbQProgreso");
-  const lblPct = nav.querySelector("#owbQPorcentaje");
-  const barra = nav.querySelector("#owbQBarra");
+    const nav = document.createElement("div");
+    nav.className = "jv-examen-navegacion-unificada";
+    nav.style.cssText = "margin-top:24px;padding:18px;border:1px solid #dbeafe;border-radius:14px;background:#f8fbff;";
+    nav.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+        <strong class="jv-examen-progreso" style="color:#1e3a8a;font-size:.92rem;"></strong>
+        <span class="jv-examen-porcentaje" style="color:#475569;font-weight:700;font-size:.85rem;"></span>
+      </div>
+      <div style="height:7px;background:#dbeafe;border-radius:99px;overflow:hidden;margin-bottom:16px;">
+        <div class="jv-examen-barra" style="height:100%;width:0;background:#2563eb;border-radius:99px;transition:width .2s;"></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <button type="button" class="btn btn-mini btn-slate jv-examen-anterior">← Previous</button>
+        <button type="button" class="btn btn-mini btn-azul jv-examen-siguiente">Next →</button>
+      </div>`;
+    destinoPreguntas.appendChild(nav);
 
-  function mostrarPreguntaOWB() {
-    items.forEach((el, i) => { el.style.display = i === idx ? "" : "none"; });
-    const porcentaje = Math.round(((idx + 1) / items.length) * 100);
-    lblProg.textContent = `Question ${idx + 1} of ${items.length}`;
-    lblPct.textContent = porcentaje + "%";
-    barra.style.width = porcentaje + "%";
-    btnPrevQ.disabled = idx === 0;
-    btnPrevQ.style.opacity = idx === 0 ? ".4" : "1";
-    const ultima = idx === items.length - 1;
-    btnNextQ.style.display = ultima ? "none" : "";
-    if (enviar) enviar.style.display = ultima ? "" : "none";
+    const btnPrev = nav.querySelector(".jv-examen-anterior");
+    const btnNext = nav.querySelector(".jv-examen-siguiente");
+    const lblProg = nav.querySelector(".jv-examen-progreso");
+    const lblPct = nav.querySelector(".jv-examen-porcentaje");
+    const barra = nav.querySelector(".jv-examen-barra");
+
+    function mostrarPreguntaUnificada() {
+      items.forEach((el, i) => { el.style.display = i === idx ? "" : "none"; });
+      const porcentaje = Math.round(((idx + 1) / items.length) * 100);
+      lblProg.textContent = `Question ${idx + 1} of ${items.length}`;
+      lblPct.textContent = porcentaje + "%";
+      barra.style.width = porcentaje + "%";
+      btnPrev.disabled = idx === 0;
+      btnPrev.style.opacity = idx === 0 ? ".4" : "1";
+      const ultima = idx === items.length - 1;
+      btnNext.style.display = ultima ? "none" : "";
+      if (enviar) enviar.style.display = ultima ? "" : "none";
+    }
+
+    btnPrev.addEventListener("click", () => {
+      if (idx > 0) { idx--; mostrarPreguntaUnificada(); }
+    });
+    btnNext.addEventListener("click", () => {
+      if (idx < items.length - 1) { idx++; mostrarPreguntaUnificada(); }
+    });
+
+    if (formRunner._jvNavegacionConfirmada) {
+      formRunner.removeEventListener("jv:examen-confirmado", formRunner._jvNavegacionConfirmada);
+    }
+    formRunner._jvNavegacionConfirmada = () => {
+      items.forEach(el => { el.style.display = ""; });
+      nav.style.display = "none";
+    };
+    formRunner.addEventListener("jv:examen-confirmado", formRunner._jvNavegacionConfirmada, { once: true });
+
+    // Readers conserva su paso de lectura: el navegador se activa al pulsar
+    // "Show questions". Final Exam y Online Workbook comienzan de inmediato.
+    if (exam.tipoExamen === "readers") {
+      destinoPreguntas.addEventListener("readerShow", () => {
+        idx = 0;
+        mostrarPreguntaUnificada();
+      });
+      if (enviar) enviar.style.display = "none";
+      items.forEach(el => { el.style.display = "none"; });
+    } else {
+      mostrarPreguntaUnificada();
+    }
   }
-
-  btnPrevQ.addEventListener("click", () => {
-    if (idx > 0) { idx--; mostrarPreguntaOWB(); }
-  });
-  btnNextQ.addEventListener("click", () => {
-    if (idx < items.length - 1) { idx++; mostrarPreguntaOWB(); }
-  });
-
-  if (formOWB._onlineWorkbookConfirmHandler) {
-    formOWB.removeEventListener("jv:examen-confirmado", formOWB._onlineWorkbookConfirmHandler);
-  }
-  formOWB._onlineWorkbookConfirmHandler = () => {
-    items.forEach(el => { el.style.display = ""; });
-    nav.style.display = "none";
-  };
-  formOWB.addEventListener("jv:examen-confirmado", formOWB._onlineWorkbookConfirmHandler, { once: true });
-
-  mostrarPreguntaOWB();
-}
-
-// ===== READERS: preguntas de una en una =====
-if (exam.tipoExamen === "readers") {
-  const items = [...destinoPreguntas.querySelectorAll(".pregunta")];
-  const enviar = document.querySelector('#runnerFormA button[type="submit"]');
-  let idx = 0;
-
-  const nav = document.createElement("div");
-  nav.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;flex-wrap:wrap;";
-  nav.innerHTML = `
-    <button type="button" class="btn btn-mini btn-slate" id="rdQPrev">← Previous</button>
-    <span id="rdQProgreso" style="font-weight:700;color:var(--gris);font-size:.9rem;"></span>
-    <button type="button" class="btn btn-mini btn-azul" id="rdQNext">Next →</button>`;
-  destinoPreguntas.appendChild(nav);
-
-  const btnPrevQ = nav.querySelector("#rdQPrev");
-  const btnNextQ = nav.querySelector("#rdQNext");
-  const lblProg  = nav.querySelector("#rdQProgreso");
-
-  function mostrarPregunta() {
-    items.forEach((el, i) => { el.style.display = i === idx ? "" : "none"; });
-    lblProg.textContent = `Question ${idx + 1} of ${items.length}`;
-    btnPrevQ.disabled = idx === 0;
-    btnPrevQ.style.opacity = idx === 0 ? ".4" : "1";
-    const ultima = idx === items.length - 1;
-    btnNextQ.style.display = ultima ? "none" : "";
-    if (enviar) enviar.style.display = ultima ? "" : "none";
-  }
-
-  btnPrevQ.addEventListener("click", () => { if (idx > 0) { idx--; mostrarPregunta(); } });
-  btnNextQ.addEventListener("click", () => { if (idx < items.length - 1) { idx++; mostrarPregunta(); } });
-
-  // Se activa al pulsar "Show questions"
-  destinoPreguntas.addEventListener("readerShow", () => { idx = 0; mostrarPregunta(); });
-
-    // Mostrar todas las preguntas únicamente después de confirmar el envío.
-  const formReader = document.getElementById("runnerFormA");
-
-if (formReader._readerConfirmHandler) {
-  formReader.removeEventListener(
-    "jv:examen-confirmado",
-    formReader._readerConfirmHandler
-  );
-}
-
-formReader._readerConfirmHandler = () => {
-  items.forEach(el => { el.style.display = ""; });
-  nav.style.display = "none";
-};
-
-formReader.addEventListener(
-  "jv:examen-confirmado",
-  formReader._readerConfirmHandler,
-  { once: true }
-);
 }
   document.getElementById("studentExamRunner").scrollIntoView({ behavior: "smooth", block: "start" });
 }
