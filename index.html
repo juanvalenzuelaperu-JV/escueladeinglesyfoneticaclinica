@@ -9904,13 +9904,36 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   const selectorCorrecta = div.querySelector(".q-correcta");
   const btnAgregarAlternativa = div.querySelector(".q-agregar-alternativa");
   div._correctaRadioName = "q_correcta_" + Math.random().toString(36).slice(2);
+  // Historial local de alternativas eliminadas: Ctrl+Z recupera en orden inverso.
+  div._deletedAlternativesUndo = [];
+  if (!document._jvAlternativeUndoKeydownBound) {
+    document._jvAlternativeUndoKeydownBound = true;
+    document.addEventListener("keydown", ev => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || String(ev.key).toLowerCase() !== "z") return;
+      const active = document.querySelector("#admExamPreguntas .qblock.is-active");
+      if (!active?._deletedAlternativesUndo?.length) return;
+      const target = ev.target;
+      if (target?.matches?.("input,textarea,select,[contenteditable='true']") || target?.closest?.("[contenteditable='true']")) return;
+      const saved = active._deletedAlternativesUndo.pop();
+      active._textoAlternativas.splice(saved.index, 0, saved.text);
+      active._audioAlternativas.splice(saved.index, 0, saved.audio);
+      active._audioUrlsAlternativas.splice(saved.index, 0, saved.audioUrl);
+      active._imagenFilesAlternativas.splice(saved.index, 0, saved.imageFile);
+      active._imagenUrlsAlternativas.splice(saved.index, 0, saved.imageUrl);
+      const correct = active.querySelector(".q-correcta");
+      if (correct) correct.value = String(saved.correctIndex);
+      active._renderAlternativas?.();
+      ev.preventDefault();
+    });
+  }
   const renderAlternativas = () => {
     const seleccionAnterior = Number(selectorCorrecta.value || 0);
     contOpciones.innerHTML = div._audioAlternativas.map((blob, idx) => {
       const letra = letrasAlternativas(idx);
       const esCorrecta = idx === seleccionAnterior;
-      return `<div class="q-alternativa-manual${esCorrecta ? " is-correct-answer" : ""}" data-alternativa-index="${idx}" style="border:2px solid ${esCorrecta ? "#16a34a" : "var(--borde)"};border-radius:10px;padding:10px;margin:8px 0;background:${esCorrecta ? "#f0fdf4" : "#fff"};transition:border-color .15s,background .15s;">
+      return `<div class="q-alternativa-manual${esCorrecta ? " is-correct-answer" : ""}" data-alternativa-index="${idx}" draggable="true" style="border:2px solid ${esCorrecta ? "#16a34a" : "var(--borde)"};border-radius:10px;padding:10px;margin:8px 0;background:${esCorrecta ? "#f0fdf4" : "#fff"};transition:border-color .15s,background .15s;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="q-alt-drag-handle" title="Arrastrar para cambiar el orden" aria-label="Arrastrar alternativa" style="cursor:grab;color:var(--gris);font-size:19px;line-height:1;user-select:none;">⠿</span>
           <strong style="min-width:24px;">${letra}</strong>
           <label style="display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;color:${esCorrecta ? "#15803d" : "var(--gris)"};cursor:pointer;white-space:nowrap;"><input type="radio" class="q-correcta-radio" name="${div._correctaRadioName}" value="${idx}" ${esCorrecta ? "checked" : ""} style="accent-color:#16a34a;width:16px;height:16px;">${esCorrecta ? "✓ Correcta" : "Marcar correcta"}</label>
           <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;">
@@ -9981,6 +10004,47 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     }catch(err){status.textContent=err.message||"Error de búsqueda.";}finally{btn.disabled=false;}
   });
 
+  // Reordenamiento por arrastre: mueve todos los recursos como una sola alternativa.
+  let draggedAlternativeIndex = null;
+  const alternativeArrays = ["_textoAlternativas","_audioAlternativas","_audioUrlsAlternativas","_imagenFilesAlternativas","_imagenUrlsAlternativas"];
+  contOpciones.addEventListener("dragstart", ev => {
+    const row = ev.target.closest(".q-alternativa-manual");
+    if (!row || !ev.target.closest(".q-alt-drag-handle")) { ev.preventDefault(); return; }
+    draggedAlternativeIndex = Number(row.dataset.alternativaIndex);
+    row.style.opacity = ".45";
+    if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", String(draggedAlternativeIndex)); }
+  });
+  contOpciones.addEventListener("dragover", ev => {
+    if (draggedAlternativeIndex === null) return;
+    const row = ev.target.closest(".q-alternativa-manual");
+    if (!row) return;
+    ev.preventDefault();
+    if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+    row.style.outline = "2px dashed var(--color-primary, #2563eb)";
+  });
+  contOpciones.addEventListener("dragleave", ev => {
+    const row = ev.target.closest(".q-alternativa-manual");
+    if (row && !row.contains(ev.relatedTarget)) row.style.outline = "";
+  });
+  contOpciones.addEventListener("drop", ev => {
+    const row = ev.target.closest(".q-alternativa-manual");
+    if (draggedAlternativeIndex === null || !row) return;
+    ev.preventDefault();
+    const from = draggedAlternativeIndex, to = Number(row.dataset.alternativaIndex);
+    if (from !== to && Number.isInteger(to)) {
+      const move = arr => { const item = arr.splice(from,1)[0]; arr.splice(to,0,item); };
+      alternativeArrays.forEach(key => move(div[key]));
+      const correct = Number(selectorCorrecta.value || 0);
+      selectorCorrecta.value = String(correct === from ? to : (from < correct && correct <= to ? correct - 1 : (to <= correct && correct < from ? correct + 1 : correct)));
+      renderAlternativas();
+    }
+    draggedAlternativeIndex = null;
+  });
+  contOpciones.addEventListener("dragend", () => {
+    draggedAlternativeIndex = null;
+    contOpciones.querySelectorAll(".q-alternativa-manual").forEach(row => { row.style.opacity = ""; row.style.outline = ""; });
+  });
+
   contOpciones.addEventListener("input", ev => {
     // El texto siempre permanece disponible, incluso cuando la alternativa también tiene audio.
     const input = ev.target.closest(".q-op");
@@ -10012,6 +10076,16 @@ const addAdminExamQuestion = (afterQuestion = null) => {
       if (activo?.recorder && activo.recorder.state !== "inactive") activo.recorder.stop();
       else activo?.stream?.getTracks().forEach(track => track.stop());
       const seleccion = Number(selectorCorrecta.value || 0);
+      // Guardar la alternativa completa antes de retirarla para permitir Ctrl+Z.
+      div._deletedAlternativesUndo.push({
+        index: idx,
+        text: div._textoAlternativas[idx],
+        audio: div._audioAlternativas[idx],
+        audioUrl: div._audioUrlsAlternativas[idx],
+        imageFile: div._imagenFilesAlternativas[idx],
+        imageUrl: div._imagenUrlsAlternativas[idx],
+        correctIndex: seleccion
+      });
       const player = quitar.closest(".q-alternativa-manual").querySelector("audio");
       if (player?.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
       div._textoAlternativas.splice(idx, 1);
