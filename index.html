@@ -26113,11 +26113,18 @@ if (correcta === -1) {
   // ─── Publicar el examen (usa la misma lógica que el manual) ───
   async function publicarExamen() {
     if(window.jvDocumentEditorActive&&typeof window.jvPrepareDocumentEditor==='function'){
-      window.jvPrepareDocumentEditor();
-      if(typeof jvCollectAdminExamDraft==='function'){
-        const editorData=await jvCollectAdminExamDraft();
-        preguntasGeneradas=editorData.preguntas||[];
-      }
+      if(window.jvDocumentEditorCollecting)return;
+      window.jvDocumentEditorCollecting=true;
+      try{
+        window.jvPrepareDocumentEditor();
+        if(typeof jvCollectAdminExamDraft==='function'){
+          const editorData=await jvCollectAdminExamDraft();
+          preguntasGeneradas=editorData.preguntas||[];
+        }
+      }catch(editorError){
+        alert('No se pudieron preparar los recursos del editor: '+(editorError.message||editorError));
+        return;
+      }finally{window.jvDocumentEditorCollecting=false;}
     }
     if (!preguntasGeneradas.length) {
       alert('⚠️ No hay preguntas para publicar.');
@@ -26548,6 +26555,10 @@ function syncDocMetadata(){
  const desc=document.getElementById('admExamDesc');if(desc)desc.value='Importado desde documento';
  const readerText=document.getElementById('admReaderText');if(readerText)readerText.value=document.getElementById('docReaderText')?.value||'';
  const source=document.getElementById('docReaderCover'),target=document.getElementById('admReaderCover');
+ const sourcePreview=document.getElementById('docReaderCoverPreview'),targetPreview=document.getElementById('admReaderCoverPreview');
+ const persistedCover=source?.dataset.persistedUrl||sourcePreview?.dataset.persistedUrl||'';
+ if(target)target.dataset.persistedUrl=persistedCover;
+ if(targetPreview)targetPreview.dataset.persistedUrl=persistedCover;
  if(source?.files?.[0]&&target){try{const dt=new DataTransfer();dt.items.add(source.files[0]);target.files=dt.files;}catch(e){}}
  const panel=document.getElementById('admReadersEditor');if(panel)panel.style.display=type==='readers'?'block':'none';
 }
