@@ -7269,6 +7269,9 @@ cont.appendChild(destinoPreguntas);
     }
 
     div.innerHTML = `${contextoHTML}<p class="enunciado"><span class="num">${i + 1}</span>${esc(p.enunciado || "")}</p>`;
+    if (p.imagenPregunta && exam.tipoExamen !== "online_workbook") {
+      const qImage=document.createElement("img");qImage.src=p.imagenPregunta;qImage.alt="Imagen de la pregunta";qImage.loading="lazy";qImage.style.cssText="display:block;max-width:min(100%,520px);max-height:280px;object-fit:contain;border-radius:9px;margin:8px 0 12px;";div.appendChild(qImage);
+    }
     if (p.audioPregunta) {
       const qAudio=document.createElement("div");qAudio.style.cssText="margin:8px 0 12px;";
       const qPlay=document.createElement("button");qPlay.type="button";qPlay.className="btn btn-mini btn-slate";qPlay.textContent="▶ Escuchar audio de la pregunta";
@@ -10726,7 +10729,7 @@ jvUpdateDraftControls();
         contexto: p.contexto || null,
         contextoImagen: contextoImagen || null
       };
-      if (tipoActual !== "online_workbook") preguntaGuardada.imagenPregunta = imagenPregunta;
+      if (tipoPreguntaActual !== "online_workbook") preguntaGuardada.imagenPregunta = imagenPregunta;
       const tipoActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
       if (tipoActual !== "online_workbook") {
         preguntaGuardada.opcionesImagenes = opcionesImagenes;
