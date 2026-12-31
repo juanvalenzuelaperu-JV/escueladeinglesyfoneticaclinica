@@ -10888,7 +10888,7 @@ if (tipoExamen === 'readers') {
         let asg = esGrupoEvento && evento.asgPrevia ? state.assignments.find(a => a.id === evento.asgPrevia) : null;
         if (!asg) {
           asg = {
-            id: 'asg_exam_' + Date.now() + '_' + idx, criterio: criterioAsignacion,
+            id: 'asg_exam_' + (obtenerTimestampOficialPeru() + idx) + '_' + idx, criterio: criterioAsignacion,
             nombre: '📝 ' + (esGrupoEvento && evento.eventNombre ? evento.eventNombre : nombre),
             fechaInicio: fechaPub, fechaFin, esExamen: true, examId, grupoId,
             calendarEventId: calendarEventIdGrupo || null,
@@ -10937,7 +10937,7 @@ if (!esNuevaParaGrupos) {
       let asgId = asgPrevia;
 
       if (!asgId) {
-        asgId = 'asg_exam_' + Date.now();
+        asgId = 'asg_exam_' + obtenerTimestampOficialPeru();
         state.assignments.push({
           id: asgId,
           criterio: criterioAsignacion,
@@ -10987,7 +10987,7 @@ readerText: readerText
 
       grupoIds.forEach((grupoId, idx) => {
         const examId = 'exam_' + (obtenerTimestampOficialPeru() + idx);
-        const asgId  = 'asg_exam_' + (Date.now() + idx);
+        const asgId  = 'asg_exam_' + (obtenerTimestampOficialPeru() + idx);
 
         state.exams.push({
           id: examId,
@@ -26056,7 +26056,7 @@ if (tipoExamen === 'readers') {
           ) || null;
           if (!asg) {
             asg = {
-              id: 'asg_exam_' + Date.now() + '_' + idx, criterio,
+              id: 'asg_exam_' + (obtenerTimestampOficialPeru() + idx) + '_' + idx, criterio,
               nombre: '📝 ' + (esGrupoDestino && nombreEvento ? nombreEvento : nombre),
               fechaInicio: fechaEvento || fechaPub, fechaFin: esGrupoDestino && fechaEvento ? fechaEvento : null,
               esExamen: true, examId, grupoId, calendarEventId: calendarEventIdGrupo || null,
