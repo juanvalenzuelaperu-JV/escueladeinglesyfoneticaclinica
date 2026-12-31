@@ -9839,14 +9839,14 @@ const addAdminExamQuestion = (afterQuestion = null) => {
       <button type="button" class="btn btn-mini btn-talento q-agregar-alternativa">＋ Agregar alternativa</button>
       <small style="color:var(--gris);">Agrega o quita las alternativas que necesites (mínimo 2).</small>
     </div>
-    <div class="campo"><label>Correcta</label><select class="q-correcta"></select></div>
+    <div class="q-correcta-config"><span style="display:block;font-size:.82rem;color:var(--gris);margin:8px 0 5px;">Marca directamente la alternativa correcta:</span><select class="q-correcta" aria-hidden="true" tabindex="-1" style="display:none;"></select></div>
     </div>
   `;
   const addNextButton = document.createElement("button");
   addNextButton.type = "button";
   addNextButton.className = "btn btn-mini btn-azul q-add-next-question";
   addNextButton.textContent = "＋ Agregar pregunta";
-  addNextButton.style.marginTop = "8px";
+  addNextButton.style.cssText = "display:block;margin:8px 0 0 auto;";
   div.appendChild(addNextButton);
   addNextButton.addEventListener("click", () => addAdminExamQuestion(div));
 
@@ -9878,13 +9878,16 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   const contOpciones = div.querySelector(".q-opciones-manual");
   const selectorCorrecta = div.querySelector(".q-correcta");
   const btnAgregarAlternativa = div.querySelector(".q-agregar-alternativa");
+  div._correctaRadioName = "q_correcta_" + Math.random().toString(36).slice(2);
   const renderAlternativas = () => {
     const seleccionAnterior = Number(selectorCorrecta.value || 0);
     contOpciones.innerHTML = div._audioAlternativas.map((blob, idx) => {
       const letra = letrasAlternativas(idx);
-      return `<div class="q-alternativa-manual" data-alternativa-index="${idx}" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0;background:#fff;">
+      const esCorrecta = idx === seleccionAnterior;
+      return `<div class="q-alternativa-manual${esCorrecta ? " is-correct-answer" : ""}" data-alternativa-index="${idx}" style="border:2px solid ${esCorrecta ? "#16a34a" : "var(--borde)"};border-radius:10px;padding:10px;margin:8px 0;background:${esCorrecta ? "#f0fdf4" : "#fff"};transition:border-color .15s,background .15s;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <strong style="min-width:24px;">${letra}</strong>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;color:${esCorrecta ? "#15803d" : "var(--gris)"};cursor:pointer;white-space:nowrap;"><input type="radio" class="q-correcta-radio" name="${div._correctaRadioName}" value="${idx}" ${esCorrecta ? "checked" : ""} style="accent-color:#16a34a;width:16px;height:16px;">${esCorrecta ? "✓ Correcta" : "Marcar correcta"}</label>
           <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;">
           <button type="button" class="btn btn-mini btn-slate q-grabar-audio" data-index="${idx}">${blob ? "🎙 Grabar de nuevo" : "🎙 Grabar voz"}</button>
           <button type="button" class="btn btn-mini btn-azul q-detener-audio" data-index="${idx}" style="display:none;">■ Detener</button>
@@ -9959,6 +9962,12 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     if (!input) return;
     const idx = Number(input.closest(".q-alternativa-manual").dataset.alternativaIndex);
     div._textoAlternativas[idx] = input.value;
+  });
+  contOpciones.addEventListener("change", ev => {
+    const radio = ev.target.closest(".q-correcta-radio");
+    if (!radio) return;
+    selectorCorrecta.value = radio.value;
+    renderAlternativas();
   });
   btnAgregarAlternativa.addEventListener("click", () => {
 
@@ -10623,6 +10632,7 @@ async function jvLoadAdminExamDraft(id) {
       block.querySelector(".q-enunciado").value = q.enunciado || "";
       block.querySelector(".q-contexto").value = q.contexto || "";
       block.querySelector(".q-correcta").value = String(Math.min(Number(q.correcta || 0), count - 1));
+      block._renderAlternativas?.();
       block._audioPreguntaBlob = null; block._audioPreguntaUrl = q.audioPregunta || null;
       block._imagenPreguntaFile = null; block._imagenPreguntaUrl = q.imagenPregunta || null;
       if (q.imagenPregunta) { const img=block.querySelector(".q-pregunta-img-preview"); if(img){img.src=q.imagenPregunta;img.style.display="block";} const rm=block.querySelector(".q-pregunta-img-remove");if(rm)rm.style.display="inline-block"; }
