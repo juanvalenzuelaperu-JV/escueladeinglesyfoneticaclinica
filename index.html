@@ -7408,7 +7408,10 @@ cont.appendChild(destinoPreguntas);
       qAudio.appendChild(qPlay);div.appendChild(qAudio);
     }
     const ops = document.createElement("div");
-    ops.className = questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila";
+    const hasAudioOptions = Array.isArray(p.opcionesAudio) && p.opcionesAudio.some(Boolean);
+    ops.className = hasAudioOptions
+      ? "opciones opciones-audio-cuadradas"
+      : (questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila");
     p.opciones.forEach((op, j) => {
       const label = document.createElement("label"); label.className = "opcion";
       label.style.position = "relative";
@@ -7454,7 +7457,7 @@ cont.appendChild(destinoPreguntas);
         label.appendChild(marker);
       }
 
-      if (op) { const span=document.createElement("span");span.textContent=op;label.appendChild(span); }
+      if (op && !audioUrl) { const span=document.createElement("span");span.textContent=op;label.appendChild(span); }
       if (imageUrl) { const img=document.createElement("img");img.src=imageUrl;img.alt=`Imagen de alternativa ${j+1}`;img.loading="lazy";img.style.cssText="display:block;max-width:190px;max-height:130px;object-fit:contain;margin:6px 0;border-radius:8px;";label.appendChild(img); }
       ops.appendChild(label);
     });
@@ -39487,6 +39490,60 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 #dir-subpanel-control .jv-control-student-title{font-size:.83rem;color:var(--gris);margin:0 0 9px}
 #dir-subpanel-control .jv-control-foot{font-size:.73rem;color:var(--gris);margin:18px 0 0}
 @media(max-width:700px){#dir-subpanel-control .jv-control-filters{grid-template-columns:1fr}#dir-subpanel-control .jv-control-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#dir-subpanel-control .jv-control-head{align-items:flex-start}}
+
+/* Alternativas de audio: cuadrados grandes en una columna vertical.
+   El símbolo reproduce el audio y la tarjeta completa selecciona la respuesta. */
+.opciones.opciones-audio-cuadradas {
+  display: grid;
+  grid-template-columns: 78px;
+  grid-auto-rows: 78px;
+  justify-content: center;
+  align-content: start;
+  gap: 8px;
+  padding: 0;
+}
+.opciones-audio-cuadradas .opcion {
+  width: 78px;
+  height: 78px;
+  min-width: 78px;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  aspect-ratio: 1 / 1;
+}
+.opciones-audio-cuadradas .jv-opcion-marcador {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  font-size: 2rem;
+  border-radius: 10px;
+}
+.opciones-audio-cuadradas .opcion.seleccionada {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px #2563eb;
+}
+@media (max-width: 600px) {
+  .opciones.opciones-audio-cuadradas {
+    grid-template-columns: 68px;
+    grid-auto-rows: 68px;
+    gap: 6px;
+  }
+  .opciones-audio-cuadradas .opcion {
+    width: 68px;
+    height: 68px;
+    min-width: 68px;
+  }
+  .opciones-audio-cuadradas .jv-opcion-marcador {
+    flex-basis: 50px;
+    width: 50px;
+    height: 50px;
+    font-size: 1.8rem;
+  }
+}
+
 </style>
 <script>
 (function(){
