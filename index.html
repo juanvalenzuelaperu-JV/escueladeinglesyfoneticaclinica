@@ -4832,6 +4832,11 @@ function fechaHoyPeru() {
   const p = Object.fromEntries(partes.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
 }
+function obtenerTimestampOficialPeru() {
+  const ms = typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null;
+  if (!Number.isFinite(ms)) throw new Error('La hora institucional de Perú no está sincronizada. No se puede crear el examen todavía.');
+  return Math.trunc(ms);
+}
 function fechaCalendarioHoyPeru() {
   const hoy = fechaHoyPeru();
   return hoy ? new Date(hoy + 'T12:00:00') : null;
@@ -10573,7 +10578,7 @@ async function jvSaveAdminExamDraft() {
     const record = {
       title: (draftData.nombre || "").trim() || (draftData.tipoExamen === "readers" ? "Borrador de Readers" : "Borrador de Final Exam"),
       exam_type: draftData.tipoExamen, group_ids: draftData.grupoIds,
-      draft_data: draftData, updated_at: new Date().toISOString()
+      draft_data: draftData, updated_at: obtenerMarcaTemporalOficialISO()
     };
     const result = window.jvAdminCurrentExamDraftId
       ? await client.from("admin_exam_drafts").update(record).eq("id", window.jvAdminCurrentExamDraftId).select("id").single()
@@ -10873,7 +10878,7 @@ if (tipoExamen === 'readers') {
         reemplazados++;
       }
       if (!Array.isArray(state.assignments)) state.assignments = [];
-      const examId = 'exam_' + Date.now(), fechaPub = evento?.eventFecha || fechaHoyPeru(), assignmentIds = {};
+      const examId = 'exam_' + obtenerTimestampOficialPeru(), fechaPub = evento?.eventFecha || fechaHoyPeru(), assignmentIds = {};
       grupoIds.forEach((grupoId, idx) => {
         const esGrupoEvento = evento && String(evento.grupoId) === String(grupoId);
         const eventoDelGrupo = evento ? (state.calendarEvents?.[evento.eventFecha] || []).find(ev =>
@@ -10928,7 +10933,7 @@ if (!esNuevaParaGrupos) {
         reemplazados++;
       }
 
-      const examId = 'exam_' + Date.now();
+      const examId = 'exam_' + obtenerTimestampOficialPeru();
       let asgId = asgPrevia;
 
       if (!asgId) {
@@ -26037,7 +26042,7 @@ if (tipoExamen === 'readers') {
           if (assignmentDestino) grupoEventoId = String(assignmentDestino.grupoId);
         }
         if (!Array.isArray(state.assignments)) state.assignments = [];
-        const examId = 'exam_' + Date.now(), assignmentIds = {};
+        const examId = 'exam_' + obtenerTimestampOficialPeru(), assignmentIds = {};
         cbsMarcados.forEach((grupoId, idx) => {
           const esGrupoDestino = grupoEventoId !== null && grupoEventoId === String(grupoId);
           const eventoDelGrupo = calendarEventId ? (state.calendarEvents?.[fechaEvento] || []).find(ev =>
@@ -29013,7 +29018,9 @@ function fechaCreacionExamen(ex) {
   if (!m) return null;
   const d = new Date(parseInt(m[1], 10));
   if (isNaN(d)) return null;
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
+  const p = Object.fromEntries(partes.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 // ¿El examen pertenece al ciclo presente de su grupo?
