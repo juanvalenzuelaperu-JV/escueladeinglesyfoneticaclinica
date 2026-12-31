@@ -826,11 +826,6 @@
 
   .test-runner { display: none; }
   .test-runner.visible { display: block; }
-  .runner-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 18px; margin-bottom: 22px; border-bottom: 2px solid var(--borde); }
-  /* Ocultar encabezado redundante del examen y contador total de preguntas. */
-  .runner-cabecera { display: none !important; }
-  .runner-cabecera h3 { color: var(--azul); font-size: 1.2rem; }
-  .runner-progreso { font-size: .85rem; color: var(--gris); font-weight: 600; }
   .pregunta { padding: 18px 0; border-bottom: 1px solid var(--borde); }
   .pregunta:last-of-type { border-bottom: none; }
   .pregunta p.enunciado { font-weight: 600; margin-bottom: 14px; font-size: .98rem; }
@@ -2320,7 +2315,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <div class="panel" id="panel-examenes">
           <div id="studentExamsLista"></div>
           <div class="test-runner" id="studentExamRunner">
-            <div class="runner-cabecera"><h3 id="runnerTituloA">Examen</h3><div class="runner-progreso" id="runnerProgresoA"></div></div>
             <form id="runnerFormA">
               <div id="runnerPreguntasA"></div>
               <div class="runner-acciones">
@@ -6897,8 +6891,6 @@ const maxIntentos = Number(exam.intentosPermitidos) || 1;
   }
   document.getElementById("studentExamRunner").classList.add("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
-  document.getElementById("runnerTituloA").textContent = exam.nombre;
-  document.getElementById("runnerProgresoA").textContent = exam.preguntas.length + " preguntas";
   const cont = document.getElementById("runnerPreguntasA"); cont.innerHTML = "";
   // Readers: el botón de enviar aparece solo cuando se muestren las preguntas
 const btnEnviar = document.querySelector('#runnerFormA button[type="submit"]');
