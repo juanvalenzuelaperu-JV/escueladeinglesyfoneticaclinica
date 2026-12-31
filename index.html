@@ -10986,7 +10986,7 @@ readerText: readerText
       const fechaPub = fechaHoyPeru();
 
       grupoIds.forEach((grupoId, idx) => {
-        const examId = 'exam_' + (Date.now() + idx);
+        const examId = 'exam_' + (obtenerTimestampOficialPeru() + idx);
         const asgId  = 'asg_exam_' + (Date.now() + idx);
 
         state.exams.push({
@@ -26083,7 +26083,7 @@ if (tipoExamen === 'readers') {
         creados = 1;
       } else {
         cbsMarcados.forEach((grupoId, idx) => {
-        const examId = 'exam_' + (Date.now() + idx);
+        const examId = 'exam_' + (obtenerTimestampOficialPeru() + idx);
         let asgId = null;
         let calendarEventId = null;
 
