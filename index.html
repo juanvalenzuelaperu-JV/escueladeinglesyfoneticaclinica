@@ -9947,7 +9947,10 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
     div.querySelectorAll(".q-media-manual-only").forEach(el => { el.style.display = tipo === "online_workbook" ? "none" : ""; });
   };
-  document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => radio.addEventListener("change", syncMediosManual));
+  document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => radio.addEventListener("change", () => {
+    syncMediosManual();
+    if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
+  }));
   syncMediosManual();
 
   // Alternativas dinámicas: el índice se conserva para la respuesta correcta y el audio.
