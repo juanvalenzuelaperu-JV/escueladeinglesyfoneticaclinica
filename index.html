@@ -26697,8 +26697,12 @@ function loadIntoManual(ex){
   block._imagenFilesAlternativas=Array(n).fill(null);block._imagenUrlsAlternativas=(q.opcionesImagenes||[]).slice(0,n);while(block._imagenUrlsAlternativas.length<n)block._imagenUrlsAlternativas.push(null);
   block._renderAlternativas?.();block.querySelector('.q-enunciado').value=q.enunciado||'';block.querySelector('.q-contexto').value=q.contexto||'';
   block.querySelector('.q-correcta').value=String(Math.min(Number(q.correcta||0),n-1));block._imagenPreguntaUrl=q.imagenPregunta||null;block._audioPreguntaUrl=q.audioPregunta||null;
-  const img=block.querySelector('.q-pregunta-img-preview');if(img&&q.imagenPregunta){img.src=q.imagenPregunta;img.style.display='block';}
-  const aud=block.querySelector('.q-pregunta-audio-preview');if(aud&&q.audioPregunta){aud.src=q.audioPregunta;aud.style.display='block';}
+  const img=block.querySelector('.q-pregunta-img-preview'),imgRemove=block.querySelector('.q-pregunta-img-remove');
+  if(img&&q.imagenPregunta){img.src=q.imagenPregunta;img.style.display='block';if(imgRemove)imgRemove.style.display='inline-block';}
+  else if(img){img.removeAttribute('src');img.style.display='none';if(imgRemove)imgRemove.style.display='none';}
+  const aud=block.querySelector('.q-pregunta-audio-preview'),audRemove=block.querySelector('.q-pregunta-audio-remove');
+  if(aud&&q.audioPregunta){aud.src=q.audioPregunta;aud.style.display='block';if(audRemove)audRemove.style.display='inline-block';}
+  else if(aud){aud.removeAttribute('src');aud.style.display='none';if(audRemove)audRemove.style.display='none';}
   block._renderAlternativas?.();
  });
  window.jvAdminCurrentExamDraftId=null;window.jvUpdateDraftControls?.();
@@ -26770,8 +26774,12 @@ function buildEditor(questions){
   block._imagenFilesAlternativas=Array(n).fill(null);block._imagenUrlsAlternativas=(q.opcionesImagenes||[]).slice(0,n);while(block._imagenUrlsAlternativas.length<n)block._imagenUrlsAlternativas.push(null);
   block._renderAlternativas?.();block.querySelector('.q-enunciado').value=q.enunciado||'';block.querySelector('.q-contexto').value=q.contexto||'';
   block.querySelector('.q-correcta').value=String(Math.min(Number(q.correcta||0),n-1));block._imagenPreguntaUrl=q.imagenPregunta||null;block._audioPreguntaUrl=q.audioPregunta||null;
-  if(q.imagenPregunta){const img=block.querySelector('.q-pregunta-img-preview');if(img){img.src=q.imagenPregunta;img.style.display='block';}}
-  if(q.audioPregunta){const aud=block.querySelector('.q-pregunta-audio-preview');if(aud){aud.src=q.audioPregunta;aud.style.display='block';}}
+  const img=block.querySelector('.q-pregunta-img-preview'),imgRemove=block.querySelector('.q-pregunta-img-remove');
+  if(q.imagenPregunta){if(img){img.src=q.imagenPregunta;img.style.display='block';}if(imgRemove)imgRemove.style.display='inline-block';}
+  else{if(img){img.removeAttribute('src');img.style.display='none';}if(imgRemove)imgRemove.style.display='none';}
+  const aud=block.querySelector('.q-pregunta-audio-preview'),audRemove=block.querySelector('.q-pregunta-audio-remove');
+  if(q.audioPregunta){if(aud){aud.src=q.audioPregunta;aud.style.display='block';}if(audRemove)audRemove.style.display='inline-block';}
+  else{if(aud){aud.removeAttribute('src');aud.style.display='none';}if(audRemove)audRemove.style.display='none';}
   if(q.contextoImagen){const pv=block.querySelector('.q-contexto-img-preview');if(pv){pv.dataset.importedImageUrl=q.contextoImagen;const img=document.createElement('img');img.src=q.contextoImagen;img.alt='Imagen de contexto';img.style.cssText='max-width:180px;max-height:120px;object-fit:contain;';pv.replaceChildren(img);pv.style.display='block';}}
   block._renderAlternativas?.();
  });
