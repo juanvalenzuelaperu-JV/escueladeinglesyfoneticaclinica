@@ -521,6 +521,8 @@
   .dash-user p { font-size: .82rem; color: rgba(255,255,255,.85); }
   .dash-group-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.22); padding: 4px 12px; border-radius: 50px; font-size: .76rem; font-weight: 700; margin: 4px 4px 0 0; border: 1px solid rgba(255,255,255,.35); }
   .dash-live { display: flex; align-items: center; gap: 10px; font-size: .82rem; background: rgba(0,0,0,.2); padding: 8px 16px; border-radius: 50px; }
+  .dash-acciones-alumno { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #portal.alumno-en-sesion .portal-encabezado { display: none; }
   .punto-live { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.7); animation: pulso 1.6s infinite; }
   @keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.7); } 70% { box-shadow: 0 0 0 10px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
   .dash-salir { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.4); padding: 8px 18px; border-radius: 50px; font-weight: 600; font-size: .85rem; cursor: pointer; font-family: inherit; transition: background .2s; }
@@ -832,7 +834,16 @@
   .pregunta p.enunciado { font-weight: 600; margin-bottom: 14px; font-size: .98rem; }
   .pregunta .num { display: inline-grid; place-items: center; width: 26px; height: 26px; background: var(--azul); color: #fff; border-radius: 50%; font-size: .78rem; margin-right: 10px; }
   .pregunta audio { width: 100%; margin: 10px 0; border-radius: 8px; }
-  .opciones { display: grid; gap: 9px; padding-left: 36px; } .opciones.online-workbook-opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-left: 0; gap: 8px; } .opciones.online-workbook-opciones .opcion { min-width: 0; justify-content: center; text-align: center; padding: 10px 8px; } @media (max-width: 600px) { .opciones.online-workbook-opciones { gap: 5px; } .opciones.online-workbook-opciones .opcion { gap: 5px; padding: 8px 4px; font-size: .78rem; } .opciones.online-workbook-opciones .opcion input { width: 14px; height: 14px; flex: 0 0 14px; } }
+  .opciones { display: grid; gap: 9px; padding-left: 36px; }
+  /* Alternativas de todos los exámenes: una sola fila horizontal. */
+  .opciones.opciones-en-fila { display: flex; flex-flow: row nowrap; align-items: stretch; gap: 8px; padding-left: 0; }
+  .opciones-en-fila .opcion { flex: 1 1 0; min-width: 0; justify-content: flex-start; gap: 7px; padding: 10px 8px; overflow-wrap: anywhere; }
+  .opciones-en-fila .opcion img { max-width: 100% !important; height: auto; }
+  @media (max-width: 600px) {
+    .opciones.opciones-en-fila { gap: 4px; }
+    .opciones-en-fila .opcion { gap: 4px; padding: 7px 3px; font-size: .76rem; }
+    .opciones-en-fila .opcion input { width: 14px; height: 14px; flex: 0 0 14px; }
+  }
   .opcion { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 9px 14px; border: 1.5px solid var(--borde); border-radius: 10px; font-size: .93rem; transition: all .18s; }
   .opcion:hover { border-color: var(--azul-medio); background: #f0f7ff; }
   .opcion input { accent-color: var(--azul-medio); width: 17px; height: 17px; cursor: pointer; }
@@ -2123,8 +2134,10 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <div class="dash-avatar" id="dashAvatarA">?</div>
           <div><h3 id="dashNombreA">Alumno</h3><p id="dashProgramaA">Programa</p><div id="dashGruposA"></div></div>
         </div>
-        <div class="dash-live"><span class="punto-live"></span><span>En vivo · <span id="relojA">--:--:--</span></span></div>
-        <button class="dash-salir" id="btnSalirA">Cerrar sesión</button>
+        <div class="dash-acciones-alumno">
+          <div class="dash-live"><span class="punto-live"></span><span>En vivo · <span id="relojA">--:--:--</span></span></div>
+          <button class="dash-salir" id="btnSalirA">Cerrar sesión</button>
+        </div>
       </div>
 <div id="capsProfileModal" class="caps-profile-modal" role="dialog" aria-modal="true" aria-labelledby="capsProfileModalTitle" aria-hidden="true">
  <div class="caps-profile-modal-card">
@@ -2286,7 +2299,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         </div>
         
         <div class="panel" id="panel-examenes">
-          <p style="color:var(--gris);font-size:.9rem;margin-bottom:18px;">ℹ️ Los exámenes son creados por el área administrativa.</p>
           <div id="studentExamsLista"></div>
           <div class="test-runner" id="studentExamRunner">
             <div class="runner-cabecera"><h3 id="runnerTituloA">Examen</h3><div class="runner-progreso" id="runnerProgresoA"></div></div>
@@ -5732,6 +5744,7 @@ function loginStudent(code, options = {}) {
   currentStudentCode = code; currentStudent = state.students[code];
   currentTeacherCode = null; currentTeacher = null; adminLoggedIn = false;
   document.getElementById("portalCards").style.display = "none";
+  document.getElementById("portal").classList.add("alumno-en-sesion");
   document.getElementById("dashboardDocente").classList.remove("visible");
   document.getElementById("dashboardTalento").classList.remove("visible");
   document.getElementById("dashboardAlumno").classList.add("visible");
@@ -5938,7 +5951,7 @@ function loginTalento() {
   try { aplicarIconosInterfaz(); } catch (e) {}
   const reloj = document.getElementById("relojTal"); if (reloj) reloj.textContent = horaActual();
 }
-document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
+document.getElementById("btnSalirA").addEventListener("click", () => { currentStudentCode = null; currentStudent = null; window.jvAdminStudentPreview = false; window.jvExamAttemptsReady = false; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardAlumno").classList.remove("visible"); document.getElementById("portal").classList.remove("alumno-en-sesion"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirD").addEventListener("click", () => { currentTeacherCode = null; currentTeacher = null; window.jvExamAccessToken = null; window.supabaseExam?.auth.signOut().catch(() => {}); document.getElementById("dashboardDocente").classList.remove("visible"); document.getElementById("portalCards").style.display = "grid"; });
 document.getElementById("btnSalirTal").addEventListener("click", async () => {
   adminLoggedIn = false;
@@ -7376,7 +7389,7 @@ cont.appendChild(destinoPreguntas);
       qPlay.addEventListener("click",()=>{const a=new Audio(p.audioPregunta);a.play().catch(()=>alert("No se pudo reproducir el audio."));});
       qAudio.appendChild(qPlay);div.appendChild(qAudio);
     }
-    const ops = document.createElement("div"); ops.className = exam.tipoExamen === "online_workbook" ? "opciones online-workbook-opciones" : "opciones";
+    const ops = document.createElement("div"); ops.className = "opciones opciones-en-fila";
     p.opciones.forEach((op, j) => {
       const label = document.createElement("label"); label.className = "opcion";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
@@ -14797,6 +14810,7 @@ document.addEventListener('click', function(ev) {
 function navigateToPortal(portal) {
   if (portal === 'main') {
     document.getElementById('portalCards').style.display = 'grid';
+    document.getElementById('portal').classList.remove('alumno-en-sesion');
     ['dashboardAlumno','dashboardDocente','dashboardTalento'].forEach(id => document.getElementById(id).classList.remove('visible'));
     currentStudentCode = null; currentStudent = null; currentTeacherCode = null; currentTeacher = null; adminLoggedIn = false; adminAuthVerified = false;
     return;
