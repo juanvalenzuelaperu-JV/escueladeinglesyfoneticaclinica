@@ -514,24 +514,32 @@
 
   .dash-tabs { display: flex; border-bottom: 2px solid var(--borde); padding: 0 24px; overflow-x: auto; background: #fff; flex-wrap: wrap; }
 
-  /* PESTAÑAS ADAPTATIVAS · SOLO PORTAL DEL ALUMNO */
+  /* PESTAÑAS ACADÉMICAS · ANCHO COMPLETO Y FILAS EQUILIBRADAS */
   .alumno-espacio-portal > .dash-tabs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
-    gap: 6px;
-    padding: 9px 12px;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 4px 5px;
+    padding: 7px 12px;
     overflow: visible;
     border-bottom: 2px solid var(--borde);
     align-items: stretch;
   }
+  /* Cinco pestañas en la primera fila: cada una ocupa 1/5 del ancho. */
+  .alumno-espacio-portal > .dash-tabs > .dash-tab:nth-child(-n+5) {
+    grid-column: span 4;
+  }
+  /* Cuatro pestañas en la segunda fila: cada una ocupa 1/4 del ancho. */
+  .alumno-espacio-portal > .dash-tabs > .dash-tab:nth-child(n+6) {
+    grid-column: span 5;
+  }
   .alumno-espacio-portal > .dash-tabs > .dash-tab {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    min-height: 42px;
     margin: 0;
-    padding: 9px 8px;
-    font-size: clamp(.68rem, .8vw, .82rem);
-    line-height: 1.25;
+    padding: 8px 9px;
+    font-size: clamp(.72rem, .82vw, .86rem);
+    line-height: 1.2;
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: center;
@@ -539,6 +547,28 @@
   }
   .alumno-espacio-portal > .dash-tabs > .dash-tab.activo {
     border-radius: 8px;
+  }
+  /* En pantallas medianas se mantienen dos columnas legibles. */
+  @media (max-width: 900px) {
+    .alumno-espacio-portal > .dash-tabs {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+    .alumno-espacio-portal > .dash-tabs > .dash-tab:nth-child(n) {
+      grid-column: span 5;
+    }
+  }
+  @media (max-width: 560px) {
+    .alumno-espacio-portal > .dash-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 7px 8px;
+    }
+    .alumno-espacio-portal > .dash-tabs > .dash-tab:nth-child(n) {
+      grid-column: span 1;
+      min-height: 42px;
+      padding: 7px 5px;
+      font-size: .72rem;
+    }
   }
 
   .dash-tab { background: none; border: none; padding: 18px 22px; font-family: inherit; font-size: .95rem; font-weight: 700; color: var(--gris); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: color .2s, border-color .2s; }
