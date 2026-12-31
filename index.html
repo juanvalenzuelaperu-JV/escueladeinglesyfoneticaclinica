@@ -827,6 +827,8 @@
   .test-runner { display: none; }
   .test-runner.visible { display: block; }
   .runner-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 18px; margin-bottom: 22px; border-bottom: 2px solid var(--borde); }
+  /* Ocultar encabezado redundante del examen y contador total de preguntas. */
+  .runner-cabecera { display: none !important; }
   .runner-cabecera h3 { color: var(--azul); font-size: 1.2rem; }
   .runner-progreso { font-size: .85rem; color: var(--gris); font-weight: 600; }
   .pregunta { padding: 18px 0; border-bottom: 1px solid var(--borde); }
