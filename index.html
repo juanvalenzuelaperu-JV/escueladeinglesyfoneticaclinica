@@ -7488,9 +7488,11 @@ cont.appendChild(destinoPreguntas);
     const layoutPregunta = document.createElement("div");
     layoutPregunta.className = "jv-examen-layout";
     layoutPregunta.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 108px;align-items:stretch;column-gap:12px;width:100%;";
+    // Insertar el contenedor ANTES de mover destinoPreguntas para conservar
+    // una referencia válida al punto de inserción en el DOM.
+    cont.insertBefore(layoutPregunta, destinoPreguntas);
     layoutPregunta.appendChild(destinoPreguntas);
     layoutPregunta.appendChild(nav);
-    cont.insertBefore(layoutPregunta, destinoPreguntas);
     const estiloLayout = document.createElement("style");
     estiloLayout.id = "jv-examen-layout-responsive";
     estiloLayout.textContent = `
@@ -7508,7 +7510,6 @@ cont.appendChild(destinoPreguntas);
       <button type="button" class="btn btn-mini btn-slate jv-examen-anterior">← Previous</button>
       <button type="button" class="btn btn-mini jv-examen-cancelar" style="background:#454545;color:#fff;border:1px solid #454545;">Cancelar</button>
       <button type="button" class="btn btn-mini btn-azul jv-examen-siguiente">Next →</button>`;
-    cont.insertBefore(nav, destinoPreguntas);
     const accionesOriginales = formRunner.querySelector('.runner-acciones');
     if (accionesOriginales) formRunner.insertBefore(controles, accionesOriginales);
     else formRunner.appendChild(controles);
