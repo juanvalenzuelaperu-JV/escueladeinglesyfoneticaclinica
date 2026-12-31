@@ -9752,7 +9752,11 @@ document.getElementById("btnSaveFounder")?.addEventListener("click", async () =>
 });
 document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   const cont = document.getElementById("admExamPreguntas");
-  cont.querySelectorAll(".qblock").forEach(q => q.classList.add("is-collapsed"));
+  cont.querySelectorAll(".qblock").forEach(q => {
+    q.classList.add("is-collapsed");
+    const toggle = q.querySelector(".q-toggle-body");
+    if (toggle) toggle.textContent = "Expandir";
+  });
   const div = document.createElement("div");
   div.className = "qblock";
   div.innerHTML = `
@@ -10495,6 +10499,9 @@ async function jvListAdminExamDrafts(toggle = true) {
 }
 async function jvLoadAdminExamDraft(id) {
   try {
+    if (window.jvAdminCurrentExamDraftId !== id &&
+        document.querySelectorAll("#admExamPreguntas .qblock").length &&
+        !confirm("Hay contenido abierto en el editor. ¿Quieres reemplazarlo por el borrador seleccionado?")) return;
     const client = await jvGetAdminDraftClient();
     const { data, error } = await client.from("admin_exam_drafts").select("id,draft_data").eq("id", id).single();
     if (error) throw error;
@@ -10539,7 +10546,11 @@ async function jvLoadAdminExamDraft(id) {
       block.querySelector(".q-correcta").value = String(Math.min(Number(q.correcta || 0), count - 1));
       block._audioPreguntaBlob = null; block._audioPreguntaUrl = q.audioPregunta || null;
       const questionAudio = block.querySelector(".q-pregunta-audio-preview");
-      if (questionAudio && q.audioPregunta) { questionAudio.src = q.audioPregunta; questionAudio.style.display = "block"; }
+      if (questionAudio && q.audioPregunta) {
+        questionAudio.src = q.audioPregunta; questionAudio.style.display = "block";
+        const removeQuestionAudio = block.querySelector(".q-pregunta-audio-remove");
+        if (removeQuestionAudio) removeQuestionAudio.style.display = "inline-block";
+      }
       const contextPreview = block.querySelector(".q-contexto-img-preview");
       if (contextPreview && q.contextoImagen) {
         contextPreview.dataset.importedImageUrl = q.contextoImagen; contextPreview.dataset.importedImageSource = "Supabase Storage"; contextPreview.replaceChildren();
