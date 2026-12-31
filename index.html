@@ -3022,15 +3022,6 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
     </select>
   </div>
 
-  <!-- 8. Preguntas (igual) -->
-  <div class="campo completo">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 10px;gap:10px;flex-wrap:wrap;">
-      <h5 style="color:var(--slate);font-size:.95rem;font-weight:800;">Preguntas</h5>
-      <button type="button" class="btn btn-mini btn-azul" id="admBtnAddPregunta">+ Agregar pregunta</button>
-    </div>
-    <div id="admExamPreguntas"></div>
-  </div>
-
   <div class="campo completo" id="admExamDraftControls">
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
     <button type="button" class="btn btn-talento btn-mini" id="admBtnSaveExamDraft" disabled>☁️ Guardar borrador</button>
@@ -3039,7 +3030,13 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </div>
   <div id="admExamDraftList" style="display:none;"></div>
 </div>
-<div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">📤 Publicar examen</button></div></div>
+  <!-- 8. Preguntas -->
+  <div class="campo completo" id="admExamQuestionSection">
+    <div style="margin:14px 0 10px;"><h5 style="color:var(--slate);font-size:.95rem;font-weight:800;">Preguntas</h5></div>
+    <div id="admExamPreguntas"></div>
+    <button type="button" class="btn btn-mini btn-azul" id="admBtnAddPregunta" style="margin-top:10px;">＋ Agregar primera pregunta</button>
+  </div>
+  <div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">📤 Publicar examen</button></div></div>
 </form>
   <div class="mensaje-exito" id="admExamMsg">✅ Examen publicado.</div>
 </div><!-- ✅ cierra el div admin-form -->
@@ -9777,7 +9774,7 @@ document.getElementById("btnSaveFounder")?.addEventListener("click", async () =>
     fileInput.value = "";
   } catch (e) { alert("Error."); }
 });
-document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
+const addAdminExamQuestion = (afterQuestion = null) => {
   const cont = document.getElementById("admExamPreguntas");
   cont.querySelectorAll(".qblock").forEach(q => {
     q.classList.add("is-collapsed");
@@ -9834,6 +9831,13 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     <div class="campo"><label>Correcta</label><select class="q-correcta"></select></div>
     </div>
   `;
+  const addNextButton = document.createElement("button");
+  addNextButton.type = "button";
+  addNextButton.className = "btn btn-mini btn-azul q-add-next-question";
+  addNextButton.textContent = "＋ Agregar pregunta";
+  addNextButton.style.marginTop = "8px";
+  div.appendChild(addNextButton);
+  addNextButton.addEventListener("click", () => addAdminExamQuestion(div));
 
   div.querySelector(".q-toggle-body")?.addEventListener("click", () => {
     div.classList.toggle("is-collapsed");
@@ -9934,7 +9938,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     const btn=ev.currentTarget,query=div.querySelector(".q-pregunta-pixabay-query")?.value.trim()||"",status=div.querySelector(".q-pregunta-pixabay-status"),results=div.querySelector(".q-pregunta-pixabay-results");
     if(query.length<2){status.textContent="Escribe al menos dos caracteres.";return;}btn.disabled=true;status.textContent="Buscando en Pixabay…";results.replaceChildren();
     try{const token=await obtenerSesionPixabay();const response=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-search`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({query,imageType:"photo",orientation:"all"}),cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw Error(data.error||"No se pudo buscar en Pixabay.");status.textContent=`${data.totalHits||0} resultados.`;
-      (data.hits||[]).forEach(item=>{const card=document.createElement("button");card.type="button";card.style.cssText="border:1px solid var(--borde);padding:4px;border-radius:7px;background:white;cursor:pointer;";const img=document.createElement("img");img.src=item.previewURL||item.webformatURL;img.alt=item.tags||"Imagen";img.style.cssText="width:100%;height:68px;object-fit:cover;";card.appendChild(img);card.addEventListener("click",async()=>{card.disabled=true;status.textContent="Importando imagen…";try{const ir=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-import`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({imageId:item.id,imageUrl:item.largeImageURL,pageUrl:item.pageURL,tags:item.tags,user:item.user}),cache:"no-store"});const imported=await ir.json().catch(()=>({}));if(!ir.ok||imported.ok!==true||!imported.publicUrl)throw Error(imported.error||"No se pudo importar la imagen.");div._imagenPreguntaFile=null;div._imagenPreguntaUrl=imported.publicUrl;showStemImage(imported.publicUrl);status.textContent="Imagen seleccionada.";}catch(err){status.textContent=err.message||"Error al importar.";card.disabled=false;}});results.appendChild(card);});
+      (data.hits||[]).forEach(item=>{const card=document.createElement("button");card.type="button";card.style.cssText="border:1px solid var(--borde);padding:4px;border-radius:7px;background:white;cursor:pointer;";const img=document.createElement("img");img.src=item.previewURL||item.webformatURL;img.alt=item.tags||"Imagen";img.style.cssText="width:100%;height:68px;object-fit:cover;";card.appendChild(img);card.addEventListener("click",async()=>{card.disabled=true;status.textContent="Importando imagen…";try{const ir=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-import`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({imageId:item.id,imageUrl:item.largeImageURL,pageUrl:item.pageURL,tags:item.tags,user:item.user}),cache:"no-store"});const imported=await ir.json().catch(()=>({}));if(!ir.ok||imported.ok!==true||!imported.publicUrl)throw Error(imported.error||"No se pudo importar la imagen.");div._imagenPreguntaFile=null;div._imagenPreguntaUrl=imported.publicUrl;showStemImage(imported.publicUrl);results.replaceChildren();const panel=div.querySelector(".q-pregunta-pixabay-panel");if(panel)panel.style.display="none";status.textContent="Imagen seleccionada.";}catch(err){status.textContent=err.message||"Error al importar.";card.disabled=false;}});results.appendChild(card);});
     }catch(err){status.textContent=err.message||"Error de búsqueda.";}finally{btn.disabled=false;}
   });
 
@@ -10095,6 +10099,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
               if(!importResponse.ok || imported.ok!==true || !imported.publicUrl) throw new Error(imported.error || "No se pudo importar la imagen.");
               div._imagenFilesAlternativas[idx]=null; div._imagenUrlsAlternativas[idx]=imported.publicUrl;
               const preview=row.querySelector(".q-alt-img-preview"); preview.src=imported.publicUrl; preview.style.display="block"; row.querySelector(".q-alt-img-remove").style.display="inline-block";
+              results.replaceChildren();const panel=row.querySelector(".q-alt-pixabay-panel");if(panel)panel.style.display="none";
               status.textContent="Imagen seleccionada.";
             } catch(err) { status.textContent=err.message || "Error al importar."; card.disabled=false; }
           });
@@ -10142,6 +10147,10 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     });
     div.querySelectorAll("audio").forEach(a => { if (a.dataset.objectUrl) URL.revokeObjectURL(a.dataset.objectUrl); });
     div.remove();
+    const remaining = document.querySelectorAll("#admExamPreguntas .qblock").length;
+    const firstButton = document.getElementById("admBtnAddPregunta");
+    if (firstButton) firstButton.style.display = remaining ? "none" : "";
+    if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
   });
 
   // 🆕 Preview de la imagen del contexto
@@ -10367,8 +10376,13 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     }
   });
 
-  cont.appendChild(div);
-});
+  if (afterQuestion && afterQuestion.parentNode === cont) afterQuestion.after(div);
+  else cont.appendChild(div);
+  const firstButton = document.getElementById("admBtnAddPregunta");
+  if (firstButton) firstButton.style.display = cont.querySelector(".qblock") ? "none" : "";
+  if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
+};
+document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => addAdminExamQuestion());
 
 
 /* ============================================================
@@ -10399,6 +10413,8 @@ function jvUpdateDraftControls() {
   const supported = tipo === "final_exam" || tipo === "readers";
   controls.style.display = supported ? "" : "none";
   btn.disabled = !supported || !hasQuestion;
+  const firstButton = document.getElementById("admBtnAddPregunta");
+  if (firstButton) firstButton.style.display = hasQuestion ? "none" : "";
   if (!hasQuestion && supported) jvDraftStatus("El guardado se habilita al agregar la primera pregunta.");
 }
 async function jvCollectAdminExamDraft() {
