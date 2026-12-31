@@ -826,7 +826,7 @@
 
   .test-runner { display: none; }
   .test-runner.visible { display: block; }
-  .pregunta { padding: 18px 0; border-bottom: 1px solid var(--borde); }
+  .pregunta { padding: 8px 0 0; border-bottom: 0; }
   .pregunta:last-of-type { border-bottom: none; }
   /* Vista limpia del alumno: compactar solo el primer bloque de cada examen. */
   #runnerPreguntasA .jv-examen-navegacion-unificada + #readerPreguntasWrap .pregunta:first-child { padding-top: 4px; }
@@ -839,14 +839,14 @@
   .opciones-en-fila .opcion { flex: 1 1 0; min-width: 0; justify-content: flex-start; gap: 7px; padding: 10px 8px; overflow-wrap: anywhere; }
   .opciones-en-fila .opcion img { max-width: 100% !important; height: auto; }
   /* Enunciado con imagen: imagen cuadrada a la izquierda y alternativas en columna a la derecha. */
-  .pregunta-con-imagen-layout { display: grid; grid-template-columns: minmax(112px, 220px) minmax(0, 1fr); gap: 16px; align-items: center; margin: 8px 0 12px; }
-  .pregunta-imagen-enunciado { display: block; width: 100%; max-width: 220px; aspect-ratio: 1 / 1; height: auto; max-height: 220px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 auto; }
+  .pregunta-con-imagen-layout { display: grid; grid-template-columns: minmax(112px, 200px) minmax(0, 1fr); gap: 16px; align-items: center; margin: 8px 0 8px; }
+  .pregunta-imagen-enunciado { display: block; width: 100%; max-width: 200px; aspect-ratio: 1 / 1; height: auto; max-height: 200px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 auto; }
   .opciones.opciones-imagen-columna { display: flex; flex-direction: column; gap: 8px; padding-left: 0; min-width: 0; }
   .opciones-imagen-columna .opcion { width: 100%; min-width: 0; justify-content: flex-start; }
   .opciones-imagen-columna .opcion img { max-width: min(100%, 150px) !important; max-height: 110px; object-fit: contain; }
   @media (max-width: 600px) {
     .pregunta-con-imagen-layout { grid-template-columns: minmax(112px, 40%) minmax(0, 1fr); gap: 9px; }
-    .pregunta-imagen-enunciado { max-width: 220px; max-height: 220px; }
+    .pregunta-imagen-enunciado { max-width: 200px; max-height: 200px; }
     .opciones.opciones-imagen-columna { gap: 6px; }
     .opciones-imagen-columna .opcion { padding: 7px 6px; font-size: .8rem; gap: 5px; }
     .opciones-imagen-columna .opcion input { width: 14px; height: 14px; flex: 0 0 14px; }
@@ -7488,7 +7488,7 @@ cont.appendChild(destinoPreguntas);
       </div>`;
     const controles = document.createElement("div");
     controles.className = "jv-examen-controles";
-    controles.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin-top:7px;padding-top:0;border-top:0;";
+    controles.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin-top:0;padding-top:0;border-top:0;";
     controles.innerHTML = `
       <button type="button" class="btn btn-mini btn-slate jv-examen-anterior">← Previous</button>
       <button type="button" class="btn btn-mini jv-examen-cancelar" style="background:#454545;color:#fff;border:1px solid #454545;">Cancelar</button>
