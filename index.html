@@ -32695,7 +32695,7 @@ async function jvDescargarComprobanteExamen(examId,attemptNumber){
  '<div><b>Grupo:</b> '+jvExamPdfEscape((snap.groupNames||[]).join(", ")||"—")+'</div><div><b>Intento:</b> '+Number(row.attempt_number)+'</div>'+
  '<div><b>Inicio:</b> '+jvExamPdfEscape(start)+'</div><div><b>Entrega:</b> '+jvExamPdfEscape(end)+'</div>'+
  '<div><b>Nota oficial:</b> <b class="score">'+Number(row.score??0)+' / 20</b></div><div><b>Correctas:</b> '+Number(row.correct_answers??0)+' · <b>Sin responder:</b> '+Number(row.unanswered??0)+'</div></div>'+
- (snap.readerText?'<section style="border:1px solid #dbe3ec;padding:6px;margin-bottom:7px"><b>Reading passage</b><div>'+jvExamPdfEscape(snap.readerText).replace(/\n/g,"<br>")+'</div></section>':"")+
+ jvExamPdfMedia(snap.readerCover,false)+(snap.readerText?'<section style="border:1px solid #dbe3ec;padding:6px;margin-bottom:7px"><b>Reading passage</b><div>'+jvExamPdfEscape(snap.readerText).replace(/\n/g,"<br>")+'</div></section>':"")+
  '<div class="questions">'+questions+'</div><div class="foot">Registro histórico inmutable · conserva la versión evaluada al momento de la entrega.</div>';
  document.body.appendChild(root);const name=String(snap.examName||"evaluacion").replace(/[^a-z0-9-_]+/gi,"_").slice(0,50);
  try{await window.html2pdf().set({margin:[5,5,6,5],filename:"Comprobante_"+name+"_"+row.student_code+"_intento"+row.attempt_number+".pdf",image:{type:"jpeg",quality:.92},html2canvas:{scale:1.5,useCORS:true,backgroundColor:"#fff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["avoid-all","css","legacy"]}}).from(root).save();}
