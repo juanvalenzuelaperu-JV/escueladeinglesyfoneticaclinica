@@ -690,21 +690,26 @@
     z-index: 30;
     width: 46px;
     height: 64px;
-    border: 1px solid rgba(37,99,235,.25);
+    border: 1px solid transparent;
     border-radius: 14px;
-    background: rgba(255,255,255,.94);
-    color: #1d4ed8;
+    background: transparent;
+    color: rgba(255,255,255,.18);
     font-size: 2rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 5px 20px rgba(15,23,42,.15);
-    transition: all .2s ease;
+    box-shadow: none;
+    opacity: .12;
+    transition: background .2s ease, color .2s ease, opacity .2s ease, box-shadow .2s ease, border-color .2s ease;
   }
 
-  #dashboardAlumno .alumno-slider-flecha:hover {
+  #dashboardAlumno .alumno-slider-flecha:hover,
+  #dashboardAlumno .alumno-slider-flecha:focus-visible {
     background: #1d4ed8;
+    border-color: rgba(37,99,235,.35);
     color: #fff;
+    opacity: 1;
     box-shadow: 0 0 20px rgba(37,99,235,.35);
+    outline: none;
   }
 
   #dashboardAlumno .alumno-slider-anterior {
@@ -39573,10 +39578,18 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 .pregunta-con-imagen-layout .opciones.opciones-audio-cantidad-3 {
   grid-template-rows: repeat(2, minmax(0, 1fr));
 }
+/* Las tres tarjetas se agrupan en el centro y evitan estirarse hacia los laterales. */
+.opciones-audio-cantidad-3 .opcion:nth-child(1),
+.opciones-audio-cantidad-3 .opcion:nth-child(2) {
+  width: 76%;
+  justify-self: center;
+  box-sizing: border-box;
+}
 .opciones-audio-cantidad-3 .opcion:nth-child(3) {
   grid-column: 1 / -1;
   justify-self: center;
-  width: 50%;
+  width: 38%;
+  box-sizing: border-box;
 }
 
 </style>
