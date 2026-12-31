@@ -513,6 +513,34 @@
   .dash-salir:hover { background: rgba(255,255,255,.3); }
 
   .dash-tabs { display: flex; border-bottom: 2px solid var(--borde); padding: 0 24px; overflow-x: auto; background: #fff; flex-wrap: wrap; }
+
+  /* PESTAÑAS ADAPTATIVAS · SOLO PORTAL DEL ALUMNO */
+  .alumno-espacio-portal > .dash-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+    gap: 6px;
+    padding: 9px 12px;
+    overflow: visible;
+    border-bottom: 2px solid var(--borde);
+    align-items: stretch;
+  }
+  .alumno-espacio-portal > .dash-tabs > .dash-tab {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 9px 8px;
+    font-size: clamp(.68rem, .8vw, .82rem);
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    border-radius: 8px;
+  }
+  .alumno-espacio-portal > .dash-tabs > .dash-tab.activo {
+    border-radius: 8px;
+  }
+
   .dash-tab { background: none; border: none; padding: 18px 22px; font-family: inherit; font-size: .95rem; font-weight: 700; color: var(--gris); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: color .2s, border-color .2s; }
   .dash-tab:hover { color: var(--azul); }
   .dash-tab.activo { color: var(--azul); border-bottom-color: var(--azul); }
