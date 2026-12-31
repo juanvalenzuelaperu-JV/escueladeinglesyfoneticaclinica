@@ -453,6 +453,20 @@
   .gallery-empty { text-align: center; padding: 40px 20px; color: var(--gris); background: #f9fafb; border-radius: 14px; border: 2px dashed #cbd5e1; }
 
   #portal { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); }
+  /* Portal de selección: encabezado discreto y contenido más próximo. */
+  #portal.seccion { padding: 26px 0 54px; }
+  #portal .portal-encabezado {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 12px;
+  }
+  #portal .portal-encabezado h2 {
+    margin: 0;
+    color: var(--gris);
+    font-size: .82rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
   .portal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; max-width: 1140px; margin: 0 auto; }
   .portal-card { border-radius: 20px; padding: 38px 24px; text-align: center; background: #fff; box-shadow: var(--sombra); border: 2px solid transparent; transition: all .3s ease; position: relative; overflow: hidden; }
   .portal-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; }
@@ -2048,7 +2062,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 </section> 
 <section id="portal" class="seccion">
   <div class="contenedor">
-    <div class="seccion-cabecera"><h2>Bienvenido a Portales</h2></div>
+    <div class="portal-encabezado"><h2>Bienvenido a Portales</h2></div>
 
     <div class="portal-cards" id="portalCards">
       <div class="portal-card portal-alumno">
