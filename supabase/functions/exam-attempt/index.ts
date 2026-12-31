@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigin = "https://juanvalenzuelaperu-jv.github.io";
+const ADMIN_AUTH_USER_ID = "1e0f7a7a-5d02-4fa6-9fd6-9bdf01bcd4b4";
 const corsHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -171,12 +172,86 @@ Deno.serve(async (req: Request) => {
     const user = userData?.user;
     if (userError || !user) return json({ error: "Sesión vencida. Vuelve a ingresar." }, 401);
 
+    const body = await req.json();
+    const action = String(body?.action ?? "");
+
+    if (action === "admin_update_published_exam") {
+      if (user.id !== ADMIN_AUTH_USER_ID || !user.email_confirmed_at) {
+        return json({ error: "Solo Coordinación puede actualizar una publicación." }, 403);
+      }
+
+      const examId = String(body?.examId ?? "");
+      const preguntas = body?.preguntas;
+      if (!examId || examId.length > 160) return json({ error: "Identificador de examen no válido." }, 400);
+      if (!Array.isArray(preguntas) || !preguntas.length || preguntas.length > 500) {
+        return json({ error: "La publicación debe conservar al menos una pregunta válida." }, 400);
+      }
+      for (const [index, question] of preguntas.entries()) {
+        if (!question || typeof question !== "object" || !Array.isArray(question.opciones) ||
+            question.opciones.length < 2) {
+          return json({ error: "La pregunta " + (index + 1) + " necesita al menos dos alternativas." }, 400);
+        }
+        const correct = Number(question.correcta);
+        if (!Number.isInteger(correct) || correct < 0 || correct >= question.opciones.length) {
+          return json({ error: "La respuesta correcta de la pregunta " + (index + 1) + " no es válida." }, 400);
+        }
+      }
+
+      const { count: activeAttempts, error: activeError } = await admin
+        .from("exam_attempts")
+        .select("attempt_number", { count: "exact", head: true })
+        .eq("exam_id", examId)
+        .eq("status", "in_progress");
+      if (activeError) throw activeError;
+      if (Number(activeAttempts || 0) > 0) {
+        return json({
+          error: "No se puede actualizar todavía: " + activeAttempts +
+            " intento(s) están en curso. Espera a que terminen para proteger sus respuestas."
+        }, 409);
+      }
+
+      const { data: stateRow, error: stateError } = await admin
+        .from("app_state").select("data,updated_at").eq("id", "main").single();
+      if (stateError || !stateRow?.data) throw stateError ?? new Error("Estado oficial no disponible.");
+      const state = typeof stateRow.data === "string" ? JSON.parse(stateRow.data) : stateRow.data;
+      const exam = (state.exams ?? []).find((item: any) => String(item.id) === examId);
+      if (!exam || !["final_exam", "readers", "online_workbook"].includes(exam.tipoExamen || "final_exam")) {
+        return json({ error: "No se encontró una publicación compatible para actualizar." }, 404);
+      }
+
+      if (exam.tipoExamen === "readers" &&
+          (!String(body?.readerCover ?? "").trim() || !String(body?.readerText ?? "").trim())) {
+        return json({ error: "Readers necesita conservar una portada y un texto de lectura." }, 400);
+      }
+
+      // Solo se sustituyen los contenidos editables. ID, grupos, asignaciones,
+      // fechas, visibilidad, intentos permitidos y resultados quedan intactos.
+      exam.preguntas = preguntas;
+      exam.descripcion = typeof body?.descripcion === "string" && body.descripcion.trim()
+        ? body.descripcion.trim() : null;
+      if (exam.tipoExamen === "readers") {
+        exam.readerCover = String(body.readerCover);
+        exam.readerText = String(body.readerText);
+      }
+      exam.updatedAt = new Date().toISOString();
+
+      const { data: saved, error: saveError } = await admin
+        .from("app_state")
+        .update({ data: state, updated_at: exam.updatedAt })
+        .eq("id", "main")
+        .eq("updated_at", stateRow.updated_at)
+        .select("id")
+        .maybeSingle();
+      if (saveError) throw saveError;
+      if (!saved || saved.id !== "main") {
+        return json({ error: "El estado del portal cambió durante la actualización. Recarga y vuelve a intentarlo." }, 409);
+      }
+      return json({ ok: true, examId, updatedAt: exam.updatedAt });
+    }
+
     const role = user.app_metadata?.role;
     const code = String(user.app_metadata?.portal_code ?? "");
     if (!code || !["student", "teacher"].includes(role)) return json({ error: "Rol no autorizado." }, 403);
-
-    const body = await req.json();
-    const action = String(body?.action ?? "");
 
     if (action === "list") {
       if (role !== "student") return json({ error: "Acción no autorizada." }, 403);
