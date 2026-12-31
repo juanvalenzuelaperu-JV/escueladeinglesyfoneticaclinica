@@ -9784,20 +9784,29 @@ const jvRenumberAdminExamQuestions = () => {
     if (title) title.textContent = 'Pregunta ' + (index + 1);
   });
 };
+const jvShowAdminExamQuestion = (target) => {
+  const cont = document.getElementById("admExamPreguntas");
+  if (!cont) return;
+  const blocks = [...cont.querySelectorAll(".qblock")];
+  const index = blocks.indexOf(target);
+  if (index < 0) return;
+  blocks.forEach((block, i) => {
+    block.style.display = i === index ? "" : "none";
+    block.classList.toggle("is-active", i === index);
+    const prev = block.querySelector(".q-step-prev");
+    const next = block.querySelector(".q-step-next");
+    if (prev) prev.disabled = i === 0;
+    if (next) next.disabled = i === blocks.length - 1;
+  });
+};
 const addAdminExamQuestion = (afterQuestion = null) => {
   const cont = document.getElementById("admExamPreguntas");
-  cont.querySelectorAll(".qblock").forEach(q => {
-    q.classList.add("is-collapsed");
-    const toggle = q.querySelector(".q-toggle-body");
-    if (toggle) toggle.textContent = "Expandir";
-  });
   const div = document.createElement("div");
   div.className = "qblock";
   div.innerHTML = `
     <div class="qblock-head">
       <span class="qblock-number" aria-label="Número de pregunta">01</span>
       <strong class="qblock-title">Pregunta 1</strong>
-      <button type="button" class="btn btn-mini btn-slate q-toggle-body">Contraer</button>
       <button type="button" class="btn btn-mini btn-rojo btn-remove-q" title="Eliminar pregunta">✕</button>
     </div>
     <div class="qblock-body">
@@ -9842,19 +9851,35 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     <div class="q-correcta-config"><span style="display:block;font-size:.82rem;color:var(--gris);margin:8px 0 5px;">Marca directamente la alternativa correcta:</span><select class="q-correcta" aria-hidden="true" tabindex="-1" style="display:none;"></select></div>
     </div>
   `;
+  const stepNav = document.createElement("div");
+  stepNav.className = "q-step-navigation";
+  stepNav.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;";
+  const prevButton = document.createElement("button");
+  prevButton.type = "button";
+  prevButton.className = "btn btn-mini btn-slate q-step-prev";
+  prevButton.textContent = "← Anterior";
+  const nextButton = document.createElement("button");
+  nextButton.type = "button";
+  nextButton.className = "btn btn-mini btn-azul q-step-next";
+  nextButton.textContent = "Siguiente →";
   const addNextButton = document.createElement("button");
   addNextButton.type = "button";
-  addNextButton.className = "btn btn-mini btn-azul q-add-next-question";
+  addNextButton.className = "btn btn-mini btn-talento q-add-next-question";
   addNextButton.textContent = "＋ Agregar pregunta";
-  addNextButton.style.cssText = "display:block;margin:8px 0 0 auto;";
-  div.appendChild(addNextButton);
-  addNextButton.addEventListener("click", () => addAdminExamQuestion(div));
-
-  div.querySelector(".q-toggle-body")?.addEventListener("click", () => {
-    div.classList.toggle("is-collapsed");
-    const btn = div.querySelector(".q-toggle-body");
-    if (btn) btn.textContent = div.classList.contains("is-collapsed") ? "Expandir" : "Contraer";
+  addNextButton.style.cssText = "margin-left:auto;";
+  stepNav.append(prevButton, nextButton, addNextButton);
+  div.appendChild(stepNav);
+  prevButton.addEventListener("click", () => {
+    const blocks = [...document.querySelectorAll("#admExamPreguntas .qblock")];
+    const index = blocks.indexOf(div);
+    if (index > 0) jvShowAdminExamQuestion(blocks[index - 1]);
   });
+  nextButton.addEventListener("click", () => {
+    const blocks = [...document.querySelectorAll("#admExamPreguntas .qblock")];
+    const index = blocks.indexOf(div);
+    if (index >= 0 && index < blocks.length - 1) jvShowAdminExamQuestion(blocks[index + 1]);
+  });
+  addNextButton.addEventListener("click", () => addAdminExamQuestion(div));
 
   const syncMediosManual = () => {
     const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
@@ -10166,9 +10191,18 @@ const addAdminExamQuestion = (afterQuestion = null) => {
       else x.stream.getTracks().forEach(track => track.stop());
     });
     div.querySelectorAll("audio").forEach(a => { if (a.dataset.objectUrl) URL.revokeObjectURL(a.dataset.objectUrl); });
+    const blocksBeforeRemoval = [...document.querySelectorAll("#admExamPreguntas .qblock")];
+    const removedIndex = blocksBeforeRemoval.indexOf(div);
+    const wasActive = div.classList.contains("is-active");
     div.remove();
     jvRenumberAdminExamQuestions();
-    const remaining = document.querySelectorAll("#admExamPreguntas .qblock").length;
+    const remainingBlocks = [...document.querySelectorAll("#admExamPreguntas .qblock")];
+    if (remainingBlocks.length) {
+      const nextActive = remainingBlocks[Math.min(Math.max(removedIndex, 0), remainingBlocks.length - 1)];
+      if (wasActive || !remainingBlocks.some(block => block.classList.contains("is-active"))) jvShowAdminExamQuestion(nextActive);
+      else jvShowAdminExamQuestion(remainingBlocks.find(block => block.classList.contains("is-active")));
+    }
+    const remaining = remainingBlocks.length;
     const firstButton = document.getElementById("admBtnAddPregunta");
     if (firstButton) firstButton.style.display = remaining ? "none" : "";
     if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
@@ -10400,6 +10434,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   if (afterQuestion && afterQuestion.parentNode === cont) afterQuestion.after(div);
   else cont.appendChild(div);
   jvRenumberAdminExamQuestions();
+  jvShowAdminExamQuestion(div);
   const firstButton = document.getElementById("admBtnAddPregunta");
   if (firstButton) firstButton.style.display = cont.querySelector(".qblock") ? "none" : "";
   if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
