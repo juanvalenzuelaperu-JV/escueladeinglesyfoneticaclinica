@@ -5454,126 +5454,7 @@ document.getElementById("btnImprimirComprobanteInscripcion").addEventListener("c
   if (!_inscComprobanteHTML) { alert("No hay comprobante de inscripción disponible."); return; }
   const w = window.open("", "_blank");
   if (!w) { alert("Permite ventanas emergentes para imprimir el comprobante."); return; }
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Comprobante de inscripción</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1f2937}p{margin:10px 0}@media print{body{padding:0}}</style></head><body>${_inscComprobanteHTML}<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body>
-<script>
-(function(){
-  "use strict";
-  if (window.__jvAdminStudentPreviewInstalled) return;
-  window.__jvAdminStudentPreviewInstalled = true;
-  let currentIndex = 0;
-  let previewQuestions = [];
-  let modal = null;
-  const make = (tag, cls, text) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  function mediaSource(block, selector, property) {
-    const node = block.querySelector(selector);
-    if (node?.src && node.src !== window.location.href) return node.src;
-    return property || "";
-  }
-  function collectQuestions() {
-    return [...document.querySelectorAll("#admExamPreguntas .qblock")].map((block, index) => {
-      const context = block.querySelector(".q-contexto")?.value?.trim() || "";
-      const stem = block.querySelector(".q-enunciado")?.value?.trim() || "";
-      const contextImg = mediaSource(block, ".q-contexto-img-preview img", block._contextoImagenUrl);
-      const stemImg = mediaSource(block, ".q-pregunta-img-preview", block._imagenPreguntaUrl);
-      const stemAudio = mediaSource(block, ".q-pregunta-audio-preview", block._audioPreguntaUrl);
-      const alternatives = [...block.querySelectorAll(".q-alternativa-manual")].map((row, i) => ({
-        letter: String.fromCharCode(65 + (i % 26)),
-        text: row.querySelector(".q-op")?.value?.trim() || "",
-        image: row.querySelector(".q-alt-img-preview")?.src || block._imagenUrlsAlternativas?.[i] || "",
-        audio: row.querySelector(".q-audio-preview")?.src || block._audioUrlsAlternativas?.[i] || ""
-      }));
-      return { number:index+1, context, contextImg, stem, stemImg, stemAudio, alternatives };
-    });
-  }
-  function addMedia(parent, src, type) {
-    if (!src) return;
-    const node = type === "audio" ? make("audio") : make("img");
-    if (type === "audio") { node.controls = true; node.preload = "metadata"; node.style.cssText = "width:100%;margin:10px 0;"; }
-    else { node.alt = "Recurso visual de la pregunta"; node.style.cssText = "display:block;max-width:100%;max-height:240px;object-fit:contain;margin:12px auto;border-radius:10px;"; }
-    node.src = src; parent.appendChild(node);
-  }
-  function ensureModal() {
-    if (modal) return modal;
-    modal = make("div");
-    modal.id = "jvAdminStudentPreviewModal";
-    modal.setAttribute("role","dialog");
-    modal.setAttribute("aria-modal","true");
-    modal.setAttribute("aria-label","Vista previa del alumno");
-    modal.style.cssText = "position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.68);display:none;align-items:center;justify-content:center;padding:16px;";
-    const panel = make("div");
-    panel.style.cssText = "width:min(820px,100%);max-height:92vh;overflow:auto;background:#f8fafc;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.3);padding:clamp(16px,3vw,28px);";
-    const head = make("div");
-    head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;";
-    const heading = make("div");
-    heading.append(make("strong","", "Vista previa del alumno"));
-    heading.append(make("div","", "Así se presentarán las preguntas; no se registran respuestas."));
-    heading.lastChild.style.cssText = "font-size:.8rem;color:#64748b;margin-top:3px;";
-    const close = make("button","btn btn-mini btn-slate","✕ Cerrar");
-    close.type = "button"; close.addEventListener("click", closeModal);
-    head.append(heading,close);
-    const title = make("h2");
-    title.id = "jvStudentPreviewTitle";
-    title.style.cssText = "text-align:center;color:#173b60;margin:6px 0 18px;font-size:1.5rem;";
-    const body = make("div"); body.id = "jvStudentPreviewBody";
-    const nav = make("div");
-    nav.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap;";
-    const prev = make("button","btn btn-mini btn-slate","← Anterior"); prev.id = "jvStudentPreviewPrev"; prev.type="button"; prev.addEventListener("click",()=>showQuestion(currentIndex-1));
-    const counter = make("span"); counter.id = "jvStudentPreviewCounter"; counter.style.cssText="font-size:.85rem;color:#64748b;font-weight:700;";
-    const next = make("button","btn btn-mini btn-azul","Siguiente →"); next.id = "jvStudentPreviewNext"; next.type="button"; next.addEventListener("click",()=>showQuestion(currentIndex+1));
-    nav.append(prev,counter,next);
-    const foot = make("div");
-    foot.style.cssText="display:flex;justify-content:flex-end;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:14px;";
-    const back = make("button","btn btn-mini btn-talento","Volver a editar"); back.type="button"; back.addEventListener("click",closeModal); foot.append(back);
-    panel.append(head,title,body,nav,foot); modal.append(panel);
-    modal.addEventListener("click",ev=>{if(ev.target===modal)closeModal();});
-    document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&modal.style.display==="flex")closeModal();});
-    document.body.append(modal);
-    return modal;
-  }
-  function closeModal(){ if(modal) modal.style.display="none"; }
-  function showQuestion(index) {
-    if (!previewQuestions.length) return;
-    currentIndex = Math.max(0,Math.min(index,previewQuestions.length-1));
-    const q = previewQuestions[currentIndex];
-    const body = document.getElementById("jvStudentPreviewBody");
-    const title = document.getElementById("jvStudentPreviewTitle");
-    body.replaceChildren();
-    title.textContent = document.querySelector("#admExamTitulo, #admExamNombre, [name='admExamTitulo']")?.value?.trim() || "Actividad";
-    const top = make("div"); top.style.cssText="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;";
-    top.append(make("strong","","Question "+String(q.number).padStart(2,"0")));
-    const instruction = make("span","",""+String(q.number).padStart(2,"0")+" / "+String(previewQuestions.length)); instruction.style.cssText="font-size:.82rem;color:#64748b;";
-    top.append(instruction); body.append(top);
-    if (q.context) { const ctx=make("section"); ctx.style.cssText="background:#eef4fb;border:1px solid #dbe6f2;border-radius:12px;padding:14px;margin-bottom:14px;white-space:pre-wrap;"; ctx.textContent=q.context; addMedia(ctx,q.contextImg,"image"); body.append(ctx); }
-    const prompt=make("h3","",q.stem || "Question"); prompt.style.cssText="font-size:1.12rem;line-height:1.5;color:#1e293b;margin:12px 0;";
-    body.append(prompt); addMedia(body,q.stemImg,"image"); addMedia(body,q.stemAudio,"audio");
-    const options=make("div"); options.style.cssText="display:grid;gap:10px;margin-top:16px;";
-    q.alternatives.forEach(alt=>{
-      const option=make("div"); option.style.cssText="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #dbe2ea;border-radius:12px;padding:12px 14px;min-height:52px;";
-      const letter=make("strong","",alt.letter+"."); letter.style.cssText="color:#2563a6;min-width:24px;";
-      const content=make("div"); content.style.cssText="flex:1;min-width:0;";
-      if(alt.text) content.append(make("div","",alt.text));
-      addMedia(content,alt.image,"image"); addMedia(content,alt.audio,"audio");
-      option.append(letter,content); options.append(option);
-    });
-    body.append(options);
-    document.getElementById("jvStudentPreviewPrev").disabled=currentIndex===0;
-    document.getElementById("jvStudentPreviewNext").disabled=currentIndex===previewQuestions.length-1;
-    document.getElementById("jvStudentPreviewCounter").textContent=(currentIndex+1)+" de "+previewQuestions.length;
-  }
-  window.jvOpenAdminExamStudentPreview = function(){
-    previewQuestions=collectQuestions();
-    if(!previewQuestions.length){alert("Agrega al menos una pregunta antes de abrir la vista previa.");return;}
-    ensureModal(); showQuestion(0); modal.style.display="flex";
-  };
-})();
-</script>
-
-</html>`);
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Comprobante de inscripción</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1f2937}p{margin:10px 0}@media print{body{padding:0}}</style></head><body>${_inscComprobanteHTML}<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body></html>`);
   w.document.close();
 });
 document.getElementById("btnTerminarPreInsc").addEventListener("click", async () => {
@@ -9991,30 +9872,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   addNextButton.className = "btn btn-mini btn-talento q-add-next-question";
   addNextButton.textContent = "☁️ Guardar y agregar pregunta";
   addNextButton.style.cssText = "margin-left:auto;";
-  const finishPreviewButton = document.createElement("button");
-  finishPreviewButton.type = "button";
-  finishPreviewButton.className = "btn btn-mini q-finish-preview";
-  finishPreviewButton.textContent = "✓ Guardar y terminar preguntas";
-  finishPreviewButton.style.cssText = "margin-left:8px;background:#16c65b;color:#fff;font-weight:800;box-shadow:0 3px 10px rgba(22,198,91,.24);";
-  stepNav.append(prevButton, nextButton, addNextButton, finishPreviewButton);
-  finishPreviewButton.addEventListener("click", async () => {
-    if (finishPreviewButton.disabled) return;
-    const originalText = finishPreviewButton.textContent;
-    finishPreviewButton.disabled = true;
-    finishPreviewButton.textContent = "⏳ Guardando…";
-    try {
-      const saved = await jvSaveAdminExamDraft();
-      if (!saved) return;
-      if (typeof window.jvOpenAdminExamStudentPreview === "function") {
-        window.jvOpenAdminExamStudentPreview();
-      } else {
-        alert("El borrador se guardó, pero no se pudo abrir la vista previa. Vuelve a intentarlo.");
-      }
-    } finally {
-      finishPreviewButton.disabled = false;
-      finishPreviewButton.textContent = originalText;
-    }
-  });
+  stepNav.append(prevButton, nextButton, addNextButton);
   div.appendChild(stepNav);
   prevButton.addEventListener("click", () => {
     const blocks = [...document.querySelectorAll("#admExamPreguntas .qblock")];
