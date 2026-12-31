@@ -287,16 +287,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "El examen ya no está disponible." }, 404);
     }
 
-    // Evita calificar respuestas de una versión antigua si Coordinación acaba
-    // de actualizar el examen. El cliente sincronizará la nueva versión y podrá
-    // continuar; los intentos ya entregados se resuelven antes por idempotencia.
-    if (["save", "submit"].includes(action) && body?.examUpdatedAt &&
-        String(body.examUpdatedAt) !== String(exam.updatedAt || "")) {
-      return json({
-        error: "Coordinación acaba de actualizar este examen. Espera la sincronización de las nuevas preguntas y vuelve a intentarlo."
-      }, 409);
-    }
-
     if (!studentBelongsToExam(state, exam, code)) {
       return json({ error: "No perteneces a ninguno de los grupos asignados a este examen." }, 403);
     }
@@ -319,16 +309,31 @@ Deno.serve(async (req: Request) => {
     // HTTP se perdió, repetir exactamente las mismas respuestas confirma
     // el envío existente en lugar de mostrar un falso error.
     if (action === "submit" && prior?.status === "submitted") {
-      const retryAnswers = validateAnswers(body?.answers ?? {}, exam.preguntas.length);
+      // La entrega histórica se confirma usando el registro guardado, aunque
+      // Coordinación haya cambiado después el número de preguntas.
+      const retryAnswers = body?.answers && typeof body.answers === "object" && !Array.isArray(body.answers)
+        ? body.answers as Record<string, unknown> : {};
       const savedAnswers = prior.answers ?? {};
       const sameAnswers =
         Object.keys(retryAnswers).length === Object.keys(savedAnswers).length &&
-        Object.entries(retryAnswers).every(([key, value]) => Number(savedAnswers[key]) === value);
+        Object.entries(retryAnswers).every(([key, value]) =>
+          /^\\d+$/.test(key) && Number.isInteger(Number(value)) &&
+          Number(savedAnswers[key]) === Number(value)
+        );
       if (sameAnswers) {
         if (["final_exam", "readers", "online_workbook"].includes(exam.tipoExamen)) await persistExamGrade(admin, examId, code);
         return json({ attempt: prior, alreadySubmitted: true });
       }
       return json({ error: "Este intento ya fue entregado con respuestas diferentes." }, 409);
+    }
+
+    // Las entregas finalizadas ya quedaron protegidas arriba. Solo se valida
+    // la versión para los intentos que todavía están en desarrollo.
+    if (["save", "submit"].includes(action) && body?.examUpdatedAt &&
+        String(body.examUpdatedAt) !== String(exam.updatedAt || "")) {
+      return json({
+        error: "Coordinación acaba de actualizar este examen. Espera la sincronización de las nuevas preguntas y vuelve a intentarlo."
+      }, 409);
     }
 
     const legacyResult = state.examResults?.[examId]?.[code] ?? null;
