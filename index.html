@@ -6815,7 +6815,6 @@ ${historialHtml}
       <div class="exam-link-info">
         <h4>📝 ${ex.nombre}</h4>
         <p>${ex.descripcion || "Sin descripción"}</p>
-        <small>📅 ${formatearFecha(ex.fechaPublicacion)} · ${ex.preguntas.length} preguntas · Grupo: <strong>${grupoNombre}</strong> · Intentos: ${maxIntentos}</small>
       </div>
       <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">${accionesHtml}</div>`;
     cont.appendChild(card);
