@@ -6787,7 +6787,10 @@ const maxIntentos = Number(exam.intentosPermitidos) || 1;
   // Inicio según reloj institucional sincronizado con Supabase.
   window.__jvExamStartedAt = { examId: exam.id, studentCode: currentStudentCode, ms: typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null };
   
-  document.getElementById("studentExamsLista").style.display = "none";
+  // Cada modalidad oculta su propia lista; no alterar las otras pestañas.
+  if ((exam.tipoExamen || "final_exam") === "final_exam") {
+    document.getElementById("studentExamsLista").style.display = "none";
+  }
   document.getElementById("studentExamRunner").classList.add("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
   document.getElementById("runnerTituloA").textContent = exam.nombre;
