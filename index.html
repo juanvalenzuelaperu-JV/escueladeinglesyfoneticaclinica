@@ -1771,6 +1771,12 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 #admNewExamForm .q-alt-media-details{margin:5px 0 0 34px;padding:4px 7px;border:1px solid #e8edf3;border-radius:7px;background:#f8fafc}
 #admNewExamForm .q-alt-media-details[open]>summary{margin-bottom:5px}
 #admNewExamForm .q-alt-media-tools{display:grid;gap:5px}
+#admNewExamForm .q-stem-media-details{margin:5px 0 10px;padding:4px 7px;border:1px solid #e8edf3;border-radius:7px;background:#f8fafc}
+#admNewExamForm .q-stem-media-details>summary{cursor:pointer;list-style:none;font-size:.76rem;font-weight:700;color:var(--azul);padding:2px 0}
+#admNewExamForm .q-stem-media-details>summary::-webkit-details-marker{display:none}
+#admNewExamForm .q-stem-media-details[open]>summary{margin-bottom:5px}
+#admNewExamForm .q-stem-media-details .q-alt-tool-row input[type=file]{max-width:175px;font-size:.7rem;padding:2px}
+#admNewExamForm .q-stem-media-details .btn-mini{padding:4px 8px;font-size:.7rem}
 #admNewExamForm .q-alt-tool-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #admNewExamForm .q-alt-tool-row>span{width:42px;font-size:.72rem;font-weight:700;color:var(--slate-medio)}
 #admNewExamForm .q-alt-tool-row input[type=file]{max-width:175px;font-size:.7rem;padding:2px}
@@ -9806,20 +9812,16 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </details>
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado" placeholder="Escribe el enunciado; puedes combinar texto y recursos."></div>
-    <details class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
-      <summary>🔊 Audio de la pregunta (opcional)</summary>
-      <div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0;">
-        <input type="file" class="q-pregunta-audio-file" accept="audio/*">
-        <button type="button" class="btn btn-mini btn-slate q-pregunta-audio-record">🎙 Grabar</button>
-        <button type="button" class="btn btn-mini btn-azul q-pregunta-audio-stop" style="display:none;">■ Detener</button>
+    <details class="q-pregunta-audio-box q-stem-media-details q-media-manual-only">
+      <summary>＋ Medios</summary>
+      <div class="q-alt-media-tools">
+        <div class="q-alt-tool-row"><span>Imagen</span><input type="file" class="q-pregunta-img-file" accept="image/*"><button type="button" class="btn btn-mini btn-talento q-pregunta-pixabay-open">Pixabay</button></div>
+        <div class="q-pregunta-pixabay-panel q-alt-pixabay-panel" style="display:none;"><div class="q-alt-search-row"><input type="search" class="q-pregunta-pixabay-query" placeholder="Buscar imagen..."><button type="button" class="btn btn-mini btn-talento q-pregunta-pixabay-search">Buscar</button></div><div class="q-pregunta-pixabay-status q-alt-pixabay-status"></div><div class="q-pregunta-pixabay-results q-alt-pixabay-results"></div></div>
+        <div class="q-alt-img-preview-row"><img class="q-pregunta-img-preview" alt="Imagen del enunciado" style="display:none;max-width:150px;max-height:85px;object-fit:contain;border-radius:6px;"><button type="button" class="btn btn-mini btn-rojo q-pregunta-img-remove" style="display:none;">Quitar</button></div>
+        <div class="q-alt-tool-row"><span>Audio</span><input type="file" class="q-pregunta-audio-file" accept="audio/*"><button type="button" class="btn btn-mini btn-slate q-pregunta-audio-record">🎙 Grabar</button><button type="button" class="btn btn-mini btn-azul q-pregunta-audio-stop" style="display:none;">■ Detener</button></div>
+        <div class="q-alt-search-row"><input type="search" class="q-pregunta-sfx-query" placeholder="Buscar sonido en SFXMint"><button type="button" class="btn btn-mini btn-talento q-pregunta-sfx-search">Buscar</button></div>
+        <div class="q-pregunta-sfx-results q-alt-sfx-results"></div><audio class="q-pregunta-audio-preview" controls style="display:none;width:100%;margin-top:5px;"></audio><button type="button" class="btn btn-mini btn-rojo q-pregunta-audio-remove" style="display:none;">Quitar audio</button>
       </div>
-      <div style="display:flex;gap:7px;flex-wrap:wrap;">
-        <input type="search" class="q-pregunta-sfx-query" placeholder="Buscar sonido en SFXMint" style="flex:1;min-width:180px;">
-        <button type="button" class="btn btn-mini btn-talento q-pregunta-sfx-search">Buscar sonido</button>
-      </div>
-      <div class="q-pregunta-sfx-results" style="display:grid;gap:7px;margin-top:8px;"></div>
-      <audio class="q-pregunta-audio-preview" controls style="display:none;width:100%;margin-top:8px;"></audio>
-      <button type="button" class="btn btn-mini btn-rojo q-pregunta-audio-remove" style="display:none;margin-top:6px;">Quitar audio</button>
     </details>
     <div class="q-opciones-manual"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px;">
@@ -9851,6 +9853,8 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   div._imagenUrlsAlternativas = [null, null, null, null];
   div._audioPreguntaBlob = null;
   div._audioPreguntaUrl = null;
+  div._imagenPreguntaFile = null;
+  div._imagenPreguntaUrl = null;
   const grabadoras = {};
   const letrasAlternativas = idx => { let n = idx + 1, letra = ""; while (n) { const resto = (n - 1) % 26; letra = String.fromCharCode(65 + resto) + letra; n = Math.floor((n - 1) / 26); } return letra; };
   const contOpciones = div.querySelector(".q-opciones-manual");
@@ -9916,6 +9920,20 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
   };
   div._renderAlternativas = renderAlternativas;
   renderAlternativas();
+
+  // Imagen del enunciado: carga local o búsqueda/importación Pixabay.
+  const stemImagePreview=div.querySelector(".q-pregunta-img-preview"),stemImageRemove=div.querySelector(".q-pregunta-img-remove");
+  const showStemImage=url=>{if(stemImagePreview&&url){stemImagePreview.src=url;stemImagePreview.style.display="block";stemImageRemove.style.display="inline-block";}};
+  div.querySelector(".q-pregunta-img-file")?.addEventListener("change",ev=>{const file=ev.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Selecciona una imagen válida.");ev.target.value="";return;}div._imagenPreguntaFile=file;div._imagenPreguntaUrl=null;showStemImage(URL.createObjectURL(file));});
+  stemImageRemove?.addEventListener("click",()=>{div._imagenPreguntaFile=null;div._imagenPreguntaUrl=null;stemImagePreview?.removeAttribute("src");if(stemImagePreview)stemImagePreview.style.display="none";stemImageRemove.style.display="none";const input=div.querySelector(".q-pregunta-img-file");if(input)input.value="";});
+  div.querySelector(".q-pregunta-pixabay-open")?.addEventListener("click",()=>{const panel=div.querySelector(".q-pregunta-pixabay-panel");if(panel)panel.style.display=panel.style.display==="none"?"block":"none";});
+  div.querySelector(".q-pregunta-pixabay-search")?.addEventListener("click",async ev=>{
+    const btn=ev.currentTarget,query=div.querySelector(".q-pregunta-pixabay-query")?.value.trim()||"",status=div.querySelector(".q-pregunta-pixabay-status"),results=div.querySelector(".q-pregunta-pixabay-results");
+    if(query.length<2){status.textContent="Escribe al menos dos caracteres.";return;}btn.disabled=true;status.textContent="Buscando en Pixabay…";results.replaceChildren();
+    try{const token=await obtenerSesionPixabay();const response=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-search`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({query,imageType:"photo",orientation:"all"}),cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw Error(data.error||"No se pudo buscar en Pixabay.");status.textContent=`${data.totalHits||0} resultados.`;
+      (data.hits||[]).forEach(item=>{const card=document.createElement("button");card.type="button";card.style.cssText="border:1px solid var(--borde);padding:4px;border-radius:7px;background:white;cursor:pointer;";const img=document.createElement("img");img.src=item.previewURL||item.webformatURL;img.alt=item.tags||"Imagen";img.style.cssText="width:100%;height:68px;object-fit:cover;";card.appendChild(img);card.addEventListener("click",async()=>{card.disabled=true;status.textContent="Importando imagen…";try{const ir=await fetch(`${SUPABASE_URL}/functions/v1/pixabay-import`,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${token}`},body:JSON.stringify({imageId:item.id,imageUrl:item.largeImageURL,pageUrl:item.pageURL,tags:item.tags,user:item.user}),cache:"no-store"});const imported=await ir.json().catch(()=>({}));if(!ir.ok||imported.ok!==true||!imported.publicUrl)throw Error(imported.error||"No se pudo importar la imagen.");div._imagenPreguntaFile=null;div._imagenPreguntaUrl=imported.publicUrl;showStemImage(imported.publicUrl);status.textContent="Imagen seleccionada.";}catch(err){status.textContent=err.message||"Error al importar.";card.disabled=false;}});results.appendChild(card);});
+    }catch(err){status.textContent=err.message||"Error de búsqueda.";}finally{btn.disabled=false;}
+  });
 
   contOpciones.addEventListener("input", ev => {
     // El texto siempre permanece disponible, incluso cuando la alternativa también tiene audio.
@@ -10421,6 +10439,12 @@ async function jvCollectAdminExamDraft() {
       }
       const input = b.querySelector(".q-contexto-img"); if (input) input.value = "";
     }
+    let imagenPregunta = b._imagenPreguntaUrl || null;
+    if (b._imagenPreguntaFile) {
+      imagenPregunta = await procesarImagen(b._imagenPreguntaFile, "examenes-preguntas");
+      b._imagenPreguntaFile = null; b._imagenPreguntaUrl = imagenPregunta;
+      const preview = b.querySelector(".q-pregunta-img-preview"); if (preview) preview.src = imagenPregunta;
+    }
     let audioPregunta = b._audioPreguntaUrl || null;
     if (b._audioPreguntaBlob) {
       const file = b._audioPreguntaBlob instanceof File ? b._audioPreguntaBlob : new File([b._audioPreguntaBlob], "audio-pregunta.webm", { type: b._audioPreguntaBlob.type || "audio/webm" });
@@ -10433,6 +10457,7 @@ async function jvCollectAdminExamDraft() {
     preguntas.push({
       enunciado: b.querySelector(".q-enunciado")?.value || "",
       opciones, opcionesAudio: audioAlternativas, opcionesImagenes: imagenAlternativas,
+      imagenPregunta,
       correcta: Number(b.querySelector(".q-correcta")?.value || 0),
       contexto: b.querySelector(".q-contexto")?.value || "", contextoImagen, audioPregunta
     });
@@ -10567,6 +10592,8 @@ async function jvLoadAdminExamDraft(id) {
       block.querySelector(".q-contexto").value = q.contexto || "";
       block.querySelector(".q-correcta").value = String(Math.min(Number(q.correcta || 0), count - 1));
       block._audioPreguntaBlob = null; block._audioPreguntaUrl = q.audioPregunta || null;
+      block._imagenPreguntaFile = null; block._imagenPreguntaUrl = q.imagenPregunta || null;
+      if (q.imagenPregunta) { const img=block.querySelector(".q-pregunta-img-preview"); if(img){img.src=q.imagenPregunta;img.style.display="block";} const rm=block.querySelector(".q-pregunta-img-remove");if(rm)rm.style.display="inline-block"; }
       const questionAudio = block.querySelector(".q-pregunta-audio-preview");
       if (questionAudio && q.audioPregunta) {
         questionAudio.src = q.audioPregunta; questionAudio.style.display = "block";
@@ -10634,6 +10661,8 @@ jvUpdateDraftControls();
     _imagenUrls: [...(b._imagenUrlsAlternativas || [])],
     _audioPreguntaBlob: b._audioPreguntaBlob || null,
     _audioPreguntaUrl: b._audioPreguntaUrl || null,
+    _imagenPreguntaFile: b._imagenPreguntaFile || null,
+    _imagenPreguntaUrl: b._imagenPreguntaUrl || null,
     correcta: Number(b.querySelector(".q-correcta").value),
     contexto: (b.querySelector(".q-contexto")?.value || "").trim() || null,
     _imgFile: b.querySelector(".q-contexto-img")?.files?.[0] || null,
@@ -10641,7 +10670,7 @@ jvUpdateDraftControls();
   }));
 
   if (pendientes.some(p => {
-    const preguntaTieneContenido = !!p.enunciado || !!p.contexto || !!p._imgFile || !!p._imgUrl || !!p._audioPreguntaBlob || !!p._audioPreguntaUrl;
+    const preguntaTieneContenido = !!p.enunciado || !!p.contexto || !!p._imgFile || !!p._imgUrl || !!p._audioPreguntaBlob || !!p._audioPreguntaUrl || !!p._imagenPreguntaFile || !!p._imagenPreguntaUrl;
     const alternativasInvalidas = p.opciones.length < 2 || p.opciones.some((o, i) => !o && !p._audioBlobs[i] && !p._audioUrls[i] && !p._imagenFiles[i] && !p._imagenUrls[i]);
     return !preguntaTieneContenido || alternativasInvalidas;
   })) {
@@ -10678,6 +10707,11 @@ jvUpdateDraftControls();
         opcionesFinales.push(p.opciones[j]);
         opcionesImagenes.push(imagenUrl);
       }
+      let imagenPregunta = null;
+      if (tipoActual !== "online_workbook") {
+        imagenPregunta = p._imagenPreguntaUrl || null;
+        if (p._imagenPreguntaFile) imagenPregunta = await procesarImagen(p._imagenPreguntaFile, "examenes-preguntas");
+      }
       let audioPregunta = p._audioPreguntaUrl || null;
       if (p._audioPreguntaBlob) {
         const qAudio = p._audioPreguntaBlob instanceof File ? p._audioPreguntaBlob : new File([p._audioPreguntaBlob], "audio-pregunta.webm", { type: p._audioPreguntaBlob.type || "audio/webm" });
@@ -10691,6 +10725,7 @@ jvUpdateDraftControls();
         contexto: p.contexto || null,
         contextoImagen: contextoImagen || null
       };
+      if (tipoActual !== "online_workbook") preguntaGuardada.imagenPregunta = imagenPregunta;
       const tipoActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
       if (tipoActual !== "online_workbook") {
         preguntaGuardada.opcionesImagenes = opcionesImagenes;
