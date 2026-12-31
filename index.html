@@ -840,8 +840,8 @@
   .opciones-en-fila .opcion { flex: 1 1 0; min-width: 0; justify-content: flex-start; gap: 7px; padding: 10px 8px; overflow-wrap: anywhere; }
   .opciones-en-fila .opcion img { max-width: 100% !important; height: auto; }
   /* Enunciado con imagen: imagen cuadrada a la izquierda y alternativas en columna a la derecha. */
-  .pregunta-con-imagen-layout { display: grid; grid-template-columns: minmax(180px, 42%) minmax(0, 1fr); gap: 16px; align-items: center; margin: 8px 0 12px; }
-  .pregunta-imagen-enunciado { display: block; width: 100%; max-width: 320px; aspect-ratio: 1 / 1; height: auto; max-height: 320px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 auto; }
+  .pregunta-con-imagen-layout { display: grid; grid-template-columns: minmax(112px, 220px) minmax(0, 1fr); gap: 16px; align-items: center; margin: 8px 0 12px; }
+  .pregunta-imagen-enunciado { display: block; width: 100%; max-width: 220px; aspect-ratio: 1 / 1; height: auto; max-height: 220px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 auto; }
   .opciones.opciones-imagen-columna { display: flex; flex-direction: column; gap: 8px; padding-left: 0; min-width: 0; }
   .opciones-imagen-columna .opcion { width: 100%; min-width: 0; justify-content: flex-start; }
   .opciones-imagen-columna .opcion img { max-width: min(100%, 150px) !important; max-height: 110px; object-fit: contain; }
@@ -7453,14 +7453,21 @@ cont.appendChild(destinoPreguntas);
       <div style="height:7px;background:#dbeafe;border-radius:99px;overflow:hidden;margin-bottom:16px;">
         <div class="jv-examen-barra" style="height:100%;width:0;background:#2563eb;border-radius:99px;transition:width .2s;"></div>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div class="jv-examen-controles" style="display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;">
         <button type="button" class="btn btn-mini btn-slate jv-examen-anterior">← Previous</button>
+        <button type="button" class="btn btn-mini jv-examen-cancelar" style="background:#454545;color:#fff;border:1px solid #454545;">Cancelar</button>
         <button type="button" class="btn btn-mini btn-azul jv-examen-siguiente">Next →</button>
       </div>`;
     destinoPreguntas.appendChild(nav);
 
     const btnPrev = nav.querySelector(".jv-examen-anterior");
+    const btnCancel = nav.querySelector(".jv-examen-cancelar");
     const btnNext = nav.querySelector(".jv-examen-siguiente");
+    const originalCancel = document.getElementById("btnCancelarTestA");
+    if (originalCancel) originalCancel.style.display = "none";
+    btnCancel.addEventListener("click", () => {
+      document.getElementById("btnVolverTestsA")?.click();
+    });
     const lblProg = nav.querySelector(".jv-examen-progreso");
     const lblPct = nav.querySelector(".jv-examen-porcentaje");
     const barra = nav.querySelector(".jv-examen-barra");
