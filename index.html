@@ -32603,6 +32603,7 @@ window.jvEnviarIntentoSeguro = async function ({ examId, attemptNumber }) {
     action: "submit",
     examId,
     attemptNumber,
+    examUpdatedAt: testActual?.updatedAt || null,
     answers: window.jvObtenerRespuestasActuales()
   });
   // El servidor ya registró la nota en app_state; cargarla antes de mostrar
@@ -32715,6 +32716,7 @@ function subirNube() {
               action: "save",
               examId,
               attemptNumber: Number(draft.intento || obtenerSiguienteIntento(examId)),
+              examUpdatedAt: testActual?.updatedAt || null,
               answers: draft.answers || {}
             });
             errorFinal = null;
@@ -39945,6 +39947,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 })();
 </script>
 <script src="./exam-update.js?v=20261231"></script>
+<script src="./exam-live-update.js?v=20261231"></script>
 </body>
 </html>
 

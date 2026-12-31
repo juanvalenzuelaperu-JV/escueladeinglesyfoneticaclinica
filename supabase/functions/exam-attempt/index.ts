@@ -197,20 +197,10 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // Los intentos en curso NO bloquean una corrección de Coordinación.
-      // La excepción es que ya exista al menos un intento entregado:
-      // desde ese momento se protege el contenido que generó resultados.
-      const { count: submittedAttempts, error: submittedError } = await admin
-        .from("exam_attempts")
-        .select("attempt_number", { count: "exact", head: true })
-        .eq("exam_id", examId)
-        .eq("status", "submitted");
-      if (submittedError) throw submittedError;
-      if (Number(submittedAttempts || 0) > 0) {
-        return json({
-          error: "No se puede actualizar esta publicación porque al menos un alumno ya terminó y entregó el examen. Los resultados registrados deben permanecer protegidos."
-        }, 409);
-      }
+      // Las entregas finalizadas son registros históricos individuales.
+      // No bloquean la actualización para los alumnos que aún no han entregado.
+      // Sus respuestas y calificaciones permanecen guardadas en exam_attempts
+      // y app_state; la acción submit es idempotente para intentos ya entregados.
 
       const { data: stateRow, error: stateError } = await admin
         .from("app_state").select("data,updated_at").eq("id", "main").single();
@@ -319,16 +309,31 @@ Deno.serve(async (req: Request) => {
     // HTTP se perdió, repetir exactamente las mismas respuestas confirma
     // el envío existente en lugar de mostrar un falso error.
     if (action === "submit" && prior?.status === "submitted") {
-      const retryAnswers = validateAnswers(body?.answers ?? {}, exam.preguntas.length);
+      // La entrega histórica se confirma usando el registro guardado, aunque
+      // Coordinación haya cambiado después el número de preguntas.
+      const retryAnswers = body?.answers && typeof body.answers === "object" && !Array.isArray(body.answers)
+        ? body.answers as Record<string, unknown> : {};
       const savedAnswers = prior.answers ?? {};
       const sameAnswers =
         Object.keys(retryAnswers).length === Object.keys(savedAnswers).length &&
-        Object.entries(retryAnswers).every(([key, value]) => Number(savedAnswers[key]) === value);
+        Object.entries(retryAnswers).every(([key, value]) =>
+          /^\\d+$/.test(key) && Number.isInteger(Number(value)) &&
+          Number(savedAnswers[key]) === Number(value)
+        );
       if (sameAnswers) {
         if (["final_exam", "readers", "online_workbook"].includes(exam.tipoExamen)) await persistExamGrade(admin, examId, code);
         return json({ attempt: prior, alreadySubmitted: true });
       }
       return json({ error: "Este intento ya fue entregado con respuestas diferentes." }, 409);
+    }
+
+    // Las entregas finalizadas ya quedaron protegidas arriba. Solo se valida
+    // la versión para los intentos que todavía están en desarrollo.
+    if (["save", "submit"].includes(action) && body?.examUpdatedAt &&
+        String(body.examUpdatedAt) !== String(exam.updatedAt || "")) {
+      return json({
+        error: "Coordinación acaba de actualizar este examen. Espera la sincronización de las nuevas preguntas y vuelve a intentarlo."
+      }, 409);
     }
 
     const legacyResult = state.examResults?.[examId]?.[code] ?? null;

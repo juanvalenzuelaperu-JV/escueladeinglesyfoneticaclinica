@@ -70,7 +70,7 @@
     banner.className = "campo completo";
     banner.hidden = true;
     banner.style.cssText = "padding:13px 15px;border:1px solid #93c5fd;border-left:4px solid #2563eb;border-radius:10px;background:#eff6ff;color:#1e3a8a;";
-    banner.innerHTML = '<strong>Estás actualizando esta publicación.</strong><p style="font-size:.82rem;margin:4px 0 10px;">Se conservarán el identificador, los grupos, la fecha, la visibilidad y el historial de resultados. Si hay intentos en curso, el sistema impedirá la actualización para protegerlos.</p><button type="button" class="btn btn-mini btn-slate" id="admCancelPublishedUpdate">Cancelar actualización</button>';
+    banner.innerHTML = '<strong>Estás actualizando esta publicación.</strong><p style="font-size:.82rem;margin:4px 0 10px;">Se conservarán el identificador, los grupos, la fecha, la visibilidad y el historial. Los alumnos que aún no hayan entregado recibirán los cambios mientras continúan; las entregas finalizadas permanecerán intactas.</p><button type="button" class="btn btn-mini btn-slate" id="admCancelPublishedUpdate">Cancelar actualización</button>';
     form.prepend(banner);
     banner.querySelector("#admCancelPublishedUpdate")?.addEventListener("click", () => resetMode(true));
     return banner;
@@ -246,7 +246,7 @@
       resetMode(true);
       if (typeof window.renderAdminExams === "function") window.renderAdminExams();
       if (typeof window.jvRenderExamLibrary === "function") window.jvRenderExamLibrary();
-      alert("✅ Publicación actualizada. Se conservó el mismo examen y su historial de resultados.");
+      alert("✅ Publicación actualizada. Los alumnos que aún no han entregado recibirán la versión corregida; las entregas y calificaciones ya registradas permanecen intactas.");
     } catch (error) {
       console.error("Error al actualizar la publicación:", error);
       alert(error.message || "No se pudo actualizar la publicación.");
