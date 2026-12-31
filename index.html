@@ -9944,8 +9944,8 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   });
 
   const syncMediosManual = () => {
-    const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
-    div.querySelectorAll(".q-media-manual-only").forEach(el => { el.style.display = tipo === "online_workbook" ? "none" : ""; });
+    // Los tres tipos de examen manual comparten los mismos recursos multimedia.
+    div.querySelectorAll(".q-media-manual-only").forEach(el => { el.style.display = ""; });
   };
   document.querySelectorAll('input[name="admExamTipo"]').forEach(radio => radio.addEventListener("change", () => {
     syncMediosManual();
@@ -10615,7 +10615,7 @@ function jvUpdateDraftControls() {
   if (!btn || !controls) return;
   const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
   const hasQuestion = document.querySelectorAll("#admExamPreguntas .qblock").length > 0;
-  const supported = tipo === "final_exam" || tipo === "readers";
+  const supported = tipo === "final_exam" || tipo === "readers" || tipo === "online_workbook";
   controls.style.display = supported ? "" : "none";
   btn.disabled = !supported || !hasQuestion;
   const firstButton = document.getElementById("admBtnAddPregunta");
@@ -10627,7 +10627,6 @@ function jvUpdateDraftControls() {
 }
 async function jvCollectAdminExamDraft() {
   const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
-  if (tipo === "online_workbook") throw new Error("Los borradores están habilitados únicamente para Final Exam y Readers.");
   const grupoIds = [...document.querySelectorAll('#admExamGroupsCheckboxes input[type="checkbox"]:checked')].map(cb => cb.value);
   const selEvento = document.getElementById("admExamEventSelect");
   const evento = selEvento?.selectedOptions?.[0];
@@ -10722,7 +10721,7 @@ async function jvSaveAdminExamDraft() {
     const client = await jvGetAdminDraftClient();
     const draftData = await jvCollectAdminExamDraft();
     const record = {
-      title: (draftData.nombre || "").trim() || (draftData.tipoExamen === "readers" ? "Borrador de Readers" : "Borrador de Final Exam"),
+      title: (draftData.nombre || "").trim() || (draftData.tipoExamen === "readers" ? "Borrador de Readers" : draftData.tipoExamen === "online_workbook" ? "Borrador de Online Workbook" : "Borrador de Final Exam"),
       exam_type: draftData.tipoExamen, group_ids: draftData.grupoIds,
       draft_data: draftData, updated_at: obtenerMarcaTemporalOficialISO()
     };
@@ -10756,7 +10755,7 @@ async function jvListAdminExamDrafts(toggle = true) {
     } else data.forEach(draft => {
       const row = document.createElement("div"); row.className = "adm-exam-draft-row";
       const title = document.createElement("span"); title.className = "draft-title"; title.textContent = draft.title || "Borrador sin título";
-      const meta = document.createElement("small"); meta.textContent = (draft.exam_type === "readers" ? "Readers" : "Final Exam") + " · " + formatearInstantePeru(draft.updated_at); meta.style.color = "var(--gris)";
+      const meta = document.createElement("small"); meta.textContent = (draft.exam_type === "readers" ? "Readers" : draft.exam_type === "online_workbook" ? "Online Workbook" : "Final Exam") + " · " + formatearInstantePeru(draft.updated_at); meta.style.color = "var(--gris)";
       const resume = document.createElement("button"); resume.type = "button"; resume.className = "btn btn-mini btn-talento"; resume.textContent = "Continuar"; resume.addEventListener("click", () => jvLoadAdminExamDraft(draft.id));
       const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-mini btn-rojo"; remove.textContent = "Eliminar";
       remove.addEventListener("click", async () => {
@@ -10961,12 +10960,9 @@ jvUpdateDraftControls();
         contexto: p.contexto || null,
         contextoImagen: contextoImagen || null
       };
-      if (tipoPreguntaActual !== "online_workbook") preguntaGuardada.imagenPregunta = imagenPregunta;
-      const tipoActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
-      if (tipoActual !== "online_workbook") {
-        preguntaGuardada.opcionesImagenes = opcionesImagenes;
-        preguntaGuardada.audioPregunta = audioPregunta;
-      }
+      preguntaGuardada.imagenPregunta = imagenPregunta;
+      preguntaGuardada.opcionesImagenes = opcionesImagenes;
+      preguntaGuardada.audioPregunta = audioPregunta;
       preguntasBase.push(preguntaGuardada);
     }
 
