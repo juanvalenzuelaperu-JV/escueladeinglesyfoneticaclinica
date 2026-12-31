@@ -858,6 +858,10 @@
     .opciones-en-fila .opcion input { width: 14px; height: 14px; flex: 0 0 14px; }
   }
   .opcion { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 9px 14px; border: 1.5px solid var(--borde); border-radius: 10px; font-size: .93rem; transition: all .18s; }
+  .jv-opcion-marcador { display:inline-flex; align-items:center; justify-content:center; flex:0 0 38px; width:38px; height:38px; border-radius:8px; color:#fff; font-size:1.35rem; font-weight:800; line-height:1; text-align:center; }
+  .jv-opcion-audio { border:0; padding:0; cursor:pointer; font-family:inherit; }
+  .opcion.seleccionada { border-color:#2563eb; background:#eff6ff; box-shadow:0 0 0 1px #2563eb; }
+  .opcion:focus-within { outline:2px solid #2563eb; outline-offset:2px; }
   .opcion:hover { border-color: var(--azul-medio); background: #f0f7ff; }
   .opcion input { accent-color: var(--azul-medio); width: 17px; height: 17px; cursor: pointer; }
   .opcion.correcta { border-color: var(--verde); background: #f0fdf4; }
@@ -7410,19 +7414,51 @@ cont.appendChild(destinoPreguntas);
     ops.className = questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila";
     p.opciones.forEach((op, j) => {
       const label = document.createElement("label"); label.className = "opcion";
+      label.style.position = "relative";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
       const imageUrl = Array.isArray(p.opcionesImagenes) ? p.opcionesImagenes[j] : null;
-      const radio=document.createElement("input");radio.type="radio";radio.name=`rp${i}`;radio.value=String(j);label.appendChild(radio);
-      let n=j+1, letra="";
-      while(n){const resto=(n-1)%26;letra=String.fromCharCode(65+resto)+letra;n=Math.floor((n-1)/26);}
-      const letter=document.createElement("strong");letter.textContent=letra;letter.style.cssText="min-width:24px;font-size:1rem;";label.appendChild(letter);
+      const radio=document.createElement("input");
+      radio.type="radio";radio.name=`rp${i}`;radio.value=String(j);
+      radio.setAttribute("aria-label",`Seleccionar alternativa ${j+1}`);
+      radio.style.cssText="position:absolute;opacity:0;width:1px;height:1px;margin:0;";
+      radio.addEventListener("change",()=> {
+        ops.querySelectorAll(".opcion").forEach(card=>card.classList.remove("seleccionada"));
+        if(radio.checked) label.classList.add("seleccionada");
+      });
+      label.appendChild(radio);
+
+      const palette=[
+        {color:"#E53935",shape:"▲",music:"♫"},
+        {color:"#1976D2",shape:"◆",music:"♪"},
+        {color:"#E5B800",shape:"●",music:"♬"},
+        {color:"#269B57",shape:"■",music:"♩"}
+      ];
+      const markerData=palette[j%palette.length];
+      if(audioUrl){
+        const musicButton=document.createElement("button");
+        musicButton.type="button";
+        musicButton.className="jv-opcion-marcador jv-opcion-audio";
+        musicButton.textContent=markerData.music;
+        musicButton.style.backgroundColor=markerData.color;
+        musicButton.setAttribute("aria-label",`Reproducir audio de alternativa ${j+1}`);
+        musicButton.title="Reproducir audio";
+        musicButton.addEventListener("click",ev=>{
+          ev.preventDefault();ev.stopPropagation();
+          const a=new Audio(audioUrl);
+          a.play().catch(()=>alert("No se pudo reproducir este audio. Comprueba tu conexión."));
+        });
+        label.appendChild(musicButton);
+      } else {
+        const marker=document.createElement("span");
+        marker.className="jv-opcion-marcador";
+        marker.textContent=markerData.shape;
+        marker.style.backgroundColor=markerData.color;
+        marker.setAttribute("aria-hidden","true");
+        label.appendChild(marker);
+      }
+
       if (op) { const span=document.createElement("span");span.textContent=op;label.appendChild(span); }
       if (imageUrl) { const img=document.createElement("img");img.src=imageUrl;img.alt=`Imagen de alternativa ${j+1}`;img.loading="lazy";img.style.cssText="display:block;max-width:190px;max-height:130px;object-fit:contain;margin:6px 0;border-radius:8px;";label.appendChild(img); }
-      if (audioUrl) {
-        const playButton=document.createElement("button");playButton.type="button";playButton.className="btn btn-mini btn-slate";playButton.textContent="▶";playButton.setAttribute("aria-label",`Reproducir alternativa ${j+1}`);playButton.style.marginLeft="auto";
-        playButton.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();const a=new Audio(audioUrl);a.play().catch(()=>alert("No se pudo reproducir este audio. Comprueba tu conexión."));});
-        label.appendChild(playButton);
-      }
       ops.appendChild(label);
     });
     if (questionImageLayout) {
