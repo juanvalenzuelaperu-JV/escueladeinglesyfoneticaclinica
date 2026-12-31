@@ -197,16 +197,18 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const { count: activeAttempts, error: activeError } = await admin
+      // Los intentos en curso NO bloquean una corrección de Coordinación.
+      // La excepción es que ya exista al menos un intento entregado:
+      // desde ese momento se protege el contenido que generó resultados.
+      const { count: submittedAttempts, error: submittedError } = await admin
         .from("exam_attempts")
         .select("attempt_number", { count: "exact", head: true })
         .eq("exam_id", examId)
-        .eq("status", "in_progress");
-      if (activeError) throw activeError;
-      if (Number(activeAttempts || 0) > 0) {
+        .eq("status", "submitted");
+      if (submittedError) throw submittedError;
+      if (Number(submittedAttempts || 0) > 0) {
         return json({
-          error: "No se puede actualizar todavía: " + activeAttempts +
-            " intento(s) están en curso. Espera a que terminen para proteger sus respuestas."
+          error: "No se puede actualizar esta publicación porque al menos un alumno ya terminó y entregó el examen. Los resultados registrados deben permanecer protegidos."
         }, 409);
       }
 
