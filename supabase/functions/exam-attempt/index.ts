@@ -197,20 +197,10 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // Los intentos en curso NO bloquean una corrección de Coordinación.
-      // La excepción es que ya exista al menos un intento entregado:
-      // desde ese momento se protege el contenido que generó resultados.
-      const { count: submittedAttempts, error: submittedError } = await admin
-        .from("exam_attempts")
-        .select("attempt_number", { count: "exact", head: true })
-        .eq("exam_id", examId)
-        .eq("status", "submitted");
-      if (submittedError) throw submittedError;
-      if (Number(submittedAttempts || 0) > 0) {
-        return json({
-          error: "No se puede actualizar esta publicación porque al menos un alumno ya terminó y entregó el examen. Los resultados registrados deben permanecer protegidos."
-        }, 409);
-      }
+      // Las entregas finalizadas son registros históricos individuales.
+      // No bloquean la actualización para los alumnos que aún no han entregado.
+      // Sus respuestas y calificaciones permanecen guardadas en exam_attempts
+      // y app_state; la acción submit es idempotente para intentos ya entregados.
 
       const { data: stateRow, error: stateError } = await admin
         .from("app_state").select("data,updated_at").eq("id", "main").single();
