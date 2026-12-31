@@ -10708,7 +10708,8 @@ jvUpdateDraftControls();
         opcionesImagenes.push(imagenUrl);
       }
       let imagenPregunta = null;
-      if (tipoActual !== "online_workbook") {
+      const tipoPreguntaActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
+      if (tipoPreguntaActual !== "online_workbook") {
         imagenPregunta = p._imagenPreguntaUrl || null;
         if (p._imagenPreguntaFile) imagenPregunta = await procesarImagen(p._imagenPreguntaFile, "examenes-preguntas");
       }
