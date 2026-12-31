@@ -9931,9 +9931,9 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     contOpciones.innerHTML = div._audioAlternativas.map((blob, idx) => {
       const letra = letrasAlternativas(idx);
       const esCorrecta = idx === seleccionAnterior;
-      return `<div class="q-alternativa-manual${esCorrecta ? " is-correct-answer" : ""}" data-alternativa-index="${idx}" draggable="true" style="border:2px solid ${esCorrecta ? "#16a34a" : "var(--borde)"};border-radius:10px;padding:10px;margin:8px 0;background:${esCorrecta ? "#f0fdf4" : "#fff"};transition:border-color .15s,background .15s;">
+      return `<div class="q-alternativa-manual${esCorrecta ? " is-correct-answer" : ""}" data-alternativa-index="${idx}" style="border:2px solid ${esCorrecta ? "#16a34a" : "var(--borde)"};border-radius:10px;padding:10px;margin:8px 0;background:${esCorrecta ? "#f0fdf4" : "#fff"};transition:border-color .15s,background .15s;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="q-alt-drag-handle" title="Arrastrar para cambiar el orden" aria-label="Arrastrar alternativa" style="cursor:grab;color:var(--gris);font-size:19px;line-height:1;user-select:none;">⠿</span>
+          <span class="q-alt-drag-handle" draggable="true" title="Arrastrar para cambiar el orden" aria-label="Arrastrar alternativa" style="cursor:grab;color:var(--gris);font-size:19px;line-height:1;user-select:none;">⠿</span>
           <strong style="min-width:24px;">${letra}</strong>
           <label style="display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;color:${esCorrecta ? "#15803d" : "var(--gris)"};cursor:pointer;white-space:nowrap;"><input type="radio" class="q-correcta-radio" name="${div._correctaRadioName}" value="${idx}" ${esCorrecta ? "checked" : ""} style="accent-color:#16a34a;width:16px;height:16px;">${esCorrecta ? "✓ Correcta" : "Marcar correcta"}</label>
           <input type="text" class="q-op" placeholder="Escribir alternativa ${letra}" style="flex:1;min-width:180px;">
