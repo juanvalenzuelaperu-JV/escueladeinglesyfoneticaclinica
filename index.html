@@ -1765,8 +1765,26 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 #admNewExamForm .qblock-body{padding-top:10px}
 #admNewExamForm .qblock.is-collapsed .qblock-body{display:none}
 #admNewExamForm .q-alternativa-manual{padding:8px!important;margin:6px 0!important}
-#admNewExamForm .q-alt-media-details{margin:7px 0 0 34px;border-top:1px solid var(--borde);padding-top:6px}
-#admNewExamForm .q-alt-media-details summary,#admNewExamForm .q-pregunta-audio-box summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--azul);padding:4px 0}
+#admNewExamForm .q-context-details{margin:0 0 10px;border:1px solid var(--borde);border-radius:8px;padding:6px 9px;background:#f8fafc}
+#admNewExamForm .q-context-details>summary,#admNewExamForm .q-alt-media-details>summary{cursor:pointer;list-style:none;font-size:.76rem;font-weight:700;color:var(--azul);padding:2px 0}
+#admNewExamForm .q-context-details>summary::-webkit-details-marker,#admNewExamForm .q-alt-media-details>summary::-webkit-details-marker{display:none}
+#admNewExamForm .q-alt-media-details{margin:5px 0 0 34px;padding:4px 7px;border:1px solid #e8edf3;border-radius:7px;background:#f8fafc}
+#admNewExamForm .q-alt-media-details[open]>summary{margin-bottom:5px}
+#admNewExamForm .q-alt-media-tools{display:grid;gap:5px}
+#admNewExamForm .q-alt-tool-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#admNewExamForm .q-alt-tool-row>span{width:42px;font-size:.72rem;font-weight:700;color:var(--slate-medio)}
+#admNewExamForm .q-alt-tool-row input[type=file]{max-width:175px;font-size:.7rem;padding:2px}
+#admNewExamForm .q-alt-tool-row input[type=search]{flex:1;min-width:110px;padding:5px 7px;font-size:.75rem}
+#admNewExamForm .q-alt-media-tools .btn-mini{padding:4px 8px;font-size:.7rem}
+#admNewExamForm .q-alt-pixabay-panel{border:1px solid var(--borde);border-radius:7px;padding:6px}
+#admNewExamForm .q-alt-search-row{display:flex;gap:5px}
+#admNewExamForm .q-alt-search-row input{flex:1;min-width:0;padding:5px 7px;font-size:.75rem}
+#admNewExamForm .q-alt-pixabay-status{font-size:.7rem;color:var(--gris);margin:4px 0}
+#admNewExamForm .q-alt-pixabay-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:5px}
+#admNewExamForm .q-alt-sfx-results{display:grid;gap:4px}
+#admNewExamForm .q-alt-img-preview-row{display:flex;align-items:center;gap:6px}
+#admNewExamForm .q-audio-ayuda{font-size:.68rem;color:var(--gris)}
+#admNewExamForm .q-pregunta-audio-box summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--azul);padding:4px 0}
 #admReadersEditor #admReaderPanelToggle{width:100%;text-align:left}
 #admReaderPanelBody[hidden]{display:none!important}
 #admNewExamForm .q-alt-media-details[open] summary{margin-bottom:8px}
@@ -9766,25 +9784,26 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       <button type="button" class="btn btn-mini btn-rojo btn-remove-q" title="Eliminar pregunta">✕</button>
     </div>
     <div class="qblock-body">
-    <!-- 🆕 CONTEXTO: texto + imagen -->
-    <div class="q-context-section">
-      <label class="q-context-label">📎 Contexto / Lectura (opcional)</label>
-      <textarea class="q-contexto" placeholder="Escribe aquí el texto, lectura o instrucción que el alumno verá antes de la pregunta..." rows="3"></textarea>
-      <div class="q-context-img-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input type="file" class="q-contexto-img" accept="image/*">
-        <button type="button" class="btn btn-mini btn-talento q-pixabay-open">🔎 Buscar en Pixabay</button>
-        <button type="button" class="btn btn-mini btn-slate q-remove-img" style="display:none;">🗑️ Quitar imagen</button>
-      </div>
-      <div class="q-pixabay-panel" style="display:none;border:1px solid var(--borde);border-radius:10px;padding:10px;margin-top:8px;background:#f8fafc;">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="search" class="q-pixabay-query" placeholder="Ej. human heart, classroom, phonetics..." style="flex:1;min-width:180px;">
-          <button type="button" class="btn btn-mini btn-talento q-pixabay-search">Buscar</button>
+    <details class="q-context-details q-media-manual-only">
+      <summary>📎 Contexto / Lectura (opcional)</summary>
+      <div class="q-context-section" style="padding-top:8px;">
+        <textarea class="q-contexto" placeholder="Texto o lectura que acompaña la pregunta..." rows="3"></textarea>
+        <div class="q-context-img-row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+          <input type="file" class="q-contexto-img" accept="image/*">
+          <button type="button" class="btn btn-mini btn-talento q-pixabay-open">🔎 Pixabay</button>
+          <button type="button" class="btn btn-mini btn-slate q-remove-img" style="display:none;">Quitar imagen</button>
         </div>
-        <div class="q-pixabay-status" style="font-size:.8rem;color:var(--gris);margin:8px 0;"></div>
-        <div class="q-pixabay-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;"></div>
+        <div class="q-pixabay-panel" style="display:none;border:1px solid var(--borde);border-radius:8px;padding:7px;margin-top:6px;background:#f8fafc;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="search" class="q-pixabay-query" placeholder="Buscar imagen..." style="flex:1;min-width:130px;">
+            <button type="button" class="btn btn-mini btn-talento q-pixabay-search">Buscar</button>
+          </div>
+          <div class="q-pixabay-status" style="font-size:.75rem;color:var(--gris);margin:6px 0;"></div>
+          <div class="q-pixabay-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;"></div>
+        </div>
+        <div class="q-contexto-img-preview" style="display:none;"></div>
       </div>
-      <div class="q-contexto-img-preview" style="display:none;"></div>
-    </div>
+    </details>
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado" placeholder="Escribe el enunciado; puedes combinar texto y recursos."></div>
     <details class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
@@ -9853,30 +9872,33 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
           <audio class="q-audio-preview" controls style="max-width:100%;height:34px;"></audio>
           <button type="button" class="btn btn-mini btn-rojo q-quitar-audio" data-index="${idx}">Quitar audio</button>
         </div>
-        <details class="q-alt-media-details q-media-manual-only"><summary>＋ Medios de esta alternativa</summary><div style="display:grid;gap:7px;">
-          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-            <label style="font-size:.78rem;">Imagen:</label>
-            <input type="file" class="q-alt-img-file" data-index="${idx}" accept="image/*">
-            <button type="button" class="btn btn-mini btn-talento q-alt-pixabay-open" data-index="${idx}">🔎 Buscar imagen Pixabay</button>
+        <details class="q-alt-media-details q-media-manual-only">
+          <summary>＋ Medios</summary>
+          <div class="q-alt-media-tools">
+            <div class="q-alt-tool-row">
+              <span>Imagen</span>
+              <input type="file" class="q-alt-img-file" data-index="${idx}" accept="image/*">
+              <button type="button" class="btn btn-mini btn-talento q-alt-pixabay-open" data-index="${idx}">Pixabay</button>
+            </div>
+            <div class="q-alt-pixabay-panel" data-index="${idx}" style="display:none;">
+              <div class="q-alt-search-row"><input type="search" class="q-alt-pixabay-query" placeholder="Buscar imagen..."><button type="button" class="btn btn-mini btn-talento q-alt-pixabay-search" data-index="${idx}">Buscar</button></div>
+              <div class="q-alt-pixabay-status"></div>
+              <div class="q-alt-pixabay-results"></div>
+            </div>
+            <div class="q-alt-img-preview-row">
+              <img class="q-alt-img-preview" data-index="${idx}" alt="Imagen de alternativa" style="display:none;max-width:150px;max-height:85px;object-fit:contain;border-radius:6px;">
+              <button type="button" class="btn btn-mini btn-rojo q-alt-img-remove" data-index="${idx}" style="display:none;">Quitar</button>
+            </div>
+            <div class="q-alt-tool-row">
+              <span>Audio</span>
+              <input type="file" class="q-alt-audio-file" data-index="${idx}" accept="audio/*">
+              <input type="search" class="q-alt-sfx-query" data-index="${idx}" placeholder="Buscar sonido...">
+              <button type="button" class="btn btn-mini btn-talento q-alt-sfx-search" data-index="${idx}">Buscar</button>
+            </div>
+            <div class="q-alt-sfx-results" data-index="${idx}"></div>
+            <small class="q-audio-ayuda">${blob || div._audioUrlsAlternativas[idx] ? "Texto, imagen y audio combinables." : "El texto sigue disponible; puedes añadir imagen o audio."}</small>
           </div>
-          <div class="q-alt-pixabay-panel" data-index="${idx}" style="display:none;border:1px solid var(--borde);border-radius:8px;padding:8px;">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;"><input type="search" class="q-alt-pixabay-query" placeholder="Buscar imagen..." style="flex:1;min-width:130px;"><button type="button" class="btn btn-mini btn-talento q-alt-pixabay-search" data-index="${idx}">Buscar</button></div>
-            <div class="q-alt-pixabay-status" style="font-size:.75rem;margin:5px 0;"></div>
-            <div class="q-alt-pixabay-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:6px;"></div>
-          </div>
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <img class="q-alt-img-preview" data-index="${idx}" alt="Imagen de alternativa" style="display:none;max-width:180px;max-height:110px;object-fit:contain;border-radius:7px;">
-            <button type="button" class="btn btn-mini btn-rojo q-alt-img-remove" data-index="${idx}" style="display:none;">Quitar imagen</button>
-          </div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-            <label style="font-size:.78rem;">Audio:</label>
-            <input type="file" class="q-alt-audio-file" data-index="${idx}" accept="audio/*">
-            <input type="search" class="q-alt-sfx-query" data-index="${idx}" placeholder="Buscar sonido SFXMint..." style="flex:1;min-width:150px;">
-            <button type="button" class="btn btn-mini btn-talento q-alt-sfx-search" data-index="${idx}">Buscar sonido</button>
-          </div>
-          <div class="q-alt-sfx-results" data-index="${idx}" style="display:grid;gap:6px;"></div>
-          <small class="q-audio-ayuda" style="color:var(--gris);">${blob || div._audioUrlsAlternativas[idx] ? "Puedes combinar texto, imagen y audio." : "Puedes escribir la respuesta y añadir imagen o audio."}</small>
-        </div></details>
+        </details>
       </div>`;
     }).join("");
     selectorCorrecta.innerHTML = div._audioAlternativas.map((_, idx) => `<option value="${idx}">${letrasAlternativas(idx)}</option>`).join("");
