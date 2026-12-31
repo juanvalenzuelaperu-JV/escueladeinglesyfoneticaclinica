@@ -32611,6 +32611,16 @@ window.jvEnviarIntentoSeguro = async function ({ examId, attemptNumber }) {
   // El servidor ya registró la nota en app_state; cargarla antes de mostrar
   // el comprobante y volver a la lista de evaluaciones.
   state = await window.loadState();
+  if (data.attempt) {
+    const records = Array.isArray(window.jvExamAttemptRecords) ? window.jvExamAttemptRecords : [];
+    const existingIndex = records.findIndex(row =>
+      row.exam_id === data.attempt.exam_id &&
+      Number(row.attempt_number) === Number(data.attempt.attempt_number)
+    );
+    if (existingIndex >= 0) records[existingIndex] = data.attempt;
+    else records.push(data.attempt);
+    window.jvExamAttemptRecords = records;
+  }
   return data.attempt;
 };
 
