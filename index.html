@@ -7390,7 +7390,7 @@ cont.appendChild(destinoPreguntas);
       if (p.contexto) {
         contextoHTML += `<div class="contexto-texto">${esc(p.contexto).replace(/\n/g, "<br>")}</div>`;
       }
-      if (p.contextoImagen) {
+      if (p.contextoImagen && p.imagenPregunta) {
         contextoHTML += `<img src="${p.contextoImagen}" alt="Contexto" class="contexto-imagen" loading="lazy">`;
       }
       contextoHTML += `</div>`;
@@ -7398,10 +7398,11 @@ cont.appendChild(destinoPreguntas);
 
     div.innerHTML = `${contextoHTML}<p class="enunciado"><span class="num">${i + 1}</span>${esc(p.enunciado || "")}</p>`;
     let questionImageLayout = null;
-    if (p.imagenPregunta) {
+    const questionImageUrl = p.imagenPregunta || p.contextoImagen || null;
+    if (questionImageUrl) {
       questionImageLayout = document.createElement("div");
       questionImageLayout.className = "pregunta-con-imagen-layout";
-      const qImage=document.createElement("img");qImage.src=p.imagenPregunta;qImage.alt="Imagen de la pregunta";qImage.loading="lazy";qImage.className="pregunta-imagen-enunciado";
+      const qImage=document.createElement("img");qImage.src=questionImageUrl;qImage.alt="Imagen de la pregunta";qImage.loading="lazy";qImage.className="pregunta-imagen-enunciado";
       questionImageLayout.appendChild(qImage);
     }
     if (p.audioPregunta) {
