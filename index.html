@@ -2662,7 +2662,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <button class="dash-tab" data-admtab="disp_docentes">🗓️ Disponibilidad docente</button>
             <button class="dash-tab" data-admtab="estados_grupos">📁 Estados de grupos</button>
             <span class="tab-group-label">Evaluación</span>
-            <button class="dash-tab" data-admtab="examenes">📝 Exámenes</button>
+            <button class="dash-tab" data-admtab="examenes">📝 Creación de exámenes</button>
             <button class="dash-tab" data-admtab="historial_cursos">📚 Historial de cursos</button>
            <button class="dash-tab" data-admtab="historial_rc">📄 Historial de reportes de notas</button>
             <span class="tab-group-label">Cierre</span>
@@ -2865,8 +2865,9 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <div class="panel" id="adm-panel-examenes">
            <!-- 🆕 SUB-TABS: Manual vs Importar -->
 <div class="dash-tabs sub-tabs" style="margin-bottom:18px;">
-<button type="button" class="dash-tab activo" data-adm-exam-tab="manual">📝 Crear manualmente</button>
-<button type="button" class="dash-tab" data-adm-exam-tab="importar">📄 Importar documento</button>
+<button type="button" class="dash-tab activo" data-adm-exam-tab="manual">📝 Manual</button>
+<button type="button" class="dash-tab" data-adm-exam-tab="importar">📄 Documento</button>
+<button type="button" class="dash-tab" data-adm-exam-tab="biblioteca">📚 Biblioteca</button>
 </div>
 
 <!-- 🆕 VISTA 1: Manual (envolviendo tu formulario actual) -->
@@ -3320,7 +3321,15 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
 </div><!-- ✅ cierra admExamVistaImportar -->
 
-<h4 style="color:var(--slate);margin-bottom:14px;font-size:1rem;font-weight:800;">📝 Exámenes publicados</h4>
+<div id="admExamVistaBiblioteca" class="subpanel" style="display:none;">
+  <div class="dash-tabs sub-tabs" style="margin-bottom:16px;">
+    <button type="button" class="dash-tab activo" data-adm-library-tab="manuales">📘 Manuales</button>
+    <button type="button" class="dash-tab" data-adm-library-tab="automaticos">⚙️ Automáticos</button>
+  </div>
+  <div id="admExamLibraryManual" class="subpanel activo"></div>
+  <div id="admExamLibraryAutomatic" class="subpanel" style="display:none;"></div>
+</div>
+<h4 style="color:var(--slate);margin:18px 0 14px;font-size:1rem;font-weight:800;">📝 Exámenes publicados y asignados</h4>
             <div id="admExamsLista"></div>
           </div>
 
@@ -10703,7 +10712,7 @@ async function jvCollectAdminExamDraft() {
     coverInput.value = "";
   }
   return {
-    version: 1, tipoExamen: tipo, grupoIds,
+    version: 1, tipoExamen: tipo, origenCreacion: window.jvDocumentEditorActive ? (window.jvDocumentEditorOrigin || "documento") : "manual", grupoIds,
     eventValue: evento?.value || "",
     eventMeta: evento ? { grupoId:evento.dataset.grupoId||null,eventId:evento.dataset.eventId||null,eventNombre:evento.dataset.eventNombre||null,eventFecha:evento.dataset.eventFecha||null,examExistId:evento.dataset.examExistId||null,asgId:evento.dataset.asgId||null } : null,
     nombre: document.getElementById("admExamNombre")?.value || "",
@@ -11058,7 +11067,7 @@ if (tipoExamen === 'readers') {
         assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
         calendarEventId: evento?.eventId || null, fechaPublicacion: fechaPub,
         preguntas: JSON.parse(JSON.stringify(preguntasBase)), intentosPermitidos, descripcion, fechaFin,
-        tipoExamen, criterio: criterioAsignacion, readerCover: readerCoverUrl, readerText
+        tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual', readerCover: readerCoverUrl, readerText
       });
       state.examResults[examId] = {};
       creados = 1;
@@ -11121,8 +11130,7 @@ if (!esNuevaParaGrupos) {
         intentosPermitidos,
         descripcion,
         fechaFin,
-        tipoExamen,
-        criterio: criterioAsignacion,
+        tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual',
 readerCover: readerCoverUrl,
 readerText: readerText
       });
@@ -11150,8 +11158,7 @@ readerText: readerText
           intentosPermitidos,
           descripcion,
           fechaFin,
-          tipoExamen,
-          criterio: criterioAsignacion,
+          tipoExamen, criterio: criterioAsignacion, origenCreacion: 'manual',
 readerCover: readerCoverUrl,
 readerText: readerText
         });
@@ -24642,40 +24649,20 @@ document.querySelectorAll(
 <script>
  (function () {
   'use strict';
-
   function setupExamSubTabs() {
-    const tabs = document.querySelectorAll('[data-adm-exam-tab]');
-    if (!tabs.length) return;
-
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        const vista = tab.dataset.admExamTab;
-
-        // 1. Actualizar tabs
-        tabs.forEach(t => t.classList.remove('activo'));
-        tab.classList.add('activo');
-
-        // 2. Ocultar todas las vistas
-        const vistaManual = document.getElementById('admExamVistaManual');
-        const vistaImportar = document.getElementById('admExamVistaImportar');
-        if (vistaManual) vistaManual.style.display = 'none';
-        if (vistaImportar) vistaImportar.style.display = 'none';
-
-        // 3. Mostrar la vista elegida
-        if (vista === 'manual' && vistaManual) vistaManual.style.display = 'block';
-        if (vista === 'importar' && vistaImportar) vistaImportar.style.display = 'block';
-      });
-    });
+    const tabs=document.querySelectorAll('[data-adm-exam-tab]');
+    if(!tabs.length)return;
+    const views={manual:document.getElementById('admExamVistaManual'),importar:document.getElementById('admExamVistaImportar'),biblioteca:document.getElementById('admExamVistaBiblioteca')};
+    tabs.forEach(tab=>tab.addEventListener('click',()=>{
+      const selected=tab.dataset.admExamTab;
+      tabs.forEach(t=>t.classList.toggle('activo',t===tab));
+      Object.entries(views).forEach(([key,view])=>{if(view)view.style.display=key===selected?'block':'none';});
+      if(selected==='biblioteca')window.jvRenderExamLibrary?.();
+      if(selected==='manual')window.jvRestoreManualExamEditor?.();
+    }));
   }
-
-  // Inicializar cuando el DOM esté listo
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupExamSubTabs);
-  } else {
-    setupExamSubTabs();
-  }
-
-  console.log('✅ Sub-tabs de Exámenes (manual/importar) cargados.');
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupExamSubTabs);else setupExamSubTabs();
+  console.log('✅ Creación de exámenes: Manual, Documento y Biblioteca.');
 })();
  </script>
  <!-- ============================================================
@@ -24690,6 +24677,8 @@ document.querySelectorAll(
   let archivoActual = null;
   let textoExtraido = "";
   let preguntasGeneradas = [];
+  window.jvGetImportedQuestions=()=>JSON.parse(JSON.stringify(preguntasGeneradas||[]));
+  window.jvSetImportedQuestions=items=>{preguntasGeneradas=JSON.parse(JSON.stringify(items||[]));};
 
   // ─── Helpers de UI ───
   function $(id) { return document.getElementById(id); }
@@ -26026,6 +26015,7 @@ if (correcta === -1) {
 
       // 3. Mostrar preview
       mostrarPreviewPreguntas();
+      window.jvAddDocumentFullEditorButton?.();
       console.log(`✅ ${preguntasGeneradas.length} preguntas generadas.`);
 
     } catch (err) {
@@ -26116,6 +26106,13 @@ if (correcta === -1) {
 
   // ─── Publicar el examen (usa la misma lógica que el manual) ───
   async function publicarExamen() {
+    if(window.jvDocumentEditorActive&&typeof window.jvPrepareDocumentEditor==='function'){
+      window.jvPrepareDocumentEditor();
+      if(typeof jvCollectAdminExamDraft==='function'){
+        const editorData=await jvCollectAdminExamDraft();
+        preguntasGeneradas=editorData.preguntas||[];
+      }
+    }
     if (!preguntasGeneradas.length) {
       alert('⚠️ No hay preguntas para publicar.');
       return;
@@ -26224,7 +26221,7 @@ if (tipoExamen === 'readers') {
           id: examId, visibleParaAlumnos: false, nombre, grupoId: grupoPrincipal,
           grupoIds: [...cbsMarcados], assignmentId: assignmentIds[String(grupoPrincipal)], assignmentIds,
           fechaPublicacion: fechaEvento || fechaPub, preguntas: JSON.parse(JSON.stringify(preguntasFinales)),
-          intentosPermitidos: intentos, descripcion: 'Importado desde documento', fechaFin: null,
+          intentosPermitidos: intentos, descripcion: 'Importado desde documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento', fechaFin: null,
           tipoExamen, criterio, readerCover: tipoExamen === 'readers' ? readerCoverUrl : null,
           readerText: tipoExamen === 'readers' ? readerText : null, calendarEventId: calendarEventId || null
         });
@@ -26326,7 +26323,7 @@ if (tipoExamen === 'readers') {
           fechaPublicacion: fechaPub,
           preguntas: JSON.parse(JSON.stringify(preguntasFinales)),
           intentosPermitidos: intentos,
-          descripcion: 'Importado desde documento',
+          descripcion: 'Importado desde documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento', origenCreacion: window.jvDocumentEditorOrigin || 'documento',
           fechaFin: null,
           tipoExamen,
           criterio,
@@ -26395,6 +26392,205 @@ readerText: tipoExamen === 'readers' ? readerText : null,
   } else {
     init();
   }
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const TYPE_LABELS={readers:'Readers',final_exam:'Final Exam',online_workbook:'Online Workbook'};
+const $=id=>document.getElementById(id);
+const getState=()=>typeof state!=='undefined'?state:window.state;
+const allExams=()=>Array.isArray(getState()?.exams)?getState().exams:[];
+const examType=ex=>ex?.tipoExamen||ex?.criterio||'final_exam';
+const isAutomatic=ex=>ex?.origenCreacion==='documento'||ex?.origenCreacion==='automatico'||String(ex?.descripcion||'').toLowerCase().includes('importado desde documento');
+
+function addInnerTabs(view,prefix){
+ if(!view||view.dataset.innerTabsReady==='1')return;
+ const original=[...view.childNodes],bar=document.createElement('div');bar.className='dash-tabs sub-tabs';bar.style.marginBottom='16px';
+ const library=document.createElement('div');library.id=prefix+'LibraryPanel';library.className='subpanel';
+ const create=document.createElement('div');create.id=prefix==='admManual'?'admManualCreatePanel':prefix+'CreatePanel';create.className='subpanel';create.style.display='none';
+ original.forEach(node=>create.appendChild(node));
+ const libTab=document.createElement('button');libTab.type='button';libTab.className='dash-tab activo';libTab.textContent='📚 Trabajar desde biblioteca';libTab.dataset.innerMode='library';
+ const newTab=document.createElement('button');newTab.type='button';newTab.className='dash-tab';newTab.textContent='➕ Crear nuevo examen';newTab.dataset.innerMode='create';
+ bar.append(libTab,newTab);view.replaceChildren(bar,library,create);view.dataset.innerTabsReady='1';
+ library.innerHTML='<p style="color:var(--gris);font-size:.9rem;margin-bottom:12px;">Selecciona un examen manual disponible para trabajar con una copia independiente. El original no se modifica.</p><div class="exam-library-chooser"></div>';
+ libTab.addEventListener('click',()=>{libTab.classList.add('activo');newTab.classList.remove('activo');library.style.display='block';create.style.display='none';window.jvRenderExamLibraryChoosers?.();});
+ newTab.addEventListener('click',()=>{newTab.classList.add('activo');libTab.classList.remove('activo');create.style.display='block';library.style.display='none';});
+ libTab.click();
+}
+function restoreManualExamEditor(){
+ const section=$('admExamQuestionSection'),draft=$('admExamDraftControls'),finish=$('admExamFinishedPanel'),form=$('admNewExamForm');
+ if(section&&draft&&form&&section.parentElement!==form){
+  const submitWrap=form.querySelector('button[type="submit"]')?.closest('.campo');
+  form.insertBefore(draft,submitWrap||null);form.insertBefore(section,submitWrap||null);
+ }
+ const manualCreate=$('admManualCreatePanel');if(finish&&manualCreate&&finish.parentElement!==manualCreate)manualCreate.appendChild(finish);
+ window.jvDocumentEditorActive=false;
+}
+function renderBankList(target,automatic){
+ if(!target)return;target.replaceChildren();
+ const exams=allExams().filter(ex=>isAutomatic(ex)===automatic);
+ if(!exams.length){const empty=document.createElement('div');empty.className='empty-state';empty.style.padding='22px';empty.textContent=automatic?'Todavía no hay exámenes automáticos en la biblioteca.':'Todavía no hay exámenes manuales en la biblioteca.';target.appendChild(empty);return;}
+ ['readers','final_exam','online_workbook'].forEach(type=>{
+  const items=exams.filter(ex=>examType(ex)===type).sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||'')));if(!items.length)return;
+  const section=document.createElement('section');section.style.marginBottom='18px';
+  const h=document.createElement('h4');h.textContent=TYPE_LABELS[type];h.style.cssText='margin:0 0 10px;color:var(--slate);font-size:.95rem;font-weight:800;';section.appendChild(h);
+  items.forEach(ex=>{
+   const card=document.createElement('div');card.className='exam-link-card';card.style.cssText='align-items:center;margin-bottom:8px;';
+   const info=document.createElement('div');info.className='exam-link-info';
+   const title=document.createElement('h4');title.textContent=ex.nombre||'Examen sin título';
+   const groupIds=ex.grupoIds||[ex.grupoId],groups=groupIds.filter(Boolean).map(id=>(getState()?.groups||[]).find(g=>String(g.id)===String(id))?.nombre).filter(Boolean);
+   const meta=document.createElement('small');meta.textContent=(automatic?'Automático':'Manual')+' · '+(ex.fechaPublicacion||'Sin fecha')+' · '+(ex.preguntas?.length||0)+' preguntas'+(groups.length?' · '+groups.join(', '):'');
+   info.append(title,meta);const btn=document.createElement('button');btn.type='button';btn.className='btn btn-mini btn-azul';btn.textContent='Revisar';btn.addEventListener('click',()=>reviewExam(ex));card.append(info,btn);section.appendChild(card);
+  });target.appendChild(section);
+ });
+}
+function reviewExam(ex){
+ $('jvExamReviewModal')?.remove();
+ const overlay=document.createElement('div');overlay.id='jvExamReviewModal';overlay.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:18px;';
+ const panel=document.createElement('div');panel.style.cssText='background:#fff;color:#1e293b;border-radius:16px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:22px;';
+ const head=document.createElement('div');head.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;';
+ const title=document.createElement('h3');title.textContent=ex.nombre||'Examen';const close=document.createElement('button');close.type='button';close.className='btn btn-mini btn-slate';close.textContent='Cerrar';close.onclick=()=>overlay.remove();head.append(title,close);panel.appendChild(head);
+ const meta=document.createElement('p');meta.textContent=(TYPE_LABELS[examType(ex)]||examType(ex))+' · '+(isAutomatic(ex)?'Automático':'Manual')+' · '+(ex.preguntas?.length||0)+' preguntas';panel.appendChild(meta);
+ (ex.preguntas||[]).forEach((q,i)=>{
+  const card=document.createElement('section');card.style.cssText='border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:10px 0;';
+  const stem=document.createElement('strong');stem.textContent='Pregunta '+(i+1)+': '+(q.enunciado||'');card.appendChild(stem);
+  if(q.contexto){const p=document.createElement('p');p.textContent=q.contexto;card.appendChild(p);}
+  if(q.imagenPregunta){const img=document.createElement('img');img.src=q.imagenPregunta;img.alt='Imagen de pregunta';img.style.cssText='display:block;max-width:220px;max-height:140px;object-fit:contain;';card.appendChild(img);}
+  if(q.audioPregunta){const a=document.createElement('audio');a.controls=true;a.src=q.audioPregunta;a.style.width='100%';card.appendChild(a);}
+  const ol=document.createElement('ol');ol.type='A';(q.opciones||[]).forEach((op,j)=>{const li=document.createElement('li');li.textContent=(op||'')+(j===Number(q.correcta||0)?' ✓':'');if(q.opcionesImagenes?.[j]){const img=document.createElement('img');img.src=q.opcionesImagenes[j];img.alt='Imagen de alternativa';img.style.cssText='display:block;max-width:140px;max-height:90px;';li.appendChild(img);}if(q.opcionesAudio?.[j]){const a=document.createElement('audio');a.controls=true;a.src=q.opcionesAudio[j];a.style.width='100%';li.appendChild(a);}ol.appendChild(li);});card.appendChild(ol);panel.appendChild(card);
+ });overlay.appendChild(panel);overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};document.body.appendChild(overlay);
+}
+function renderChooser(id,mode){
+ const box=$(id)?.querySelector('.exam-library-chooser');if(!box)return;box.replaceChildren();
+ const exams=allExams().filter(ex=>!isAutomatic(ex));
+ ['readers','final_exam','online_workbook'].forEach(type=>{
+  const group=exams.filter(ex=>examType(ex)===type).sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||'')));
+  const sec=document.createElement('section');sec.style.cssText='margin:14px 0;';
+  const h=document.createElement('h4');h.textContent=TYPE_LABELS[type];h.style.cssText='margin:0 0 8px;color:var(--slate);';
+  const select=document.createElement('select');select.style.cssText='width:100%;padding:10px;border:1px solid var(--borde);border-radius:8px;';
+  const first=document.createElement('option');first.value='';first.textContent=group.length?'Selecciona un examen manual…':'No hay exámenes manuales disponibles';select.appendChild(first);
+  group.forEach(ex=>{const o=document.createElement('option');o.value=String(ex.id);o.textContent=ex.nombre||'Examen sin título';select.appendChild(o);});
+  const use=document.createElement('button');use.type='button';use.className='btn btn-mini btn-talento';use.style.marginTop='8px';use.textContent='Trabajar con este examen';use.disabled=!group.length;
+  use.onclick=()=>{const ex=group.find(x=>String(x.id)===select.value);if(!ex){alert('Selecciona primero un examen.');return;}if(mode==='manual')loadIntoManual(ex);else window.jvOpenDocumentEditorFromQuestions?.(ex);};
+  sec.append(h,select,use);box.appendChild(sec);
+ });
+ if(!exams.length)box.innerHTML='<div class="empty-state" style="padding:20px;">No hay exámenes manuales disponibles todavía.</div>';
+}
+function loadIntoManual(ex){
+ document.querySelectorAll('[data-adm-exam-tab]').forEach(t=>t.classList.toggle('activo',t.dataset.admExamTab==='manual'));
+ ['admExamVistaManual','admExamVistaImportar','admExamVistaBiblioteca'].forEach(id=>{const el=$(id);if(el)el.style.display=id==='admExamVistaManual'?'block':'none';});
+ $('admManualCreatePanel')?.querySelector('[data-inner-mode="create"]')?.click();restoreManualExamEditor();
+ const type=examType(ex);document.querySelectorAll('input[name="admExamTipo"]').forEach(r=>r.checked=r.value===type);
+ const name=$('admExamNombre');if(name){name.removeAttribute('readonly');name.value=(ex.nombre||'')+' · Nueva versión';}
+ const desc=$('admExamDesc');if(desc)desc.value=ex.descripcion||'';
+ const attempts=$('admExamIntentos');if(attempts)attempts.value=String(ex.intentosPermitidos||1);
+ $('admExamGroupsCheckboxes')?.querySelectorAll('input[type="checkbox"]').forEach(cb=>cb.checked=false);
+ const cont=$('admExamPreguntas');if(!cont)return;cont.replaceChildren();
+ (ex.preguntas||[]).forEach(q=>{
+  addAdminExamQuestion();const block=cont.querySelector('.qblock:last-child');if(!block)return;
+  const n=Math.max(2,(q.opciones||[]).length||4);
+  while(block._audioAlternativas.length>n)block.querySelector('.q-quitar-alternativa:last-of-type')?.click();
+  while(block._audioAlternativas.length<n)block.querySelector('.q-agregar-alternativa')?.click();
+  block._textoAlternativas=(q.opciones||Array(n).fill('')).slice();block._audioAlternativas=Array(n).fill(null);
+  block._audioUrlsAlternativas=(q.opcionesAudio||[]).slice(0,n);while(block._audioUrlsAlternativas.length<n)block._audioUrlsAlternativas.push(null);
+  block._imagenFilesAlternativas=Array(n).fill(null);block._imagenUrlsAlternativas=(q.opcionesImagenes||[]).slice(0,n);while(block._imagenUrlsAlternativas.length<n)block._imagenUrlsAlternativas.push(null);
+  block._renderAlternativas?.();block.querySelector('.q-enunciado').value=q.enunciado||'';block.querySelector('.q-contexto').value=q.contexto||'';
+  block.querySelector('.q-correcta').value=String(Math.min(Number(q.correcta||0),n-1));block._imagenPreguntaUrl=q.imagenPregunta||null;block._audioPreguntaUrl=q.audioPregunta||null;
+  const img=block.querySelector('.q-pregunta-img-preview');if(img&&q.imagenPregunta){img.src=q.imagenPregunta;img.style.display='block';}
+  const aud=block.querySelector('.q-pregunta-audio-preview');if(aud&&q.audioPregunta){aud.src=q.audioPregunta;aud.style.display='block';}
+  block._renderAlternativas?.();
+ });
+ window.jvAdminCurrentExamDraftId=null;window.jvUpdateDraftControls?.();
+}
+function init(){
+ addInnerTabs($('admExamVistaManual'),'admManual');addInnerTabs($('admExamVistaImportar'),'admDocument');
+ const bank=$('admExamVistaBiblioteca');
+ bank?.querySelectorAll('[data-adm-library-tab]').forEach(tab=>tab.addEventListener('click',()=>{
+  bank.querySelectorAll('[data-adm-library-tab]').forEach(t=>t.classList.toggle('activo',t===tab));
+  const manual=tab.dataset.admLibraryTab==='manuales';$('admExamLibraryManual').style.display=manual?'block':'none';$('admExamLibraryAutomatic').style.display=manual?'none':'block';window.jvRenderExamLibrary?.();
+ }));
+ window.jvRestoreManualExamEditor=restoreManualExamEditor;
+ window.jvRenderExamLibrary=()=>{renderBankList($('admExamLibraryManual'),false);renderBankList($('admExamLibraryAutomatic'),true);};
+ window.jvRenderExamLibraryChoosers=()=>{renderChooser('admManualLibraryPanel','manual');renderChooser('admDocumentLibraryPanel','document');};
+ window.addEventListener('portal:state-ready',()=>{window.jvRenderExamLibrary?.();window.jvRenderExamLibraryChoosers?.();});
+ document.querySelectorAll('#tal-panel-admin [data-admtab="examenes"]').forEach(tab=>tab.addEventListener('click',()=>setTimeout(()=>{window.jvRenderExamLibrary?.();window.jvRenderExamLibraryChoosers?.();},120)));
+ window.jvRenderExamLibrary();window.jvRenderExamLibraryChoosers();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+<script>
+(function(){
+'use strict';
+window.jvDocumentEditorActive=false;window.jvDocumentEditorOrigin='documento';
+function syncDocMetadata(){
+ const type=document.querySelector('input[name="docTipoExamen"]:checked')?.value||'final_exam';
+ document.querySelectorAll('input[name="admExamTipo"]').forEach(r=>r.checked=r.value===type);
+ if(typeof refreshAdminExamGroups==='function')refreshAdminExamGroups();
+ const selected=new Set([...document.querySelectorAll('.doc-grupo-cb:checked')].map(cb=>String(cb.value)));
+ document.querySelectorAll('#admExamGroupsCheckboxes input[type="checkbox"]').forEach(cb=>cb.checked=selected.has(String(cb.value)));
+ if(typeof refreshExamEventsDropdown==='function')refreshExamEventsDropdown();
+ const name=document.getElementById('admExamNombre');if(name){name.removeAttribute('readonly');name.value=document.getElementById('docNombreExamen')?.value||'Examen importado';}
+ const attempts=document.getElementById('admExamIntentos');if(attempts)attempts.value=document.getElementById('docIntentos')?.value||'1';
+ const desc=document.getElementById('admExamDesc');if(desc)desc.value='Importado desde documento';
+ const readerText=document.getElementById('admReaderText');if(readerText)readerText.value=document.getElementById('docReaderText')?.value||'';
+ const source=document.getElementById('docReaderCover'),target=document.getElementById('admReaderCover');
+ if(source?.files?.[0]&&target){try{const dt=new DataTransfer();dt.items.add(source.files[0]);target.files=dt.files;}catch(e){}}
+ const panel=document.getElementById('admReadersEditor');if(panel)panel.style.display=type==='readers'?'block':'none';
+}
+function mountEditor(){
+ const section=document.getElementById('admExamQuestionSection'),draft=document.getElementById('admExamDraftControls'),finish=document.getElementById('admExamFinishedPanel'),mount=document.getElementById('docFullEditorMount');
+ if(!section||!mount)return;syncDocMetadata();
+ if(draft)mount.appendChild(draft);mount.appendChild(section);if(finish)mount.appendChild(finish);
+ window.jvDocumentEditorActive=true;const help=document.getElementById('docFullEditorHelp');if(help)help.style.display='block';
+ const list=document.getElementById('docPreviewLista');if(list)list.style.display='none';window.jvUpdateDraftControls?.();
+}
+function buildEditor(questions){
+ const cont=document.getElementById('admExamPreguntas');if(!cont||typeof addAdminExamQuestion!=='function')return;
+ const preview=document.getElementById('docPreviewPreguntas');if(preview)preview.style.display='block';
+ if(!document.getElementById('docFullEditorMount')){
+  const mount=document.createElement('div');mount.id='docFullEditorMount';mount.style.marginTop='14px';
+  const help=document.createElement('p');help.id='docFullEditorHelp';help.style.cssText='display:none;color:var(--gris);font-size:.84rem;margin:8px 0 12px;';help.textContent='Documento importado. Puedes editar preguntas, alternativas, imágenes y audios con las herramientas del editor manual. El archivo original se conserva como referencia.';
+  const list=document.getElementById('docPreviewLista');if(list?.parentElement){list.parentElement.insertBefore(help,list);list.parentElement.insertBefore(mount,list);}else preview?.append(help,mount);
+ }
+ mountEditor();cont.replaceChildren();
+ (questions||[]).forEach(q=>{
+  addAdminExamQuestion();const block=cont.querySelector('.qblock:last-child');if(!block)return;
+  const n=Math.max(2,(q.opciones||[]).length||4);
+  while(block._audioAlternativas.length>n)block.querySelector('.q-quitar-alternativa:last-of-type')?.click();
+  while(block._audioAlternativas.length<n)block.querySelector('.q-agregar-alternativa')?.click();
+  block._textoAlternativas=(q.opciones||Array(n).fill('')).slice();block._audioAlternativas=Array(n).fill(null);
+  block._audioUrlsAlternativas=(q.opcionesAudio||[]).slice(0,n);while(block._audioUrlsAlternativas.length<n)block._audioUrlsAlternativas.push(null);
+  block._imagenFilesAlternativas=Array(n).fill(null);block._imagenUrlsAlternativas=(q.opcionesImagenes||[]).slice(0,n);while(block._imagenUrlsAlternativas.length<n)block._imagenUrlsAlternativas.push(null);
+  block._renderAlternativas?.();block.querySelector('.q-enunciado').value=q.enunciado||'';block.querySelector('.q-contexto').value=q.contexto||'';
+  block.querySelector('.q-correcta').value=String(Math.min(Number(q.correcta||0),n-1));block._imagenPreguntaUrl=q.imagenPregunta||null;block._audioPreguntaUrl=q.audioPregunta||null;
+  if(q.imagenPregunta){const img=block.querySelector('.q-pregunta-img-preview');if(img){img.src=q.imagenPregunta;img.style.display='block';}}
+  if(q.audioPregunta){const aud=block.querySelector('.q-pregunta-audio-preview');if(aud){aud.src=q.audioPregunta;aud.style.display='block';}}
+  if(q.contextoImagen){const pv=block.querySelector('.q-contexto-img-preview');if(pv){pv.dataset.importedImageUrl=q.contextoImagen;const img=document.createElement('img');img.src=q.contextoImagen;img.alt='Imagen de contexto';img.style.cssText='max-width:180px;max-height:120px;object-fit:contain;';pv.replaceChildren(img);pv.style.display='block';}}
+  block._renderAlternativas?.();
+ });
+ window.jvUpdateDraftControls?.();window.jvDocumentEditorActive=true;
+}
+window.jvBuildDocumentFullEditor=buildEditor;window.jvPrepareDocumentEditor=syncDocMetadata;
+window.jvAddDocumentFullEditorButton=function(){
+ const header=document.querySelector('#docPreviewPreguntas > div:first-child');if(!header||document.getElementById('docOpenFullEditor'))return;
+ const btn=document.createElement('button');btn.id='docOpenFullEditor';btn.type='button';btn.className='btn btn-mini btn-talento';btn.textContent='✏️ Abrir editor completo';
+ btn.onclick=()=>{window.jvDocumentEditorOrigin='documento';buildEditor(window.jvGetImportedQuestions?.()||[]);};header.appendChild(btn);
+};
+window.jvOpenDocumentEditorFromQuestions=function(ex){
+ if(!ex)return;document.querySelectorAll('[data-adm-exam-tab]').forEach(t=>t.classList.toggle('activo',t.dataset.admExamTab==='importar'));
+ ['admExamVistaManual','admExamVistaImportar','admExamVistaBiblioteca'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=id==='admExamVistaImportar'?'block':'none';});
+ document.getElementById('admDocumentCreatePanel')?.querySelector('[data-inner-mode="create"]')?.click();
+ const type=document.querySelector('input[name="docTipoExamen"][value="'+(ex.tipoExamen||'final_exam')+'"]');if(type)type.checked=true;
+ const name=document.getElementById('docNombreExamen');if(name)name.value=(ex.nombre||'')+' · Nueva versión';
+ const attempts=document.getElementById('docIntentos');if(attempts)attempts.value=String(ex.intentosPermitidos||1);
+ document.querySelectorAll('.doc-grupo-cb').forEach(cb=>cb.checked=false);
+ window.jvDocumentEditorOrigin='manual';window.jvSetImportedQuestions?.(ex.preguntas||[]);
+ buildEditor(JSON.parse(JSON.stringify(ex.preguntas||[])));
+};
+document.querySelectorAll('input[name="docTipoExamen"]').forEach(el=>el.addEventListener('change',()=>{if(window.jvDocumentEditorActive)syncDocMetadata();}));
+document.addEventListener('change',ev=>{if(ev.target?.classList?.contains('doc-grupo-cb')&&window.jvDocumentEditorActive)syncDocMetadata();});
 })();
 </script>
  <!-- ============================================================
