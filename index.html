@@ -10121,7 +10121,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
         const data=await response.json();
         const rawSounds=Array.isArray(data)?data:(data.results || data.sounds || data.candidates || data.matches || []);
       const sounds=Array.isArray(rawSounds)?rawSounds:Object.values(rawSounds || {});
-        results.replaceChildren();
+        results.replaceChildren();results.style.display="";
         if(!sounds.length){results.textContent="No se encontraron sonidos.";return;}
         sounds.slice(0,5).forEach(sound=>{
           const url=sound.mp3_url || sound.preview_url || sound.url;
@@ -10130,7 +10130,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
           const title=document.createElement("span"); title.textContent=sound.title || sound.slug || "Sonido SFXMint"; title.style.cssText="flex:1;font-size:.8rem;";
           const player=document.createElement("audio"); player.controls=true; player.preload="none"; player.src=url; player.style.cssText="max-width:180px;height:32px;";
           const choose=document.createElement("button"); choose.type="button"; choose.className="btn btn-mini btn-talento"; choose.textContent="Usar sonido";
-          choose.addEventListener("click",()=>{div._audioAlternativas[idx]=null;div._audioUrlsAlternativas[idx]=url;const old=row.querySelector(".q-audio-preview");old.src=url;old.style.display="";row.querySelector(".q-audio-preview-wrap").style.display="flex";});
+          choose.addEventListener("click",()=>{div._audioAlternativas[idx]=null;div._audioUrlsAlternativas[idx]=url;const old=row.querySelector(".q-audio-preview");old.src=url;old.style.display="";row.querySelector(".q-audio-preview-wrap").style.display="flex";results.replaceChildren();results.style.display="none";});
           item.append(title,player,choose);results.appendChild(item);
         });
       } catch(err){results.textContent=err.message || "Error al buscar sonidos.";}
@@ -10205,14 +10205,14 @@ const addAdminExamQuestion = (afterQuestion = null) => {
       if(response.status===429)throw new Error("SFXMint alcanzó el límite diario de búsquedas de esta red.");
       if(!response.ok)throw new Error("No se pudo buscar en SFXMint.");
       const data=await response.json(),rawSounds=Array.isArray(data)?data:(data.results||data.sounds||data.candidates||data.matches||[]),sounds=Array.isArray(rawSounds)?rawSounds:Object.values(rawSounds||{});
-      qSfxResults.replaceChildren();if(!sounds.length){qSfxResults.textContent="No se encontraron sonidos.";return;}
+      qSfxResults.replaceChildren();qSfxResults.style.display="";if(!sounds.length){qSfxResults.textContent="No se encontraron sonidos.";return;}
       sounds.slice(0,5).forEach(sound=>{
         const url=sound.mp3_url||sound.preview_url||sound.url;if(!url)return;
         const item=document.createElement("div");item.style.cssText="border:1px solid var(--borde);border-radius:8px;padding:7px;display:grid;gap:6px;";
         const title=document.createElement("strong");title.textContent=sound.title||sound.slug||"Sonido SFXMint";title.style.fontSize=".8rem";
         const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=url;player.style.width="100%";
         const choose=document.createElement("button");choose.type="button";choose.className="btn btn-mini btn-talento";choose.textContent="Usar sonido";
-        choose.addEventListener("click",()=>{div._audioPreguntaBlob=null;div._audioPreguntaUrl=url;qAudioPreview.src=url;qAudioPreview.style.display="block";qAudioRemove.style.display="inline-block";});
+        choose.addEventListener("click",()=>{div._audioPreguntaBlob=null;div._audioPreguntaUrl=url;qAudioPreview.src=url;qAudioPreview.style.display="block";qAudioRemove.style.display="inline-block";qSfxResults.replaceChildren();qSfxResults.style.display="none";});
         item.append(title,player,choose);qSfxResults.appendChild(item);
       });
     }catch(err){qSfxResults.textContent=err.message||"Error al buscar sonidos.";}
