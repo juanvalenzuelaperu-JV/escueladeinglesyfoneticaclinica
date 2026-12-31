@@ -73,12 +73,6 @@
         localStorage.setItem(`jv_draft_${currentStudentCode}_${examId}`, JSON.stringify(draft));
       } catch (_) {}
 
-      const notify = document.createElement("div");
-      notify.id = "jvLiveExamUpdateNotice";
-      notify.textContent = "🔄 Coordinación actualizó el examen. Las preguntas ya están actualizadas.";
-      notify.style.cssText = "margin:0 0 10px;padding:8px 11px;border:1px solid #93c5fd;border-radius:9px;background:#eff6ff;color:#1e40af;font-size:.78rem;font-weight:650;";
-      document.getElementById("runnerPreguntasA")?.prepend(notify);
-
       if (typeof window.iniciarExamen === "function") {
         window.iniciarExamen(examId);
         // El editor de examen vuelve a dibujar las preguntas; recuperar solo
@@ -93,6 +87,11 @@
           nextButton.click();
         }
         document.getElementById("runnerPreguntasA")?.dispatchEvent(new Event("change", { bubbles: true }));
+        const notify = document.createElement("div");
+        notify.id = "jvLiveExamUpdateNotice";
+        notify.textContent = "🔄 Coordinación actualizó el examen. Las preguntas ya están actualizadas.";
+        notify.style.cssText = "margin:0 0 10px;padding:8px 11px;border:1px solid #93c5fd;border-radius:9px;background:#eff6ff;color:#1e40af;font-size:.78rem;font-weight:650;";
+        document.getElementById("runnerPreguntasA")?.prepend(notify);
       }
       console.info("Examen actualizado en vivo:", examId, nextVersion);
     } catch (error) {
@@ -101,6 +100,8 @@
       checking = false;
     }
   }
+
+  window.jvRefreshExamLiveNow = refreshIfChanged;
 
   function schedule() {
     clearTimeout(timer);
