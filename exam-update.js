@@ -189,8 +189,6 @@
     setHidden(byId("admExamEventWrap"), true);
     setHidden(byId("admExamIntentos")?.closest(".campo"), true);
     setHidden(radio?.closest(".campo"), true);
-    const draft = byId("admExamDraftControls");
-    if (draft) draft.style.display = "none";
     const submit = form.querySelector('button[type="submit"]');
     if (submit) submit.textContent = "Actualizar publicación";
     const heading = form.closest(".admin-form")?.querySelector("h4");
@@ -201,6 +199,8 @@
     byId("admExamFinishedPanel") && (byId("admExamFinishedPanel").hidden = true);
     window.jvAdminExamCreationFinished = false;
     window.jvUpdateDraftControls?.();
+    const draftControls = byId("admExamDraftControls");
+    if (draftControls) draftControls.style.display = "none";
     byId("admExamQuestionSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
