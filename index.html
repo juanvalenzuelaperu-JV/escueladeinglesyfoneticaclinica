@@ -4815,7 +4815,6 @@ loadState = async function (...args) {
 window.loadState = loadState;
 
 
-async 
 function jvJsonComparable(value) {
   try { return JSON.stringify(value === undefined ? null : value); }
   catch (_) { return String(value); }
@@ -4915,7 +4914,7 @@ function jvAplicarNavegacionAlumno(data) {
   }
 }
 
-function saveStateRaw(s) {
+async function saveStateRaw(s) {
   if (!s || typeof s !== 'object') {
     console.error("❌ saveStateRaw: estado inválido, no se guarda.");
     return false;
