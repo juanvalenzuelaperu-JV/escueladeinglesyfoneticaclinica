@@ -1767,6 +1767,8 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 #admNewExamForm .q-alternativa-manual{padding:8px!important;margin:6px 0!important}
 #admNewExamForm .q-alt-media-details{margin:7px 0 0 34px;border-top:1px solid var(--borde);padding-top:6px}
 #admNewExamForm .q-alt-media-details summary,#admNewExamForm .q-pregunta-audio-box summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--azul);padding:4px 0}
+#admReadersEditor #admReaderPanelToggle{width:100%;text-align:left}
+#admReaderPanelBody[hidden]{display:none!important}
 #admNewExamForm .q-alt-media-details[open] summary{margin-bottom:8px}
 #admExamDraftControls{grid-column:1/-1;border:1px solid var(--borde);border-radius:12px;padding:12px;background:#f8fafc}
 #admExamDraftList{display:grid;gap:7px;margin-top:9px}
@@ -2910,10 +2912,8 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 
   <div style="background:#ecfeff;border:1px solid #a5f3fc;border-radius:12px;padding:18px;margin:12px 0;">
 
-    <h4 style="color:#0e7490;margin-bottom:14px;">
-      📗 Contenido del Reader
-    </h4>
-
+    <button type="button" id="admReaderPanelToggle" class="btn btn-mini btn-talento" style="margin-bottom:12px;">📗 Contenido del Reader · Mostrar</button>
+    <div id="admReaderPanelBody" hidden>
     <!-- PORTADA -->
     <div style="margin-bottom:20px;">
       <label style="font-weight:700;display:block;margin-bottom:8px;">
@@ -2983,6 +2983,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         </div>
       </div>
 
+    </div>
     </div>
 
   </div>
@@ -9782,8 +9783,8 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
     </div>
 
     <div class="campo"><label>Enunciado de la pregunta</label><input type="text" class="q-enunciado" placeholder="Escribe el enunciado; puedes combinar texto y recursos."></div>
-    <div class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
-      <strong>🔊 Audio de la pregunta (opcional)</strong>
+    <details class="q-pregunta-audio-box q-media-manual-only" style="border:1px solid var(--borde);border-radius:10px;padding:10px;margin:8px 0 12px;background:#f8fafc;">
+      <summary>🔊 Audio de la pregunta (opcional)</summary>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0;">
         <input type="file" class="q-pregunta-audio-file" accept="audio/*">
         <button type="button" class="btn btn-mini btn-slate q-pregunta-audio-record">🎙 Grabar</button>
@@ -9796,7 +9797,7 @@ document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => {
       <div class="q-pregunta-sfx-results" style="display:grid;gap:7px;margin-top:8px;"></div>
       <audio class="q-pregunta-audio-preview" controls style="display:none;width:100%;margin-top:8px;"></audio>
       <button type="button" class="btn btn-mini btn-rojo q-pregunta-audio-remove" style="display:none;margin-top:6px;">Quitar audio</button>
-    </div>
+    </details>
     <div class="q-opciones-manual"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px;">
       <button type="button" class="btn btn-mini btn-talento q-agregar-alternativa">＋ Agregar alternativa</button>
@@ -10401,6 +10402,7 @@ async function jvCollectAdminExamDraft() {
       b._audioPreguntaBlob = null; b._audioPreguntaUrl = audioPregunta;
       const player = b.querySelector(".q-pregunta-audio-preview"); if (player) { player.src = audioPregunta; player.style.display = "block"; }
     }
+    b._textoAlternativas = opciones.slice();
     b._renderAlternativas?.();
     preguntas.push({
       enunciado: b.querySelector(".q-enunciado")?.value || "",
@@ -10517,6 +10519,9 @@ async function jvLoadAdminExamDraft(id) {
       if (d.readerCover) { const img = document.createElement("img"); img.src = d.readerCover; img.alt = "Portada del Reader"; img.style.cssText = "display:block;max-width:180px;max-height:240px;object-fit:contain;border-radius:8px;"; coverPreview.appendChild(img); }
     }
     const readersPanel = document.getElementById("admReadersEditor"); if (readersPanel) readersPanel.style.display = d.tipoExamen === "readers" ? "block" : "none";
+    const readerBody = document.getElementById("admReaderPanelBody"), readerToggle = document.getElementById("admReaderPanelToggle");
+    if (readerBody) readerBody.hidden = d.tipoExamen !== "readers";
+    if (readerToggle) readerToggle.textContent = d.tipoExamen === "readers" ? "📗 Contenido del Reader · Ocultar" : "📗 Contenido del Reader · Mostrar";
     for (const q of (d.preguntas || [])) {
       document.getElementById("admBtnAddPregunta").click();
       const block = document.querySelector("#admExamPreguntas .qblock:last-child");
@@ -10549,6 +10554,14 @@ async function jvLoadAdminExamDraft(id) {
     window.scrollTo({ top: document.getElementById("admNewExamForm").getBoundingClientRect().top + window.scrollY - 80, behavior: "smooth" });
   } catch (error) { console.error("Error recuperando borrador:", error); alert("No se pudo recuperar el borrador: " + (error.message || "Error desconocido.")); }
 }
+document.getElementById("admReaderPanelToggle")?.addEventListener("click", () => {
+  const body = document.getElementById("admReaderPanelBody");
+  if (!body) return;
+  body.hidden = !body.hidden;
+  const btn = document.getElementById("admReaderPanelToggle");
+  if (btn) btn.textContent = body.hidden ? "📗 Contenido del Reader · Mostrar" : "📗 Contenido del Reader · Ocultar";
+});
+document.getElementById("admExamPreguntas")?.addEventListener("click", () => setTimeout(jvUpdateDraftControls, 0));
 document.getElementById("admBtnSaveExamDraft")?.addEventListener("click", jvSaveAdminExamDraft);
 document.getElementById("admBtnShowExamDrafts")?.addEventListener("click", () => jvListAdminExamDrafts(true));
 document.getElementById("admBtnAddPregunta")?.addEventListener("click", () => setTimeout(jvUpdateDraftControls, 0));
@@ -10867,6 +10880,17 @@ readerText: readerText
     if (radioReset) radioReset.checked = true;
 
     saveState();
+    if (window.jvAdminCurrentExamDraftId) {
+      const publishedDraftId = window.jvAdminCurrentExamDraftId;
+      const officialSaveConfirmed = await window.saveStateRaw(state);
+      if (officialSaveConfirmed === true) {
+        const { error: draftDeleteError } = await window.supabaseAdmin
+          .from("admin_exam_drafts").delete().eq("id", publishedDraftId);
+        if (draftDeleteError) console.warn("El examen se publicó, pero el borrador no pudo eliminarse:", draftDeleteError);
+      } else {
+        console.warn("El examen quedó pendiente de confirmación de guardado; se conserva el borrador.");
+      }
+    }
     e.target.reset();
     document.getElementById("admExamPreguntas").innerHTML = "";
     window.jvAdminCurrentExamDraftId = null;
