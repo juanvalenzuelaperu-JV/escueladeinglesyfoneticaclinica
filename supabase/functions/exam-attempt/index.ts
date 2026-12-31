@@ -248,7 +248,7 @@ Deno.serve(async (req: Request) => {
     if (action === "list") {
       if (role !== "student") return json({ error: "Acción no autorizada." }, 403);
       const { data, error } = await userClient.from("exam_attempts")
-        .select("exam_id,student_code,attempt_number,answers,status,started_at,submitted_at,score,correct_answers,total_questions,unanswered,timezone,updated_at")
+        .select("exam_id,student_code,attempt_number,answers,exam_snapshot,status,started_at,submitted_at,score,correct_answers,total_questions,unanswered,timezone,updated_at")
         .eq("student_code", code)
         .order("attempt_number", { ascending: true });
       if (error) throw error;
@@ -398,11 +398,24 @@ Deno.serve(async (req: Request) => {
       });
       const total = exam.preguntas.length;
       const score = Math.round((correct / total) * 20);
+      // Snapshot histórico: conserva exactamente el contenido evaluado al entregar.
+      const examSnapshot = {
+        examId,
+        examName: String(exam.nombre || exam.titulo || "Evaluación"),
+        examType: String(exam.tipoExamen || "final_exam"),
+        description: String(exam.descripcion || ""),
+        groupNames: examGroupIds(exam).map((groupId: string) => (state.groups ?? []).find((g: any) => String(g.id) === groupId)?.nombre).filter(Boolean),
+        readerCover: exam.readerCover ?? null,
+        readerText: exam.readerText ?? null,
+        examUpdatedAt: exam.updatedAt ?? null,
+        questions: exam.preguntas
+      };
       const { data, error } = await admin.from("exam_attempts").upsert({
         exam_id: examId,
         student_code: code,
         attempt_number: requestedAttempt,
         answers,
+        exam_snapshot: examSnapshot,
         status: "submitted",
         started_at: startedAt,
         submitted_at: now,
