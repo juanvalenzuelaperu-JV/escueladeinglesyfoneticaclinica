@@ -741,6 +741,7 @@
   .qblock { border: 1.5px solid var(--borde); border-radius: 12px; padding: 16px; margin-bottom: 12px; background: #fff; }
   .qblock-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .qblock-head strong { color: var(--slate); font-size: .92rem; }
+  .qblock-number { display:inline-flex; align-items:center; justify-content:center; min-width:28px; height:26px; padding:0 6px; border-radius:7px; background:#eaf1fb; color:var(--azul); font-size:.76rem; font-weight:800; font-variant-numeric:tabular-nums; }
   .opciones-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   .opciones-inputs input { padding: 9px 12px; border: 1.5px solid var(--borde); border-radius: 8px; font-family: inherit; font-size: .9rem; width: 100%; }
   .opciones-inputs input:focus { outline: none; border-color: var(--azul-medio); }
@@ -9774,6 +9775,15 @@ document.getElementById("btnSaveFounder")?.addEventListener("click", async () =>
     fileInput.value = "";
   } catch (e) { alert("Error."); }
 });
+const jvRenumberAdminExamQuestions = () => {
+  document.querySelectorAll('#admExamPreguntas .qblock').forEach((block, index) => {
+    const number = String(index + 1).padStart(2, '0');
+    const badge = block.querySelector('.qblock-number');
+    const title = block.querySelector('.qblock-title');
+    if (badge) { badge.textContent = number; badge.setAttribute('aria-label', 'Pregunta ' + (index + 1)); }
+    if (title) title.textContent = 'Pregunta ' + (index + 1);
+  });
+};
 const addAdminExamQuestion = (afterQuestion = null) => {
   const cont = document.getElementById("admExamPreguntas");
   cont.querySelectorAll(".qblock").forEach(q => {
@@ -9785,7 +9795,8 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   div.className = "qblock";
   div.innerHTML = `
     <div class="qblock-head">
-      <strong>Pregunta</strong>
+      <span class="qblock-number" aria-label="Número de pregunta">01</span>
+      <strong class="qblock-title">Pregunta 1</strong>
       <button type="button" class="btn btn-mini btn-slate q-toggle-body">Contraer</button>
       <button type="button" class="btn btn-mini btn-rojo btn-remove-q" title="Eliminar pregunta">✕</button>
     </div>
@@ -10147,6 +10158,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     });
     div.querySelectorAll("audio").forEach(a => { if (a.dataset.objectUrl) URL.revokeObjectURL(a.dataset.objectUrl); });
     div.remove();
+    jvRenumberAdminExamQuestions();
     const remaining = document.querySelectorAll("#admExamPreguntas .qblock").length;
     const firstButton = document.getElementById("admBtnAddPregunta");
     if (firstButton) firstButton.style.display = remaining ? "none" : "";
@@ -10378,6 +10390,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
 
   if (afterQuestion && afterQuestion.parentNode === cont) afterQuestion.after(div);
   else cont.appendChild(div);
+  jvRenumberAdminExamQuestions();
   const firstButton = document.getElementById("admBtnAddPregunta");
   if (firstButton) firstButton.style.display = cont.querySelector(".qblock") ? "none" : "";
   if (typeof jvUpdateDraftControls === "function") jvUpdateDraftControls();
