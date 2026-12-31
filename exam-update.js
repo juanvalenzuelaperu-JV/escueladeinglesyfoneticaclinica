@@ -46,7 +46,7 @@
     if (submit) submit.textContent = "📤 Publicar examen";
     const heading = form?.closest(".admin-form")?.querySelector("h4");
     if (heading) heading.textContent = "➕ Crear nuevo examen";
-    const intro = form?.closest(".admin-form")?.querySelector("p");
+    const intro = form?.closest(".admin-form")?.querySelector(":scope > p");
     if (intro) intro.textContent = "Preguntas de marcación múltiple con audio opcional (≤ 2 MB o URL).";
     const banner = byId("admPublishedUpdateBanner");
     if (banner) banner.hidden = true;
@@ -138,7 +138,7 @@
       }
     }
     const readerText = byId("admReaderText");
-    if (readerText) readerText.value = exam.readerText || "";
+    if (readerText) { readerText.value = exam.readerText || ""; readerText.dispatchEvent(new Event("input", { bubbles: true })); }
     const readerPanel = byId("admReadersEditor");
     if (readerPanel) readerPanel.style.display = type === "readers" ? "block" : "none";
     const readerBody = byId("admReaderPanelBody");
@@ -193,7 +193,7 @@
     if (submit) submit.textContent = "Actualizar publicación";
     const heading = form.closest(".admin-form")?.querySelector("h4");
     if (heading) heading.textContent = "✏️ Actualizar examen publicado";
-    const intro = form.closest(".admin-form")?.querySelector("p");
+    const intro = form.closest(".admin-form")?.querySelector(":scope > p");
     if (intro) intro.textContent = "Corrige preguntas, alternativas, respuestas correctas, imágenes y audios. La publicación conservará su identidad.";
     banner.hidden = false;
     byId("admExamFinishedPanel") && (byId("admExamFinishedPanel").hidden = true);
