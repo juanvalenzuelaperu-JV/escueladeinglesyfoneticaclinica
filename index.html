@@ -3039,6 +3039,16 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </div>
   <div class="campo completo"><div class="tform-acciones"><button type="submit" class="btn btn-slate btn-mini">📤 Publicar examen</button></div></div>
 </form>
+<div id="admExamFinishedPanel" hidden style="margin-top:16px;padding:24px;border:1px solid #86efac;border-radius:14px;background:#f0fdf4;color:#14532d;">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+    <span style="font-size:1.5rem;" aria-hidden="true">✅</span>
+    <h4 style="font-size:1.08rem;font-weight:850;">Examen guardado correctamente</h4>
+  </div>
+  <p style="font-weight:750;margin-bottom:4px;" id="admExamFinishedTitle">Examen</p>
+  <p id="admExamFinishedDetail" style="font-size:.88rem;margin-bottom:12px;">Preguntas guardadas.</p>
+  <p style="font-size:.84rem;margin-bottom:16px;">La creación ha finalizado. El examen permanece como borrador en Supabase: todavía no está publicado ni visible para los alumnos. Puedes retomarlo cuando quieras.</p>
+  <button type="button" class="btn btn-mini btn-azul" id="admBtnResumeExamEditing">↩ Volver a editar examen</button>
+</div>
   <div class="mensaje-exito" id="admExamMsg">✅ Examen publicado.</div>
 </div><!-- ✅ cierra el div admin-form -->
 
@@ -9872,7 +9882,12 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   addNextButton.className = "btn btn-mini btn-talento q-add-next-question";
   addNextButton.textContent = "☁️ Guardar y agregar pregunta";
   addNextButton.style.cssText = "margin-left:auto;";
-  stepNav.append(prevButton, nextButton, addNextButton);
+  const finishExamButton = document.createElement("button");
+  finishExamButton.type = "button";
+  finishExamButton.className = "btn btn-mini q-finish-exam";
+  finishExamButton.textContent = "✓ Guardar y terminar examen";
+  finishExamButton.style.cssText = "background:#16a34a;color:#fff;border:1px solid #15803d;font-weight:800;";
+  stepNav.append(prevButton, nextButton, addNextButton, finishExamButton);
   div.appendChild(stepNav);
   prevButton.addEventListener("click", () => {
     const blocks = [...document.querySelectorAll("#admExamPreguntas .qblock")];
@@ -9896,6 +9911,35 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     } finally {
       addNextButton.disabled = false;
       addNextButton.textContent = originalText;
+    }
+  });
+  finishExamButton.addEventListener("click", async () => {
+    if (finishExamButton.disabled) return;
+    const originalText = finishExamButton.textContent;
+    finishExamButton.disabled = true;
+    finishExamButton.textContent = "⏳ Guardando examen…";
+    try {
+      const saved = await jvSaveAdminExamDraft();
+      if (!saved) return;
+      const editor = document.getElementById("admNewExamForm");
+      const finishedPanel = document.getElementById("admExamFinishedPanel");
+      const title = document.getElementById("admExamNombre")?.value?.trim() || "Examen sin título";
+      const questionCount = document.querySelectorAll("#admExamPreguntas .qblock").length;
+      if (!editor || !finishedPanel) throw new Error("No se pudo mostrar la confirmación de finalización.");
+      const titleNode = document.getElementById("admExamFinishedTitle");
+      const detailNode = document.getElementById("admExamFinishedDetail");
+      if (titleNode) titleNode.textContent = title;
+      if (detailNode) detailNode.textContent = questionCount + (questionCount === 1 ? " pregunta guardada." : " preguntas guardadas.");
+      editor.hidden = true;
+      finishedPanel.hidden = false;
+      window.jvAdminExamCreationFinished = true;
+      finishedPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (error) {
+      console.error("Error al terminar la creación del examen:", error);
+      alert(error.message || "No se pudo terminar el examen.");
+    } finally {
+      finishExamButton.disabled = false;
+      finishExamButton.textContent = originalText;
     }
   });
 
@@ -10553,6 +10597,15 @@ function jvDraftStatus(message, isError = false) {
   const el = document.getElementById("admExamDraftStatus");
   if (el) { el.textContent = message; el.style.color = isError ? "#b91c1c" : "var(--gris)"; }
 }
+window.jvAdminExamCreationFinished = false;
+document.getElementById("admBtnResumeExamEditing")?.addEventListener("click", () => {
+  const editor = document.getElementById("admNewExamForm");
+  const finishedPanel = document.getElementById("admExamFinishedPanel");
+  if (editor) editor.hidden = false;
+  if (finishedPanel) finishedPanel.hidden = true;
+  window.jvAdminExamCreationFinished = false;
+  editor?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 function jvUpdateDraftControls() {
   const btn = document.getElementById("admBtnSaveExamDraft");
   const controls = document.getElementById("admExamDraftControls");
@@ -10564,6 +10617,9 @@ function jvUpdateDraftControls() {
   btn.disabled = !supported || !hasQuestion;
   const firstButton = document.getElementById("admBtnAddPregunta");
   if (firstButton) firstButton.style.display = hasQuestion ? "none" : "";
+  document.querySelectorAll("#admExamPreguntas .q-finish-exam").forEach(finishButton => {
+    finishButton.hidden = !supported;
+  });
   if (!hasQuestion && supported) jvDraftStatus("El guardado se habilita al agregar la primera pregunta.");
 }
 async function jvCollectAdminExamDraft() {
@@ -10723,6 +10779,11 @@ async function jvLoadAdminExamDraft(id) {
     const { data, error } = await client.from("admin_exam_drafts").select("id,draft_data").eq("id", id).single();
     if (error) throw error;
     const d = data.draft_data || {};
+    const editor = document.getElementById("admNewExamForm");
+    const finishedPanel = document.getElementById("admExamFinishedPanel");
+    if (editor) editor.hidden = false;
+    if (finishedPanel) finishedPanel.hidden = true;
+    window.jvAdminExamCreationFinished = false;
     document.getElementById("admNewExamForm").reset();
     document.getElementById("admExamPreguntas").replaceChildren();
     window.jvAdminCurrentExamDraftId = data.id;
