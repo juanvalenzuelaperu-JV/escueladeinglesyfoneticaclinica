@@ -7409,7 +7409,8 @@ cont.appendChild(destinoPreguntas);
     }
     const ops = document.createElement("div");
     const hasAudioOptions = Array.isArray(p.opcionesAudio) && p.opcionesAudio.some(Boolean);
-    ops.className = hasAudioOptions
+    const audioSquaresEnabled = hasAudioOptions && exam.tipoExamen !== "online_workbook";
+    ops.className = audioSquaresEnabled
       ? "opciones opciones-audio-cuadradas"
       : (questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila");
     p.opciones.forEach((op, j) => {
