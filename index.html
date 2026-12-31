@@ -10672,7 +10672,7 @@ async function jvSaveAdminExamDraft() {
       : await client.from("admin_exam_drafts").insert(record).select("id").single();
     if (result.error) throw result.error;
     window.jvAdminCurrentExamDraftId = result.data.id;
-    jvDraftStatus("Borrador guardado en Supabase · " + new Date().toLocaleString("es-PE"));
+    jvDraftStatus("Borrador guardado en Supabase · " + formatearInstantePeru(obtenerMarcaTemporalOficialISO()));
     btn.textContent = "☁️ Guardar cambios";
     await jvListAdminExamDrafts(false);
     return true;
@@ -10697,7 +10697,7 @@ async function jvListAdminExamDrafts(toggle = true) {
     } else data.forEach(draft => {
       const row = document.createElement("div"); row.className = "adm-exam-draft-row";
       const title = document.createElement("span"); title.className = "draft-title"; title.textContent = draft.title || "Borrador sin título";
-      const meta = document.createElement("small"); meta.textContent = (draft.exam_type === "readers" ? "Readers" : "Final Exam") + " · " + new Date(draft.updated_at).toLocaleString("es-PE"); meta.style.color = "var(--gris)";
+      const meta = document.createElement("small"); meta.textContent = (draft.exam_type === "readers" ? "Readers" : "Final Exam") + " · " + formatearInstantePeru(draft.updated_at); meta.style.color = "var(--gris)";
       const resume = document.createElement("button"); resume.type = "button"; resume.className = "btn btn-mini btn-talento"; resume.textContent = "Continuar"; resume.addEventListener("click", () => jvLoadAdminExamDraft(draft.id));
       const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-mini btn-rojo"; remove.textContent = "Eliminar";
       remove.addEventListener("click", async () => {
@@ -26242,7 +26242,7 @@ if (tipoExamen === 'readers') {
 
         // ── Caso B: crear nueva asignación ──
         if (!asgId) {
-          asgId = 'asg_exam_' + (Date.now() + idx);
+          asgId = 'asg_exam_' + (obtenerTimestampOficialPeru() + idx);
           state.assignments.push({
             id: asgId,
             criterio,
