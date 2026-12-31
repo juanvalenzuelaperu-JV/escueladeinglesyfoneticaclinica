@@ -6706,6 +6706,7 @@ ${historialHtml}
 
     const card = document.createElement("div");
     card.className = "exam-link-card";
+    card.dataset.jvExamCard = ex.id;
     card.innerHTML = `
       <div class="exam-link-info">
         <h4>📝 ${ex.nombre}</h4>
@@ -6786,7 +6787,10 @@ const maxIntentos = Number(exam.intentosPermitidos) || 1;
   // Inicio según reloj institucional sincronizado con Supabase.
   window.__jvExamStartedAt = { examId: exam.id, studentCode: currentStudentCode, ms: typeof window.obtenerAhoraOficialMs === 'function' ? window.obtenerAhoraOficialMs() : null };
   
-  document.getElementById("studentExamsLista").style.display = "none";
+  // Cada modalidad oculta su propia lista; no alterar las otras pestañas.
+  if ((exam.tipoExamen || "final_exam") === "final_exam") {
+    document.getElementById("studentExamsLista").style.display = "none";
+  }
   document.getElementById("studentExamRunner").classList.add("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
   document.getElementById("runnerTituloA").textContent = exam.nombre;
@@ -7608,15 +7612,14 @@ document.getElementById("btnVolverTestsA").addEventListener("click", () => {
   // Liberar el formulario para un posible segundo intento.
   document.getElementById("runnerFormA").dataset.enviando = '0';
 
-  const eraReader = testActual && testActual.tipoExamen === "readers";
-  const eraOnlineWorkbook = testActual && testActual.tipoExamen === "online_workbook";
+  const tipoFinalizado = testActual?.tipoExamen || "final_exam";
+  const runner = document.getElementById("studentExamRunner");
 
-  document.getElementById("studentExamRunner").classList.remove("visible");
-  document.getElementById("studentExamsLista").style.display = "block";
+  runner.classList.remove("visible");
   document.getElementById("testResultadoA").classList.remove("visible");
   testActual = null;
 
-  if (eraOnlineWorkbook) {
+  if (tipoFinalizado === "online_workbook") {
     // Restaurar el runner en su ubicación original y volver a Online Workbook.
     const runner = document.getElementById("studentExamRunner");
     const parent = runner?._owOriginalParent;
@@ -7634,14 +7637,38 @@ document.getElementById("btnVolverTestsA").addEventListener("click", () => {
     const listaOW = document.getElementById("studentOnlineWorkbookLista");
     if (listaOW) listaOW.style.display = "block";
     renderStudentOnlineWorkbook();
-  } else if (eraReader) {
-    // Volver al tab Readers
-    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(t => t.classList.remove("activo"));
-    document.querySelectorAll("#dashboardAlumno .panel").forEach(p => p.classList.remove("activo"));
+  } else if (tipoFinalizado === "readers") {
+    // Restaurar el runner y regresar a la lista de Readers.
+    const parent = runner?._readersOriginalParent;
+    const next = runner?._readersOriginalNextSibling;
+    if (runner && parent) {
+      parent.insertBefore(runner, next && next.parentNode === parent ? next : null);
+      delete runner._readersOriginalParent;
+      delete runner._readersOriginalNextSibling;
+    }
+
+    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(tab => tab.classList.remove("activo"));
+    document.querySelectorAll("#dashboardAlumno .panel").forEach(panel => panel.classList.remove("activo"));
     document.querySelector('#dashboardAlumno [data-atab="readers"]')?.classList.add("activo");
     document.getElementById("panel-readers")?.classList.add("activo");
+    const listaReaders = document.getElementById("studentReadersLista");
+    if (listaReaders) listaReaders.style.display = "block";
     renderStudentReaders();
   } else {
+    // Final Exam vuelve a su lista dentro de la pestaña Exámenes.
+    const parent = runner?._finalExamOriginalParent;
+    const next = runner?._finalExamOriginalNextSibling;
+    if (runner && parent) {
+      parent.insertBefore(runner, next && next.parentNode === parent ? next : null);
+      delete runner._finalExamOriginalParent;
+      delete runner._finalExamOriginalNextSibling;
+    }
+    document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(tab => tab.classList.remove("activo"));
+    document.querySelectorAll("#dashboardAlumno .panel").forEach(panel => panel.classList.remove("activo"));
+    document.querySelector('#dashboardAlumno [data-atab="examenes"]')?.classList.add("activo");
+    document.getElementById("panel-examenes")?.classList.add("activo");
+    const listaFinal = document.getElementById("studentExamsLista");
+    if (listaFinal) listaFinal.style.display = "block";
     renderStudentExams();
   }
 });
@@ -24513,10 +24540,25 @@ function renderStudentReaders() {
   );
 
   exams.forEach(ex => {
-    const result = state.examResults?.[ex.id]?.[currentStudentCode];
-    const maxIntentos = ex.intentosPermitidos || 1;
-    const realizados = result?.intentos || (result ? 1 : 0);
-    const puedeReintentar = result && realizados < maxIntentos && (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
+    let result = state.examResults?.[ex.id]?.[currentStudentCode] || null;
+    if (!result) {
+      const assignmentIds = jvStudentGroupsForExam(ex, currentStudentCode)
+        .map(gid => jvExamAssignmentId(ex, gid)).filter(Boolean);
+      const assignmentId = assignmentIds.find(id =>
+        state.grades?.[currentStudentCode]?.[id] !== undefined &&
+        state.grades[currentStudentCode][id] !== null &&
+        state.grades[currentStudentCode][id] !== ''
+      );
+      if (assignmentId) result = { nota: state.grades[currentStudentCode][assignmentId], intentos: 1 };
+    }
+    const maxIntentos = Number(ex.intentosPermitidos) || 1;
+    const realizados = Number(result?.intentos) || (result ? 1 : 0);
+    const puedeReintentar = !!result && realizados < maxIntentos &&
+      (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
+    const historial = Array.isArray(result?.historial) ? result.historial : [];
+    const historialHtml = historial.length
+      ? `<div style="font-size:.72rem;color:var(--gris);margin-top:5px;">Intentos: ${historial.map((item, index) => `${index + 1}.º: ${item.nota}`).join(' · ')}</div>`
+      : '';
     const gruposExamen = jvExamGroupIds(ex).map(gid => (state.groups || []).find(g => String(g.id) === gid)).filter(Boolean);
     const grupoNombre = gruposExamen.map(g => g.nombre).join(", ") || "—";
 
@@ -24529,15 +24571,13 @@ function renderStudentReaders() {
       acciones = `
         <div style="text-align:right;">
           <strong style="color:var(--verde);">✅ Completado</strong>
-          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">
-            ${result.nota} / 20
-          </div>
+          <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">NOTA OFICIAL VIGENTE</div>
+          <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
           <small>Intento ${realizados} de ${maxIntentos}</small>
+          ${historialHtml}
           ${puedeReintentar ? `
-            <button class="btn btn-mini btn-azul"
-              data-readers-start="${ex.id}">
-              🔄 Reintentar
-            </button>` : ""}
+            <button class="btn btn-mini btn-azul" data-readers-start="${ex.id}">🔄 Reintentar</button>`
+            : '<div style="font-size:.72rem;color:var(--rojo);font-weight:700;margin-top:4px;">🔒 Sin intentos restantes</div>'}
         </div>`;
     }
 
@@ -24552,7 +24592,7 @@ function renderStudentReaders() {
             · ${maxIntentos} intento(s)
           </small>
         </div>
-        <div class="exam-link-actions">
+        <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
           ${acciones}
         </div>
       </div>`;
@@ -24560,32 +24600,43 @@ function renderStudentReaders() {
 
   cont.innerHTML = html;
 
- cont.querySelectorAll("[data-readers-start]").forEach(btn => {
-  btn.addEventListener("click", () => {
-
-    // Cambiar a la pestaña donde funciona el reproductor de exámenes
-    document.querySelectorAll('#dashboardAlumno .dash-tab')
-      .forEach(t => t.classList.remove("activo"));
-
-    document.querySelectorAll('#dashboardAlumno .panel')
-      .forEach(p => p.classList.remove("activo"));
-
-    const tabBtn = document.querySelector(
-      '#dashboardAlumno [data-atab="examenes"]'
-    );
-
-    if (tabBtn) tabBtn.classList.add("activo");
-
-    const panel = document.getElementById("panel-examenes");
-    if (panel) panel.classList.add("activo");
-
-    // Iniciar el examen Readers
-    if (typeof iniciarExamen === "function") {
-      iniciarExamen(btn.dataset.readersStart);
-    }
-
+  cont.querySelectorAll("[data-readers-start]").forEach(btn => {
+    btn.addEventListener("click", () => abrirExamenDesdeReaders(btn.dataset.readersStart));
   });
-});
+}
+
+// Mantener el runner dentro del apartado Readers durante toda la evaluación.
+function abrirExamenDesdeReaders(examId) {
+  const exam = (state.exams || []).find(item => item.id === examId);
+  if (!exam) { alert("Examen Readers no encontrado."); return; }
+
+  const runner = document.getElementById("studentExamRunner");
+  const panel = document.getElementById("panel-readers");
+  const lista = document.getElementById("studentReadersLista");
+  if (!runner || !panel || !lista) {
+    alert("No se pudo abrir el espacio de Readers.");
+    return;
+  }
+
+  testActual = null;
+  iniciarExamen(examId);
+  if (!testActual || testActual.id !== examId) {
+    lista.style.display = "block";
+    return;
+  }
+
+  if (!runner._readersOriginalParent) {
+    runner._readersOriginalParent = runner.parentNode;
+    runner._readersOriginalNextSibling = runner.nextSibling;
+  }
+
+  document.querySelectorAll("#dashboardAlumno .dash-tab").forEach(tab => tab.classList.remove("activo"));
+  document.querySelectorAll("#dashboardAlumno .panel").forEach(item => item.classList.remove("activo"));
+  document.querySelector('#dashboardAlumno [data-atab="readers"]')?.classList.add("activo");
+  panel.classList.add("activo");
+
+  lista.style.display = "none";
+  panel.appendChild(runner);
 }
 
 // Activar Readers al entrar en su pestaña
@@ -26962,18 +27013,28 @@ document.addEventListener('change',ev=>{if(ev.target?.classList?.contains('doc-g
 
       // Renderizar Exámenes
       owExams.sort((a, b) => (b.fechaPublicacion || "").localeCompare(a.fechaPublicacion || "")).forEach(ex => {
-        // 🆕 SALVAVIDAS: Buscar en examResults o, si falla, en las notas normales
-        let result = state.examResults[ex.id] && state.examResults[ex.id][currentStudentCode];
-        if (!result && ex.assignmentId) {
-          const notaGuardada = state.grades[currentStudentCode]?.[ex.assignmentId];
-          if (notaGuardada !== undefined && notaGuardada !== null) {
-            result = { nota: notaGuardada, intentos: 1 };
-          }
+        // Resultado oficial: historial de intentos o nota vinculada en Registro Docente.
+        let result = state.examResults?.[ex.id]?.[currentStudentCode] || null;
+        if (!result) {
+          const assignmentIds = jvStudentGroupsForExam(ex, currentStudentCode)
+            .map(gid => jvExamAssignmentId(ex, gid)).filter(Boolean);
+          const assignmentId = assignmentIds.find(id =>
+            state.grades?.[currentStudentCode]?.[id] !== undefined &&
+            state.grades[currentStudentCode][id] !== null &&
+            state.grades[currentStudentCode][id] !== ''
+          );
+          if (assignmentId) result = { nota: state.grades[currentStudentCode][assignmentId], intentos: 1 };
         }
-        
+
         const completado = !!result;
-        const maxIntentos = ex.intentosPermitidos || 1;
-        const realizados = result?.intentos || (completado ? 1 : 0);
+        const maxIntentos = Number(ex.intentosPermitidos) || 1;
+        const realizados = Number(result?.intentos) || (completado ? 1 : 0);
+        const puedeReintentar = completado && realizados < maxIntentos &&
+          (realizados !== 1 || jvPuedeRealizarSegundoIntento(result));
+        const historial = Array.isArray(result?.historial) ? result.historial : [];
+        const historialHtml = historial.length
+          ? `<div style="font-size:.72rem;color:var(--gris);margin-top:5px;">Intentos: ${historial.map((item, index) => `${index + 1}.º: ${item.nota}`).join(' · ')}</div>`
+          : '';
         const grupo = (state.groups || []).find(g => g.id === ex.grupoId);
 
         if (completado) { completados++; suma += Number(result.nota); conNota++; }
@@ -26982,26 +27043,22 @@ document.addEventListener('change',ev=>{if(ev.target?.classList?.contains('doc-g
         let accionesHtml = "";
         if (!completado) {
           accionesHtml = `<button class="btn btn-mini btn-verde" data-ow-start-exam="${ex.id}">▶️ Iniciar examen</button>`;
-        } else if (realizados < maxIntentos) {
-          accionesHtml = `
-            <div style="text-align:right;">
-              <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
-              <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
-              <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
-              <button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}" style="margin-top:4px;">🔄 Reintentar</button>
-            </div>`;
         } else {
           accionesHtml = `
             <div style="text-align:right;">
               <div style="font-size:.78rem;color:var(--verde);font-weight:700;">✅ Completado</div>
+              <div style="font-size:.68rem;color:var(--gris);font-weight:600;margin-top:5px;">NOTA OFICIAL VIGENTE</div>
               <div style="font-size:1.4rem;font-weight:800;color:var(--azul);">${result.nota} / 20</div>
               <div style="font-size:.72rem;color:var(--gris);margin-top:2px;">Intento ${realizados} de ${maxIntentos}</div>
-              <div style="font-size:.72rem;color:var(--gris);font-weight:700;margin-top:4px;">🔒 Nota Final</div>
+              ${historialHtml}
+              ${puedeReintentar
+                ? `<button class="btn btn-mini btn-azul" data-ow-retake-exam="${ex.id}" style="margin-top:4px;">🔄 Reintentar</button>`
+                : '<div style="font-size:.72rem;color:var(--rojo);font-weight:700;margin-top:4px;">🔒 Sin intentos restantes</div>'}
             </div>`;
         }
 
         tarjetas += `
-          <div class="exam-link-card" style="align-items:center; border-left: 4px solid var(--morado);">
+          <div class="exam-link-card" data-jv-exam-card="${ex.id}" style="align-items:center; border-left: 4px solid var(--morado);">
             <div class="exam-link-info" style="flex:1;">
               <h4>💻 ${ex.nombre} <span style="display:inline-block;padding:2px 8px;background:#ede9fe;color:#6d28d9;border-radius:50px;font-size:.65rem;font-weight:800;margin-left:6px;">EXAMEN</span></h4>
               <p>${grupo ? grupo.nombre : "—"}</p>
