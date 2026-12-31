@@ -7492,7 +7492,9 @@ cont.appendChild(destinoPreguntas);
       <button type="button" class="btn btn-mini jv-examen-cancelar" style="background:#454545;color:#fff;border:1px solid #454545;">Cancelar</button>
       <button type="button" class="btn btn-mini btn-azul jv-examen-siguiente">Next →</button>`;
     cont.insertBefore(nav, destinoPreguntas);
-    formRunner.appendChild(controles);
+    const accionesOriginales = formRunner.querySelector('.runner-acciones');
+    if (accionesOriginales) formRunner.insertBefore(controles, accionesOriginales);
+    else formRunner.appendChild(controles);
 
     const btnPrev = controles.querySelector(".jv-examen-anterior");
     const btnCancel = controles.querySelector(".jv-examen-cancelar");
