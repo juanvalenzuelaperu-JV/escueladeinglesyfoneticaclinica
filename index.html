@@ -24655,6 +24655,7 @@ document.querySelectorAll(
     const views={manual:document.getElementById('admExamVistaManual'),importar:document.getElementById('admExamVistaImportar'),biblioteca:document.getElementById('admExamVistaBiblioteca')};
     tabs.forEach(tab=>tab.addEventListener('click',()=>{
       const selected=tab.dataset.admExamTab;
+      if(selected==='manual'&&window.jvDocumentEditorActive&&!confirm('El editor de Documento está abierto. Guarda primero el borrador si deseas conservar los últimos cambios. ¿Quieres volver al editor Manual?'))return;
       tabs.forEach(t=>t.classList.toggle('activo',t===tab));
       Object.entries(views).forEach(([key,view])=>{if(view)view.style.display=key===selected?'block':'none';});
       if(selected==='biblioteca')window.jvRenderExamLibrary?.();
@@ -26478,6 +26479,7 @@ function renderChooser(id,mode){
  if(!exams.length)box.innerHTML='<div class="empty-state" style="padding:20px;">No hay exámenes manuales disponibles todavía.</div>';
 }
 function loadIntoManual(ex){
+ if(document.querySelectorAll('#admExamPreguntas .qblock').length&&!confirm('El editor Manual contiene preguntas. ¿Deseas reemplazarlas por una copia del examen seleccionado?'))return;
  document.querySelector('[data-adm-exam-tab="manual"]')?.click();
  $('admManualCreatePanel')?.querySelector('[data-inner-mode="create"]')?.click();restoreManualExamEditor();
  const type=examType(ex);document.querySelectorAll('input[name="admExamTipo"]').forEach(r=>r.checked=r.value===type);
@@ -26549,6 +26551,7 @@ function mountEditor(){
 }
 function buildEditor(questions){
  const cont=document.getElementById('admExamPreguntas');if(!cont||typeof addAdminExamQuestion!=='function')return;
+ if(cont.querySelectorAll('.qblock').length&&!confirm('El editor contiene preguntas de otro trabajo. ¿Deseas reemplazarlas por el contenido seleccionado?'))return;
  const preview=document.getElementById('docPreviewPreguntas');if(preview)preview.style.display='block';
  if(!document.getElementById('docFullEditorMount')){
   const mount=document.createElement('div');mount.id='docFullEditorMount';mount.style.marginTop='14px';
