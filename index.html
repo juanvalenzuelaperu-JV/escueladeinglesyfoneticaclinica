@@ -26242,7 +26242,7 @@ if (tipoExamen === 'readers') {
 
         // ── Caso B: crear nueva asignación ──
         if (!asgId) {
-          asgId = 'asg_exam_' + (Date.now() + idx);
+          asgId = 'asg_exam_' + (obtenerTimestampOficialPeru() + idx);
           state.assignments.push({
             id: asgId,
             criterio,
