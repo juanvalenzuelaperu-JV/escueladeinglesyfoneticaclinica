@@ -42,6 +42,17 @@
       const previousVersion = String(testActual.updatedAt || "");
       const preservedIndex = currentQuestionIndex();
       const answers = captureAnswers(testActual);
+      const existingDraft = state.examDrafts?.[examId]?.[currentStudentCode] || null;
+      let attemptNumber = Number(existingDraft?.intento || 0);
+      if (!attemptNumber) {
+        try {
+          const stored = JSON.parse(localStorage.getItem(`jv_draft_${currentStudentCode}_${examId}`) || "null");
+          attemptNumber = Number(stored?.intento || 0);
+        } catch (_) {}
+      }
+      if (!attemptNumber && typeof obtenerSiguienteIntento === "function") {
+        attemptNumber = Number(obtenerSiguienteIntento(examId) || 1);
+      }
       const latestState = await window.loadState();
       const latestExam = (latestState?.exams || []).find(item => String(item.id) === examId);
       if (!latestExam || !Array.isArray(latestExam.preguntas) ||
@@ -63,11 +74,7 @@
       }
       if (!state.examDrafts) state.examDrafts = {};
       if (!state.examDrafts[examId]) state.examDrafts[examId] = {};
-      const attemptNumber = Number(
-        state.examDrafts[examId][currentStudentCode]?.intento ||
-        obtenerSiguienteIntento(examId)
-      );
-      const draft = { answers: nextAnswers, intento: attemptNumber, updatedAt: Date.now() };
+      const draft = { answers: nextAnswers, intento: attemptNumber || 1, updatedAt: Date.now() };
       state.examDrafts[examId][currentStudentCode] = draft;
       try {
         localStorage.setItem(`jv_draft_${currentStudentCode}_${examId}`, JSON.stringify(draft));
