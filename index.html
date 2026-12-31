@@ -9930,7 +9930,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
       const detailNode = document.getElementById("admExamFinishedDetail");
       if (titleNode) titleNode.textContent = title;
       if (detailNode) detailNode.textContent = questionCount + (questionCount === 1 ? " pregunta guardada." : " preguntas guardadas.");
-      editor.hidden = true;
+      editor.style.display = "none";
       finishedPanel.hidden = false;
       window.jvAdminExamCreationFinished = true;
       finishedPanel.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -10601,7 +10601,7 @@ window.jvAdminExamCreationFinished = false;
 document.getElementById("admBtnResumeExamEditing")?.addEventListener("click", () => {
   const editor = document.getElementById("admNewExamForm");
   const finishedPanel = document.getElementById("admExamFinishedPanel");
-  if (editor) editor.hidden = false;
+  if (editor) editor.style.display = "";
   if (finishedPanel) finishedPanel.hidden = true;
   window.jvAdminExamCreationFinished = false;
   editor?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -10781,7 +10781,7 @@ async function jvLoadAdminExamDraft(id) {
     const d = data.draft_data || {};
     const editor = document.getElementById("admNewExamForm");
     const finishedPanel = document.getElementById("admExamFinishedPanel");
-    if (editor) editor.hidden = false;
+    if (editor) editor.style.display = "";
     if (finishedPanel) finishedPanel.hidden = true;
     window.jvAdminExamCreationFinished = false;
     document.getElementById("admNewExamForm").reset();
