@@ -839,6 +839,19 @@
   .opciones.opciones-en-fila { display: flex; flex-flow: row nowrap; align-items: stretch; gap: 8px; padding-left: 0; }
   .opciones-en-fila .opcion { flex: 1 1 0; min-width: 0; justify-content: flex-start; gap: 7px; padding: 10px 8px; overflow-wrap: anywhere; }
   .opciones-en-fila .opcion img { max-width: 100% !important; height: auto; }
+  /* Enunciado con imagen: imagen cuadrada a la izquierda y alternativas en columna a la derecha. */
+  .pregunta-con-imagen-layout { display: grid; grid-template-columns: minmax(180px, 42%) minmax(0, 1fr); gap: 16px; align-items: center; margin: 8px 0 12px; }
+  .pregunta-imagen-enunciado { display: block; width: 100%; max-width: 320px; aspect-ratio: 1 / 1; height: auto; max-height: 320px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 auto; }
+  .opciones.opciones-imagen-columna { display: flex; flex-direction: column; gap: 8px; padding-left: 0; min-width: 0; }
+  .opciones-imagen-columna .opcion { width: 100%; min-width: 0; justify-content: flex-start; }
+  .opciones-imagen-columna .opcion img { max-width: min(100%, 150px) !important; max-height: 110px; object-fit: contain; }
+  @media (max-width: 600px) {
+    .pregunta-con-imagen-layout { grid-template-columns: minmax(112px, 40%) minmax(0, 1fr); gap: 9px; }
+    .pregunta-imagen-enunciado { max-width: 220px; max-height: 220px; }
+    .opciones.opciones-imagen-columna { gap: 6px; }
+    .opciones-imagen-columna .opcion { padding: 7px 6px; font-size: .8rem; gap: 5px; }
+    .opciones-imagen-columna .opcion input { width: 14px; height: 14px; flex: 0 0 14px; }
+  }
   @media (max-width: 600px) {
     .opciones.opciones-en-fila { gap: 4px; }
     .opciones-en-fila .opcion { gap: 4px; padding: 7px 3px; font-size: .76rem; }
@@ -7380,8 +7393,12 @@ cont.appendChild(destinoPreguntas);
     }
 
     div.innerHTML = `${contextoHTML}<p class="enunciado"><span class="num">${i + 1}</span>${esc(p.enunciado || "")}</p>`;
-    if (p.imagenPregunta && exam.tipoExamen !== "online_workbook") {
-      const qImage=document.createElement("img");qImage.src=p.imagenPregunta;qImage.alt="Imagen de la pregunta";qImage.loading="lazy";qImage.style.cssText="display:block;max-width:min(100%,520px);max-height:280px;object-fit:contain;border-radius:9px;margin:8px 0 12px;";div.appendChild(qImage);
+    let questionImageLayout = null;
+    if (p.imagenPregunta) {
+      questionImageLayout = document.createElement("div");
+      questionImageLayout.className = "pregunta-con-imagen-layout";
+      const qImage=document.createElement("img");qImage.src=p.imagenPregunta;qImage.alt="Imagen de la pregunta";qImage.loading="lazy";qImage.className="pregunta-imagen-enunciado";
+      questionImageLayout.appendChild(qImage);
     }
     if (p.audioPregunta) {
       const qAudio=document.createElement("div");qAudio.style.cssText="margin:8px 0 12px;";
@@ -7389,7 +7406,8 @@ cont.appendChild(destinoPreguntas);
       qPlay.addEventListener("click",()=>{const a=new Audio(p.audioPregunta);a.play().catch(()=>alert("No se pudo reproducir el audio."));});
       qAudio.appendChild(qPlay);div.appendChild(qAudio);
     }
-    const ops = document.createElement("div"); ops.className = "opciones opciones-en-fila";
+    const ops = document.createElement("div");
+    ops.className = questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila";
     p.opciones.forEach((op, j) => {
       const label = document.createElement("label"); label.className = "opcion";
       const audioUrl = Array.isArray(p.opcionesAudio) ? p.opcionesAudio[j] : null;
@@ -7407,7 +7425,12 @@ cont.appendChild(destinoPreguntas);
       }
       ops.appendChild(label);
     });
-    div.appendChild(ops);
+    if (questionImageLayout) {
+      questionImageLayout.appendChild(ops);
+      div.appendChild(questionImageLayout);
+    } else {
+      div.appendChild(ops);
+    }
     destinoPreguntas.appendChild(div);
   });
   // ===== NAVEGACIÓN UNIFICADA: READERS, FINAL EXAM Y ONLINE WORKBOOK =====
@@ -11020,12 +11043,8 @@ jvUpdateDraftControls();
         opcionesFinales.push(p.opciones[j]);
         opcionesImagenes.push(imagenUrl);
       }
-      let imagenPregunta = null;
-      const tipoPreguntaActual = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
-      if (tipoPreguntaActual !== "online_workbook") {
-        imagenPregunta = p._imagenPreguntaUrl || null;
-        if (p._imagenPreguntaFile) imagenPregunta = await procesarImagen(p._imagenPreguntaFile, "examenes-preguntas");
-      }
+      let imagenPregunta = p._imagenPreguntaUrl || null;
+      if (p._imagenPreguntaFile) imagenPregunta = await procesarImagen(p._imagenPreguntaFile, "examenes-preguntas");
       let audioPregunta = p._audioPreguntaUrl || null;
       if (p._audioPreguntaBlob) {
         const qAudio = p._audioPreguntaBlob instanceof File ? p._audioPreguntaBlob : new File([p._audioPreguntaBlob], "audio-pregunta.webm", { type: p._audioPreguntaBlob.type || "audio/webm" });
