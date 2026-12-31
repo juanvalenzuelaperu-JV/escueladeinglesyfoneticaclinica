@@ -828,6 +828,8 @@
   .test-runner.visible { display: block; }
   .pregunta { padding: 18px 0; border-bottom: 1px solid var(--borde); }
   .pregunta:last-of-type { border-bottom: none; }
+  /* Vista limpia del alumno: compactar solo el primer bloque de cada examen. */
+  #runnerPreguntasA .jv-examen-navegacion-unificada + #readerPreguntasWrap .pregunta:first-child { padding-top: 4px; }
   .pregunta p.enunciado { font-weight: 600; margin-bottom: 14px; font-size: .98rem; }
   .pregunta .num { display: inline-grid; place-items: center; width: 26px; height: 26px; background: var(--azul); color: #fff; border-radius: 50%; font-size: .78rem; margin-right: 10px; }
   .pregunta audio { width: 100%; margin: 10px 0; border-radius: 8px; }
@@ -7475,7 +7477,7 @@ cont.appendChild(destinoPreguntas);
 
     const nav = document.createElement("div");
     nav.className = "jv-examen-navegacion-unificada";
-    nav.style.cssText = "margin:0 0 14px;padding:0 0 10px;";
+    nav.style.cssText = "margin:0 0 3px;padding:0;";
     nav.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px;">
         <strong class="jv-examen-progreso" style="color:#1e3a8a;font-size:.92rem;"></strong>
@@ -7486,7 +7488,7 @@ cont.appendChild(destinoPreguntas);
       </div>`;
     const controles = document.createElement("div");
     controles.className = "jv-examen-controles";
-    controles.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;";
+    controles.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin-top:7px;padding-top:0;border-top:0;";
     controles.innerHTML = `
       <button type="button" class="btn btn-mini btn-slate jv-examen-anterior">← Previous</button>
       <button type="button" class="btn btn-mini jv-examen-cancelar" style="background:#454545;color:#fff;border:1px solid #454545;">Cancelar</button>
@@ -32699,7 +32701,7 @@ timerNube = setTimeout(() => {
     barra.id = 'barraAutoguardado';
     barra.style.cssText = `
       display:flex;justify-content:flex-end;align-items:center;gap:8px;
-      margin:0 0 12px;padding:0;font-size:.76rem;line-height:1.3;
+      margin:0;padding:0;font-size:.72rem;line-height:1.15;
     `;
     barra.innerHTML = `
       <strong id="estadoAutoguardado" style="color:#64748b;white-space:nowrap;font-weight:600;">💾 Guardado pendiente</strong>
