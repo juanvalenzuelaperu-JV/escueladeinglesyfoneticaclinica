@@ -9801,11 +9801,6 @@ const jvShowAdminExamQuestion = (target) => {
 };
 const addAdminExamQuestion = (afterQuestion = null) => {
   const cont = document.getElementById("admExamPreguntas");
-  cont.querySelectorAll(".qblock").forEach(q => {
-    q.classList.add("is-collapsed");
-    const toggle = q.querySelector(".q-toggle-body");
-    if (toggle) toggle.textContent = "Expandir";
-  });
   const div = document.createElement("div");
   div.className = "qblock";
   div.innerHTML = `
