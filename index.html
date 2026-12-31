@@ -7414,7 +7414,7 @@ cont.appendChild(destinoPreguntas);
       p.opcionesAudio.every(Boolean);
     const audioSquaresEnabled = hasAudioOptions && exam.tipoExamen !== "online_workbook";
     ops.className = audioSquaresEnabled
-      ? "opciones opciones-audio-cuadradas"
+      ? `opciones opciones-audio-cuadradas opciones-audio-cantidad-${p.opciones.length}`
       : (questionImageLayout ? "opciones opciones-imagen-columna" : "opciones opciones-en-fila");
     p.opciones.forEach((op, j) => {
       const label = document.createElement("label"); label.className = "opcion";
@@ -39545,6 +39545,30 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .opciones.opciones-audio-cuadradas { gap: 5px; }
   .opciones-audio-cuadradas .opcion { padding: 3px; }
   .opciones-audio-cuadradas .jv-opcion-marcador { font-size: 1.45rem; }
+}
+
+/* Distribución adaptable según el número de alternativas de audio. */
+.opciones.opciones-audio-cantidad-2 {
+  grid-template-rows: none;
+  grid-auto-rows: minmax(64px, 76px);
+  align-content: center;
+}
+.pregunta-con-imagen-layout .opciones.opciones-audio-cantidad-2 {
+  grid-template-rows: none;
+  grid-auto-rows: minmax(64px, 76px);
+  align-content: center;
+}
+.opciones.opciones-audio-cantidad-3 {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-content: stretch;
+}
+.pregunta-con-imagen-layout .opciones.opciones-audio-cantidad-3 {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.opciones-audio-cantidad-3 .opcion:nth-child(3) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 50%;
 }
 
 </style>
