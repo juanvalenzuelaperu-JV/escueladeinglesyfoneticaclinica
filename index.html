@@ -6948,7 +6948,7 @@ ${historialHtml}
         <p>${ex.descripcion || "Sin descripción"}</p>
         <small>📅 ${formatearFecha(ex.fechaPublicacion)} · ${ex.preguntas.length} preguntas · Grupo: <strong>${grupoNombre}</strong> · Intentos: ${maxIntentos}</small>
       </div>
-      <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">${accionesHtml}</div>`;
+      <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">${accionesHtml}${completado ? jvExamPdfButtons(ex.id) : ""}</div>`;
     cont.appendChild(card);
   });
   cont.querySelectorAll("[data-start-exam]").forEach(btn =>
@@ -24717,6 +24717,7 @@ function renderStudentOnlineWorkbook() {
         </div>
         <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
           ${accionesHtml}
+          ${completado ? jvExamPdfButtons(ex.id) : ""}
         </div>
       </div>`;
   });
@@ -24948,6 +24949,7 @@ function renderStudentReaders() {
         </div>
         <div class="exam-link-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
           ${acciones}
+          ${result ? jvExamPdfButtons(ex.id) : ""}
         </div>
       </div>`;
   });
@@ -32646,11 +32648,67 @@ function reconstruirResultadoIntentos(rows, examId, studentCode) {
   };
 }
 
+
+function jvExamPdfEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function jvExamPdfButtons(examId){
+ const rows=(window.jvExamAttemptRecords||[]).filter(r=>r.exam_id===examId&&r.status==="submitted").sort((a,b)=>Number(a.attempt_number)-Number(b.attempt_number));
+ if(!rows.length)return '<small>Comprobante histórico no disponible.</small>';
+ return rows.map(r=>r.exam_snapshot?.questions?.length
+ ? '<button class="btn btn-mini btn-azul" data-jv-exam-pdf="'+jvExamPdfEscape(examId)+'" data-jv-exam-attempt="'+Number(r.attempt_number)+'">📄 Descargar PDF · intento '+Number(r.attempt_number)+'</button>'
+ : '<small>Intento '+Number(r.attempt_number)+': sin copia histórica</small>').join("");
+}
+function jvExamPdfMedia(v,audio){
+ const u=String(v??"").trim();if(!/^(https?:\/\/|data:image\/|data:audio\/)/i.test(u))return "";
+ return audio?'<div class="media">Audio: <a href="'+jvExamPdfEscape(u)+'">abrir recurso</a></div>':'<img class="qimg" src="'+jvExamPdfEscape(u)+'">';
+}
+async function jvDescargarComprobanteExamen(examId,attemptNumber){
+ const row=(window.jvExamAttemptRecords||[]).find(r=>r.exam_id===examId&&Number(r.attempt_number)===Number(attemptNumber)&&r.status==="submitted");
+ const snap=row?.exam_snapshot;if(!row||!snap?.questions?.length){alert("Este intento no conserva una copia histórica exacta.");return;}
+ if(typeof window.html2pdf!=="function"){alert("No se pudo cargar el generador PDF. Recarga el portal.");return;}
+ const student=state.students?.[row.student_code]||{},qs=snap.questions,n=qs.length,avg=JSON.stringify(qs).length/Math.max(1,n);
+ const media=qs.some(q=>q.imagenPregunta||q.contextoImagen||q.audioPregunta||q.opcionesImagenes||q.opcionesAudio);
+ let cols=n<=10?2:n<=20?3:4;if(media||avg>900)cols=Math.max(1,cols-1);if(n>35&&avg<350&&!media)cols=5;
+ const fs=cols>=5?6.8:cols===4?7.2:cols===3?8:8.8;
+ const questions=qs.map((q,i)=>{
+  const sel=row.answers?.[String(i)]===undefined?null:Number(row.answers[String(i)]),cor=Number.isInteger(Number(q.correcta))?Number(q.correcta):null;
+  const opts=Array.isArray(q.opciones)?q.opciones:[],len=Math.max(opts.length,q.opcionesAudio?.length||0,q.opcionesImagenes?.length||0);
+  const options=Array.from({length:len},(_,j)=>{
+   const raw=opts[j],o=raw&&typeof raw==="object"?raw:{},label=typeof raw==="string"?raw:(o.texto||o.text||o.label||o.nombre||"Alternativa");
+   const chosen=sel===j,right=cor===j,tag=(chosen?"RESPUESTA DEL ALUMNO ":"")+(right?"RESPUESTA CORRECTA":"");
+   return '<div class="opt '+(chosen?"chosen ":"")+(right?"right":"")+'"><b>'+String.fromCharCode(65+j)+'.</b> '+jvExamPdfEscape(label)+
+    jvExamPdfMedia(o.imagen||o.image||q.opcionesImagenes?.[j],false)+jvExamPdfMedia(o.audio||o.urlAudio||q.opcionesAudio?.[j],true)+
+    (tag?'<small>'+tag+'</small>':"")+'</div>';
+  }).join("");
+  const prompt=q.enunciado||q.pregunta||q.texto||q.question||"",context=q.contexto||q.textoContexto||"";
+  const correctness=cor===null?"No especificada":sel===cor?"Correcta":"Incorrecta";
+  return '<article class="question"><div class="qhead"><b>Pregunta '+(i+1)+'</b><span>'+correctness+'</span></div>'+
+   (context?'<p>'+jvExamPdfEscape(context)+'</p>':"")+'<div class="prompt">'+jvExamPdfEscape(prompt)+'</div>'+
+   jvExamPdfMedia(q.contextoImagen||q.imagenPregunta||q.imagen,false)+jvExamPdfMedia(q.audioPregunta||q.audio,true)+
+   '<div>'+options+'</div><div class="answer">Marcada: <b>'+(sel===null?"Sin respuesta":"Alternativa "+String.fromCharCode(65+sel))+'</b></div></article>';
+ }).join("");
+ const start=row.started_at?new Date(row.started_at).toLocaleString("es-PE",{timeZone:"America/Lima"}):"—",end=row.submitted_at?new Date(row.submitted_at).toLocaleString("es-PE",{timeZone:"America/Lima"}):"—";
+ const letter=state.letterhead?'<div class="letter"><img src="'+jvExamPdfEscape(state.letterhead)+'"></div>':"";
+ const root=document.createElement("div");root.className="jv-exam-pdf";
+ root.innerHTML='<style>.jv-exam-pdf{font:8px/1.25 Arial;color:#1f2937;background:#fff;width:100%}.jv-exam-pdf *{box-sizing:border-box}.letter{text-align:center;margin-bottom:6px}.letter img{max-width:100%;max-height:80px;object-fit:contain}h1{font-size:15px;color:#173b60;margin:0 0 3px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;padding:6px;background:#f1f5f9;border-left:3px solid #fdb913;margin:6px 0}.score{font-size:12px;color:#173b60}.questions{display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:5px;align-items:start}.question{border:1px solid #d8e0e8;border-radius:4px;padding:5px;break-inside:avoid;page-break-inside:avoid;min-width:0}.qhead{display:flex;justify-content:space-between;border-bottom:1px solid #e5eaf0;padding-bottom:3px;margin-bottom:3px;font-size:'+fs+'px}.prompt{font-size:'+fs+'px;font-weight:600;margin:3px 0;overflow-wrap:anywhere}.question p{margin:2px 0;font-size:'+fs+'px}.opt{padding:2px 3px;margin-top:2px;border:1px solid #e5e7eb;border-radius:3px;font-size:'+fs+'px;overflow-wrap:anywhere}.chosen{border-color:#2563eb;background:#eff6ff}.right{border-color:#16a34a;background:#f0fdf4}.opt small{display:block;font-size:6px;font-weight:bold}.qimg{display:block;max-width:100%;max-height:70px;object-fit:contain;margin:3px auto}.media{font-size:6px;margin:2px 0}.answer{border-top:1px dashed #cbd5e1;padding-top:3px;margin-top:4px;font-size:'+fs+'px}.foot{font-size:6px;color:#64748b;margin-top:7px;text-align:center}</style>'+
+ letter+'<h1>'+jvExamPdfEscape(snap.examName||"Evaluación")+'</h1><div>COMPROBANTE OFICIAL · '+jvExamPdfEscape(String(snap.examType||"").toUpperCase())+'</div>'+
+ '<div class="meta"><div><b>Alumno:</b> '+jvExamPdfEscape(student.nombre||row.student_code)+'</div><div><b>Código:</b> '+jvExamPdfEscape(row.student_code)+'</div>'+
+ '<div><b>Grupo:</b> '+jvExamPdfEscape((snap.groupNames||[]).join(", ")||"—")+'</div><div><b>Intento:</b> '+Number(row.attempt_number)+'</div>'+
+ '<div><b>Inicio:</b> '+jvExamPdfEscape(start)+'</div><div><b>Entrega:</b> '+jvExamPdfEscape(end)+'</div>'+
+ '<div><b>Nota oficial:</b> <b class="score">'+Number(row.score??0)+' / 20</b></div><div><b>Correctas:</b> '+Number(row.correct_answers??0)+' · <b>Sin responder:</b> '+Number(row.unanswered??0)+'</div></div>'+
+ (snap.readerText?'<section style="border:1px solid #dbe3ec;padding:6px;margin-bottom:7px"><b>Reading passage</b><div>'+jvExamPdfEscape(snap.readerText).replace(/\n/g,"<br>")+'</div></section>':"")+
+ '<div class="questions">'+questions+'</div><div class="foot">Registro histórico inmutable · conserva la versión evaluada al momento de la entrega.</div>';
+ document.body.appendChild(root);const name=String(snap.examName||"evaluacion").replace(/[^a-z0-9-_]+/gi,"_").slice(0,50);
+ try{await window.html2pdf().set({margin:[5,5,6,5],filename:"Comprobante_"+name+"_"+row.student_code+"_intento"+row.attempt_number+".pdf",image:{type:"jpeg",quality:.92},html2canvas:{scale:1.5,useCORS:true,backgroundColor:"#fff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["avoid-all","css","legacy"]}}).from(root).save();}
+ catch(e){console.error(e);alert("No se pudo generar el PDF. Inténtalo nuevamente.");}finally{root.remove();}
+}
+if(!window.jvExamPdfClickBound){window.jvExamPdfClickBound=true;document.addEventListener("click",e=>{const b=e.target.closest("[data-jv-exam-pdf]");if(b)jvDescargarComprobanteExamen(b.dataset.jvExamPdf,b.dataset.jvExamAttempt);});}
+
 window.jvSyncExamAttempts = async function () {
   // exam_attempts conserva el historial y los borradores, pero las notas
   // oficiales se leen exclusivamente desde app_state, igual que Readers.
   const data = await invocarServicioIntentos({ action: "list" });
   const rows = data.attempts || [];
+  window.jvExamAttemptRecords = rows;
   state = await window.loadState();
   if (!state.examDrafts) state.examDrafts = {};
 
