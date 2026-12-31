@@ -9870,7 +9870,7 @@ const addAdminExamQuestion = (afterQuestion = null) => {
   const addNextButton = document.createElement("button");
   addNextButton.type = "button";
   addNextButton.className = "btn btn-mini btn-talento q-add-next-question";
-  addNextButton.textContent = "＋ Agregar pregunta";
+  addNextButton.textContent = "☁️ Guardar y agregar pregunta";
   addNextButton.style.cssText = "margin-left:auto;";
   stepNav.append(prevButton, nextButton, addNextButton);
   div.appendChild(stepNav);
@@ -9884,7 +9884,20 @@ const addAdminExamQuestion = (afterQuestion = null) => {
     const index = blocks.indexOf(div);
     if (index >= 0 && index < blocks.length - 1) jvShowAdminExamQuestion(blocks[index + 1]);
   });
-  addNextButton.addEventListener("click", () => addAdminExamQuestion(div));
+  addNextButton.addEventListener("click", async () => {
+    if (addNextButton.disabled) return;
+    const originalText = addNextButton.textContent;
+    addNextButton.disabled = true;
+    addNextButton.textContent = "⏳ Guardando…";
+    try {
+      const saved = await jvSaveAdminExamDraft();
+      if (!saved) return;
+      addAdminExamQuestion(div);
+    } finally {
+      addNextButton.disabled = false;
+      addNextButton.textContent = originalText;
+    }
+  });
 
   const syncMediosManual = () => {
     const tipo = document.querySelector('input[name="admExamTipo"]:checked')?.value || "final_exam";
@@ -10662,10 +10675,12 @@ async function jvSaveAdminExamDraft() {
     jvDraftStatus("Borrador guardado en Supabase · " + new Date().toLocaleString("es-PE"));
     btn.textContent = "☁️ Guardar cambios";
     await jvListAdminExamDrafts(false);
+    return true;
   } catch (error) {
     console.error("Error guardando borrador administrativo:", error);
     jvDraftStatus(error.message || "No se pudo guardar el borrador.", true);
     alert("No se pudo guardar el borrador: " + (error.message || "Error desconocido."));
+    return false;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = window.jvAdminCurrentExamDraftId ? "☁️ Guardar cambios" : "☁️ Guardar borrador"; jvUpdateDraftControls(); }
   }
