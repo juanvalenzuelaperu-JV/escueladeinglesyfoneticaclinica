@@ -290,6 +290,7 @@
       event.preventDefault();
       openForUpdate(button.dataset.updatePublication).catch(error => {
         console.error("No se pudo abrir el editor de actualización:", error);
+        if (window.jvAdminEditingPublishedExamId) resetMode(true);
         alert(error.message || "No se pudo abrir el editor.");
       });
     }, true);
