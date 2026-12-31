@@ -39402,15 +39402,13 @@ document.addEventListener('visibilitychange', async () => {
 
   function grupoAlumnoVigente(groupId) {
     const grupos = typeof getStudentGroups === 'function' ? getStudentGroups(currentStudentCode) : [];
-    return grupos.some(g => String(g.id) === String(groupId) && grupoVigenteMesActual(g));
+    return grupos.some(g => g.id === groupId && grupoVigenteMesActual(g));
   }
 
   function examenPermitidoAlumno(ex) {
     if (!esVisible(ex)) return false;
-    const gruposExamen = jvExamGroupIds(ex);
-    if (!gruposExamen.length) return true;
-    // En exámenes compartidos basta con pertenecer a cualquiera de los grupos asignados.
-    return gruposExamen.some(groupId => grupoAlumnoVigente(groupId));
+    if (!ex?.grupoId) return true;
+    return grupoAlumnoVigente(ex.grupoId);
   }
 
   function docentePuedeGestionar(ex) {
