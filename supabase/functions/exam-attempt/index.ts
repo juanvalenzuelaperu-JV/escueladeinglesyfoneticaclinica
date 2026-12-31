@@ -287,6 +287,16 @@ Deno.serve(async (req: Request) => {
       return json({ error: "El examen ya no está disponible." }, 404);
     }
 
+    // Evita calificar respuestas de una versión antigua si Coordinación acaba
+    // de actualizar el examen. El cliente sincronizará la nueva versión y podrá
+    // continuar; los intentos ya entregados se resuelven antes por idempotencia.
+    if (["save", "submit"].includes(action) && body?.examUpdatedAt &&
+        String(body.examUpdatedAt) !== String(exam.updatedAt || "")) {
+      return json({
+        error: "Coordinación acaba de actualizar este examen. Espera la sincronización de las nuevas preguntas y vuelve a intentarlo."
+      }, 409);
+    }
+
     if (!studentBelongsToExam(state, exam, code)) {
       return json({ error: "No perteneces a ninguno de los grupos asignados a este examen." }, 403);
     }
