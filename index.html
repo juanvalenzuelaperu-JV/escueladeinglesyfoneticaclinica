@@ -9890,9 +9890,25 @@ document.getElementById('btnVolverPeriodoGrupo')?.addEventListener('click', () =
     if (!inp || !inp.files?.[0]) { alert("Selecciona un archivo."); return; }
     subirLibroMes(gid, tipo, inp.files[0]);
   }));
+  cont.querySelectorAll("[data-upload-miniatura-libro]").forEach(btn => btn.addEventListener("click", () => {
+    const gid = btn.dataset.libroGroup;
+    const tipo = btn.dataset.uploadMiniaturaLibro;
+    const inp = document.getElementById('miniaturaLibroMes_' + gid + '_' + tipo);
+    if (!inp || !inp.files?.[0]) { alert("Selecciona una imagen para la miniatura."); return; }
+    subirMiniaturaLibroMes(gid, tipo, inp.files[0]);
+  }));
+  cont.querySelectorAll("[data-del-miniatura-libro]").forEach(btn => btn.addEventListener("click", async () => {
+    const gid = btn.dataset.libroGroup; const tipo = btn.dataset.delMiniaturaLibro;
+    if (!confirm("¿Quitar únicamente la miniatura? El archivo del libro se conservará.")) return;
+    const g = state.groups.find(x => x.id === gid); if (!g || !g.librosMes || !g.librosMes[tipo]) return;
+    delete g.librosMes[tipo].miniaturaUrl;
+    delete g.librosMes[tipo].portadaUrl;
+    delete g.librosMes[tipo].miniaturaNombre;
+    await saveState(); refreshAll();
+  }));
   cont.querySelectorAll("[data-del-libro-mes]").forEach(btn => btn.addEventListener("click", () => {
     const gid = btn.dataset.libroGroup; const tipo = btn.dataset.delLibroMes;
-    if (!confirm("¿Eliminar este libro?")) return;
+    if (!confirm("¿Eliminar este libro y su miniatura?")) return;
     const g = state.groups.find(x => x.id === gid); if (!g || !g.librosMes) return;
     delete g.librosMes[tipo];
     saveState(); refreshAll();
@@ -13965,7 +13981,8 @@ function renderSolicitudesDocente() {
 
 const LIBROS_TIPOS = [
   { id: 'class_book', nombre: 'Class Book', emoji: '📘' },
-  { id: 'readers', nombre: 'Readers', emoji: '📗' },
+  // Se conserva el identificador histórico "readers" para no perder los libros ya cargados.
+  { id: 'readers', nombre: 'Power-up', emoji: '📗' },
   { id: 'otro', nombre: 'Otro', emoji: '📙' }
 ];
 function getLibrosMes(groupId) {
@@ -13974,30 +13991,42 @@ function getLibrosMes(groupId) {
   if (!g.librosMes) g.librosMes = {};
   return g.librosMes;
 }
+function libroMiniaturaHTML(libro, tipo, groupId, mostrarAdmin) {
+  const src = libro && (libro.miniaturaUrl || libro.portadaUrl);
+  const visual = src
+    ? `<img src="${src}" alt="Miniatura de ${tipo}" style="width:100%;height:100%;object-fit:contain;border-radius:9px;">`
+    : `<div style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;color:var(--gris);font-size:.76rem;text-align:center;padding:6px;"><span style="font-size:1.8rem;">▧</span>Sin miniatura</div>`;
+  return `<div style="width:104px;min-width:104px;height:132px;border:1px solid var(--borde);border-radius:10px;background:#f8fafc;overflow:hidden;">${visual}</div>`;
+}
 function librosCardHTML(groupId, mostrarAdmin) {
   const libros = getLibrosMes(groupId);
   let html = `<div class="libros-section"><h5>📚 Libros del mes</h5>`;
   LIBROS_TIPOS.forEach(t => {
     const libro = libros[t.id];
-    html += `<div class="libro-card" style="flex-direction:column;align-items:stretch;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div class="libro-info">${t.emoji} <strong>${t.nombre}</strong>${libro ? `: ${libro.nombre}` : ' <span style="color:var(--gris);font-weight:400;">(sin archivo)</span>'}</div>
-        <div class="libro-actions">`;
+    html += `<div class="libro-card" style="display:flex;flex-direction:row;align-items:stretch;gap:12px;padding:12px;">
+      ${libroMiniaturaHTML(libro, t.nombre, groupId, mostrarAdmin)}
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;">
+        <div class="libro-info">${t.emoji} <strong>${t.nombre}</strong>${libro && libro.nombre ? `: ${libro.nombre}` : ' <span style="color:var(--gris);font-weight:400;">(sin archivo)</span>'}</div>
+        <div class="libro-actions" style="display:flex;flex-wrap:wrap;gap:6px;">`;
     if (libro && libro.url) {
       html += `<a href="${libro.url}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">👁️ Vista previa</a>
         <a href="${libro.url}" download="${libro.nombre || t.nombre}" class="btn btn-mini btn-verde">⬇️ Descargar</a>`;
-      if (mostrarAdmin) {
-        html += `<button type="button" class="btn btn-mini btn-rojo" data-del-libro-mes="${t.id}" data-libro-group="${groupId}">🗑️</button>`;
-      }
+      if (mostrarAdmin) html += `<button type="button" class="btn btn-mini btn-rojo" data-del-libro-mes="${t.id}" data-libro-group="${groupId}">🗑️ Eliminar libro</button>`;
     }
-    html += `</div></div>`;
     if (mostrarAdmin) {
-      html += `<div class="libro-upload-row" style="margin-top:8px;">
-        <input type="file" id="libroMes_${groupId}_${t.id}" accept=".pdf,.doc,.docx,image/*" style="font-size:.82rem;">
-        <button type="button" class="btn btn-mini btn-verde" data-upload-libro-mes="${t.id}" data-libro-group="${groupId}">${libro ? '🔄 Reemplazar' : '+ Subir'}</button>
-      </div>`;
-    }
-    html += `</div>`;
+      html += `</div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px;">
+          <label style="font-size:.78rem;font-weight:700;">Imagen de miniatura</label>
+          <input type="file" id="miniaturaLibroMes_${groupId}_${t.id}" accept="image/jpeg,image/png,image/webp" style="font-size:.78rem;max-width:230px;">
+          <button type="button" class="btn btn-mini btn-verde" data-upload-miniatura-libro="${t.id}" data-libro-group="${groupId}">${libro && (libro.miniaturaUrl || libro.portadaUrl) ? '🔄 Reemplazar imagen' : '+ Subir imagen'}</button>
+          ${libro && (libro.miniaturaUrl || libro.portadaUrl) ? `<button type="button" class="btn btn-mini btn-rojo" data-del-miniatura-libro="${t.id}" data-libro-group="${groupId}">Quitar imagen</button>` : ''}
+        </div>
+        <div class="libro-upload-row" style="margin-top:7px;">
+          <input type="file" id="libroMes_${groupId}_${t.id}" accept=".pdf,.doc,.docx,image/*" style="font-size:.82rem;">
+          <button type="button" class="btn btn-mini btn-verde" data-upload-libro-mes="${t.id}" data-libro-group="${groupId}">${libro && libro.url ? '🔄 Reemplazar archivo' : '+ Subir archivo'}</button>
+        </div>`;
+    } else html += `</div>`;
+    html += `</div></div>`;
   });
   html += `</div>`;
   return html;
@@ -14008,9 +14037,24 @@ async function subirLibroMes(groupId, tipo, file) {
   if (!g.librosMes) g.librosMes = {};
   try {
     const url = await procesarArchivo(file, 'libros');
-    g.librosMes[tipo] = { id: 'lib_' + Date.now(), nombre: file.name, url, tipo };
+    const anterior = g.librosMes[tipo] || {};
+    g.librosMes[tipo] = { ...anterior, id: anterior.id || 'lib_' + Date.now(), nombre: file.name, url, tipo };
     saveState(); refreshAll(); alert('✅ Libro subido.');
   } catch (e) { alert('Error: ' + e.message); }
+}
+async function subirMiniaturaLibroMes(groupId, tipo, file) {
+  const g = state.groups.find(x => x.id === groupId);
+  if (!g || !file) return;
+  if (!file.type || !file.type.startsWith('image/')) { alert('Selecciona un archivo de imagen.'); return; }
+  if (!g.librosMes) g.librosMes = {};
+  try {
+    const url = await procesarArchivo(file, 'libros-miniaturas');
+    const anterior = g.librosMes[tipo] || { id: 'lib_' + Date.now(), tipo };
+    g.librosMes[tipo] = { ...anterior, miniaturaUrl: url, miniaturaNombre: file.name };
+    const guardado = await saveState();
+    refreshAll();
+    alert('✅ Miniatura guardada.');
+  } catch (e) { alert('No se pudo guardar la miniatura: ' + e.message); }
 }
 function getLibrosDeGrupo(groupId) {
   return Object.values(getLibrosMes(groupId)).filter(Boolean);
@@ -14044,12 +14088,15 @@ function renderStudentLibros() {
     LIBROS_TIPOS.forEach(t => {
       const libro = libros[t.id];
       if (!libro || !libro.url) return;
-      html += `<div class="libro-card">
-        <div class="libro-info">${t.emoji} <strong>${t.nombre}</strong>: ${libro.nombre}</div>
-        <div class="libro-actions">
-          <a href="${libro.url}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">👁️ Vista previa</a>
-          <a href="${libro.url}" download="${libro.nombre}" class="btn btn-mini btn-verde">⬇️ Descargar</a>
-          <button type="button" class="btn btn-mini btn-slate" onclick="window.open('${libro.url}','_blank')">🖨️ Imprimir</button>
+      html += `<div class="libro-card" style="display:flex;align-items:stretch;gap:12px;padding:12px;">
+        ${libroMiniaturaHTML(libro, t.nombre, g.id, false)}
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;">
+          <div class="libro-info">${t.emoji} <strong>${t.nombre}</strong>: ${libro.nombre}</div>
+          <div class="libro-actions" style="display:flex;flex-wrap:wrap;gap:6px;">
+            <a href="${libro.url}" target="_blank" rel="noopener" class="btn btn-mini btn-azul">👁️ Vista previa</a>
+            <a href="${libro.url}" download="${libro.nombre}" class="btn btn-mini btn-verde">⬇️ Descargar</a>
+            <button type="button" class="btn btn-mini btn-slate" onclick="window.open('${libro.url}','_blank')">🖨️ Imprimir</button>
+          </div>
         </div>
       </div>`;
     });
