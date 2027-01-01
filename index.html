@@ -5268,7 +5268,6 @@ function renderIconografia() {
   cont.querySelectorAll("[data-reset-icono]").forEach(btn => btn.addEventListener("click", () => {
     if (confirm("¿Restablecer icono por defecto?")) { const k = btn.dataset.resetIcono; delete state.iconos[k]; if (k === "favicon") { delete state.favicon; try { renderFavicon(); } catch(e) {} } saveState(); renderIconografia(); aplicarIconosInterfaz(); }
   }));
-}
   renderFounderFrameEditor();
 }
 function renderFounderFrameEditor() {
