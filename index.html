@@ -329,6 +329,21 @@
   display: block;
 }
 
+/* Editor de encuadre institucional: usa las mismas coordenadas en escritorio y móvil. */
+.founder-frame-editor { margin:18px 0 22px; padding:18px; border:1px solid var(--borde); border-radius:14px; background:#fff; }
+.founder-frame-editor h4 { color:var(--slate); margin:0 0 6px; font-size:1rem; }
+.founder-frame-editor p { color:var(--gris); font-size:.84rem; margin:0 0 14px; }
+.founder-frame-stage { position:relative; width:min(100%,360px); aspect-ratio:3/4; margin:0 auto 14px; overflow:hidden; border-radius:12px; background:linear-gradient(145deg,#dce9f5,#edf3f9); border:1px solid #cbd5e1; cursor:grab; touch-action:none; }
+.founder-frame-stage:active { cursor:grabbing; }
+.founder-frame-stage img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; user-select:none; }
+.founder-frame-stage.is-empty { display:grid; place-items:center; color:#64748b; font-size:.9rem; padding:20px; text-align:center; }
+.founder-frame-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end; }
+.founder-frame-controls label { display:block; color:var(--slate); font-size:.82rem; font-weight:700; margin-bottom:5px; }
+.founder-frame-controls input[type=range] { width:100%; accent-color:var(--rosa); }
+.founder-frame-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+@media(max-width:600px) { .founder-frame-editor { padding:13px; } .founder-frame-controls { grid-template-columns:1fr; } }
+
+
 /* En pantallas pequeñas, el contenido fluye verticalmente sin recortes. */
 @media (max-width: 768px) {
   .fundador-editorial {
@@ -4134,6 +4149,16 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <div class="subpanel" id="mkt-subpanel-iconografia">
             <h4 style="color:var(--rosa);margin-bottom:14px;font-size:1rem;font-weight:800;">🎨 Iconografía de la Interfaz</h4>
             <p style="color:var(--gris);font-size:.88rem;margin-bottom:18px;">Sube imágenes para reemplazar los iconos del sistema. Los cambios se aplicarán automáticamente en toda la interfaz.</p>
+            <section class="founder-frame-editor" aria-label="Editor de encuadre de la fotografía institucional">
+              <h4>📷 Encuadre de la fotografía institucional</h4>
+              <p>Arrastra la fotografía para ajustar la zona visible y utiliza el control de zoom. Este encuadre se aplicará tanto en escritorio como en móvil.</p>
+              <div class="founder-frame-stage" id="founderFrameStage"><span>Sube primero la fotografía institucional desde Dirección del Portal Talento.</span></div>
+              <div class="founder-frame-controls">
+                <div><label for="founderFrameZoom">Ampliación</label><input type="range" id="founderFrameZoom" min="1" max="2.5" step=".01" value="1"></div>
+                <button type="button" class="btn btn-outline btn-mini" id="founderFrameReset">Restablecer</button>
+              </div>
+              <div class="founder-frame-actions"><button type="button" class="btn btn-rosa btn-mini" id="founderFrameSave">Guardar encuadre</button><span id="founderFrameStatus" aria-live="polite" style="align-self:center;color:var(--gris);font-size:.82rem;"></span></div>
+            </section>
             <div class="oficina-section">
               <h4>📄 Membrete institucional (Report Cards)</h4>
               <p style="color:var(--gris);font-size:.85rem;margin-bottom:10px;">Este membrete se usa en Report Cards y documentos oficiales.</p>
@@ -5243,6 +5268,63 @@ function renderIconografia() {
   cont.querySelectorAll("[data-reset-icono]").forEach(btn => btn.addEventListener("click", () => {
     if (confirm("¿Restablecer icono por defecto?")) { const k = btn.dataset.resetIcono; delete state.iconos[k]; if (k === "favicon") { delete state.favicon; try { renderFavicon(); } catch(e) {} } saveState(); renderIconografia(); aplicarIconosInterfaz(); }
   }));
+}
+  renderFounderFrameEditor();
+}
+function renderFounderFrameEditor() {
+  const stage = document.getElementById("founderFrameStage");
+  const zoomInput = document.getElementById("founderFrameZoom");
+  const resetButton = document.getElementById("founderFrameReset");
+  const saveButton = document.getElementById("founderFrameSave");
+  const status = document.getElementById("founderFrameStatus");
+  if (!stage || !zoomInput || !resetButton || !saveButton || !status || !state) return;
+  const frame = state.founderPhotoFrame || { x:50, y:35, zoom:1 };
+  let current = { x:Number(frame.x ?? 50), y:Number(frame.y ?? 35), zoom:Number(frame.zoom ?? 1) };
+  const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+  const paint = () => {
+    stage.innerHTML = "";
+    stage.classList.toggle("is-empty", !state.founderPhoto);
+    if (!state.founderPhoto) {
+      stage.textContent = "Sube primero la fotografía institucional desde Dirección del Portal Talento.";
+    } else {
+      const img = document.createElement("img");
+      img.src = state.founderPhoto;
+      img.alt = "Vista previa del encuadre institucional";
+      img.draggable = false;
+      img.style.objectPosition = current.x + "% " + current.y + "%";
+      img.style.transform = "scale(" + current.zoom + ")";
+      stage.appendChild(img);
+    }
+    zoomInput.value = String(current.zoom);
+  };
+  paint();
+  zoomInput.oninput = () => { current.zoom = clamp(Number(zoomInput.value)||1,1,2.5); paint(); };
+  resetButton.onclick = () => { current = {x:50,y:35,zoom:1}; paint(); status.textContent = "Ajuste restablecido; pulsa Guardar encuadre."; };
+  saveButton.onclick = () => {
+    if (!state.founderPhoto) { status.textContent = "Primero debes subir la fotografía."; return; }
+    state.founderPhotoFrame = { x:Math.round(current.x*10)/10, y:Math.round(current.y*10)/10, zoom:Math.round(current.zoom*100)/100 };
+    saveState();
+    renderFounderPhoto();
+    status.textContent = "Encuadre guardado.";
+  };
+  let pointer = null;
+  stage.onpointerdown = (event) => {
+    if (!state.founderPhoto) return;
+    pointer = { id:event.pointerId, x:event.clientX, y:event.clientY };
+    stage.setPointerCapture(event.pointerId);
+  };
+  stage.onpointermove = (event) => {
+    if (!pointer || pointer.id !== event.pointerId) return;
+    const rect = stage.getBoundingClientRect();
+    current.x = clamp(current.x - ((event.clientX-pointer.x)/Math.max(1,rect.width))*100,0,100);
+    current.y = clamp(current.y - ((event.clientY-pointer.y)/Math.max(1,rect.height))*100,0,100);
+    pointer.x = event.clientX; pointer.y = event.clientY;
+    const img = stage.querySelector("img");
+    if (img) img.style.objectPosition = current.x + "% " + current.y + "%";
+  };
+  const endDrag = () => { pointer = null; };
+  stage.onpointerup = endDrag;
+  stage.onpointercancel = endDrag;
 }
 function aplicarIconosInterfaz() {
   if (!state) return;
@@ -10130,7 +10212,7 @@ document.getElementById("btnSaveFounder")?.addEventListener("click", async () =>
   if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
   try {
     const url = await procesarImagen(fileInput.files[0], "fundador");
-    state.founderPhoto = url; saveState(); renderAdminFounder();
+    state.founderPhoto = url; state.founderPhotoFrame = { x:50, y:35, zoom:1 }; saveState(); renderAdminFounder();
     try { renderFounderPhoto(); } catch (e) {}
     const msg = document.getElementById("founderMsg");
     if (msg) { msg.classList.add("visible"); setTimeout(() => msg.classList.remove("visible"), 3000); }
@@ -13139,7 +13221,8 @@ function renderFounderPhoto() {
   const container = document.getElementById('fundadorFoto');
   if (!container) return;
   if (state.founderPhoto) {
-    container.innerHTML = `<img src="${state.founderPhoto}" alt="Fundador">`;
+    const frame = state.founderPhotoFrame || { x:50, y:35, zoom:1 };
+    container.innerHTML = `<img src="${state.founderPhoto}" alt="Fundador" style="object-position:${Number(frame.x ?? 50)}% ${Number(frame.y ?? 35)}%;transform:scale(${Number(frame.zoom ?? 1)});">`;
     container.style.padding = '0';
     container.style.overflow = 'hidden';
   } else {
