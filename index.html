@@ -167,40 +167,27 @@
   .seccion-cabecera p { color: var(--gris); font-size: 1.03rem; }
 
 /* =========================================
-   NUEVO DISEÑO EDITORIAL - FUNDADOR
+   DISEÑO EDITORIAL - FUNDADOR
    ========================================= */
 
 .fundador-heading {
-  text-align: center;
-  margin: 0 auto 42px;
-}
-
-.fundador-heading > span {
-  display: inline-block;
-  color: #2563a6;
-  font-size: .76rem;
-  font-weight: 800;
-  letter-spacing: .12em;
-  margin-bottom: 12px;
+  text-align: right;
+  margin: 0 0 18px;
 }
 
 .fundador-heading h2 {
-  color: #183b62;
-  font-size: clamp(2rem, 4vw, 2.8rem);
-  font-weight: 800;
-  margin-bottom: 10px;
-}
-
-.fundador-heading p {
-  color: #64748b;
-  font-size: .95rem;
+  color: var(--gris);
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
 }
 
 .fundador-editorial {
   display: grid;
-  grid-template-columns: minmax(280px, .85fr) 1.15fr;
-  gap: 48px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
   align-items: stretch;
+  height: clamp(470px, 44vw, 520px);
   background: #fff;
   border: 1px solid #e5edf5;
   border-radius: 22px;
@@ -208,8 +195,123 @@
   box-shadow: 0 12px 35px rgba(15, 45, 75, .07);
 }
 
+.fundador-presentacion {
+  min-width: 0;
+  min-height: 0;
+  padding: 25px 30px;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+.fundador-etiqueta {
+  display: inline-block;
+  align-self: flex-start;
+  background: #eaf2fb;
+  color: #2563a6;
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  margin-bottom: 10px;
+}
+
+.fundador-presentacion h3 {
+  font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  color: #183b62;
+  line-height: 1.12;
+  margin-bottom: 6px;
+}
+
+.fundador-presentacion h4 {
+  color: #2563a6;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 12px;
+}
+
+.fundador-presentacion p {
+  color: #52657b;
+  font-size: .84rem;
+  line-height: 1.48;
+  margin-bottom: 9px;
+}
+
+.fundador-presentacion .fundador-intro {
+  color: #334155;
+  font-size: .88rem;
+  font-weight: 500;
+}
+
+.fundador-libro {
+  border-left: 3px solid #d5a84b;
+  background: #f7f9fc;
+  padding: 9px 12px;
+  margin-top: 5px;
+  display: grid;
+  gap: 3px;
+}
+
+.fundador-libro span {
+  color: #64748b;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.fundador-libro strong {
+  color: #183b62;
+  font-size: .8rem;
+  line-height: 1.3;
+}
+
+.fundador-libro small {
+  color: #64748b;
+  font-size: .7rem;
+}
+
+.fundador-logros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  width: 100%;
+}
+
+.fundador-logro {
+  min-width: 0;
+  background: #f1f6fb;
+  border-radius: 9px;
+  padding: 10px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.fundador-logro strong {
+  display: block;
+  color: #2563a6;
+  font-size: clamp(.82rem, 1.25vw, 1.12rem);
+  line-height: 1.2;
+  font-weight: 800;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.fundador-logro span {
+  color: #52657b;
+  font-size: clamp(.58rem, .72vw, .7rem);
+  line-height: 1.25;
+}
+
 .fundador-media {
-  min-height: 480px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   background: linear-gradient(145deg, #dce9f5, #edf3f9);
   display: grid;
   place-items: center;
@@ -221,197 +323,69 @@
 .fundador-media img {
   width: 100%;
   height: 100%;
-  min-height: 480px;
+  min-height: 0;
   object-fit: cover;
   display: block;
 }
 
-.fundador-presentacion {
-  padding: 42px 42px 42px 0;
-  align-self: center;
-}
-
-.fundador-etiqueta {
-  display: inline-block;
-  background: #eaf2fb;
-  color: #2563a6;
-  padding: 7px 13px;
-  border-radius: 5px;
-  font-size: .72rem;
-  font-weight: 800;
-  letter-spacing: .08em;
-  margin-bottom: 17px;
-}
-
-.fundador-presentacion h3 {
-  font-size: clamp(1.8rem, 3vw, 2.4rem);
-  color: #183b62;
-  line-height: 1.15;
-  margin-bottom: 10px;
-}
-
-.fundador-presentacion h4 {
-  color: #2563a6;
-  font-size: .9rem;
-  font-weight: 700;
-  margin-bottom: 22px;
-}
-
-.fundador-presentacion p {
-  color: #52657b;
-  font-size: .94rem;
-  line-height: 1.8;
-  margin-bottom: 15px;
-}
-
-.fundador-presentacion .fundador-intro {
-  color: #334155;
-  font-size: 1rem;
-  font-weight: 500;
-}
-
-.fundador-libro {
-  border-left: 3px solid #d5a84b;
-  background: #f7f9fc;
-  padding: 13px 16px;
-  margin-top: 20px;
-  display: grid;
-  gap: 5px;
-}
-
-.fundador-libro span {
-  color: #64748b;
-  font-size: .68rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-}
-
-.fundador-libro strong {
-  color: #183b62;
-  font-size: .9rem;
-}
-
-.fundador-libro small {
-  color: #64748b;
-}
-
-.fundador-logros {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 15px;
-  margin-top: 26px;
-}
-
-.fundador-logro {
-  background: #f1f6fb;
-  border-radius: 12px;
-  padding: 22px 14px;
-  text-align: center;
-}
-
-.fundador-logro strong {
-  display: block;
-  color: #2563a6;
-  font-size: 1.35rem;
-  font-weight: 800;
-  margin-bottom: 7px;
-}
-
-.fundador-logro span {
-  color: #52657b;
-  font-size: .8rem;
-}
-
-.fundador-trayectoria {
-  margin-top: 38px;
-  padding: 25px 30px;
-  border-top: 1px solid #e5edf5;
-}
-
-.fundador-trayectoria h4 {
-  color: #183b62;
-  font-size: 1.15rem;
-  margin-bottom: 22px;
-}
-
-.fundador-hito {
-  display: grid;
-  grid-template-columns: 170px 1fr;
-  gap: 20px;
-  padding: 13px 0;
-  border-bottom: 1px solid #edf1f5;
-}
-
-.fundador-hito span {
-  color: #2563a6;
-  font-weight: 800;
-  font-size: .85rem;
-}
-
-.fundador-hito p {
-  color: #52657b;
-  font-size: .9rem;
-}
- /* DISEÑO RESPONSIVE - FUNDADOR */
-
+/* En pantallas pequeñas, el contenido fluye verticalmente sin recortes. */
 @media (max-width: 768px) {
-
   .fundador-editorial {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .fundador-media {
-    min-height: 360px;
-    max-height: 430px;
-  }
-
-  .fundador-media img {
-    min-height: 360px;
-    max-height: 430px;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
 
   .fundador-presentacion {
-    padding: 28px 24px 30px;
+    padding: 26px 24px;
+  }
+
+  .fundador-presentacion p {
+    font-size: .9rem;
+    line-height: 1.55;
   }
 
   .fundador-logros {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 14px;
+    padding-top: 0;
   }
 
   .fundador-logro {
-    padding: 18px 10px;
+    padding: 12px 8px;
   }
 
-  .fundador-trayectoria {
-    padding: 24px 10px;
+  .fundador-logro strong {
+    font-size: 1.05rem;
   }
 
-  .fundador-hito {
-    grid-template-columns: 1fr;
-    gap: 5px;
+  .fundador-logro span {
+    font-size: .72rem;
+  }
+
+  .fundador-media {
+    height: 340px;
+    min-height: 0;
+    grid-row: 1;
+  }
+
+  .fundador-media img {
+    height: 340px;
   }
 
   .fundador-heading {
-    margin-bottom: 30px;
+    margin-bottom: 16px;
   }
 }
 
 @media (max-width: 380px) {
+  .fundador-presentacion {
+    padding: 22px 18px;
+  }
 
   .fundador-media,
   .fundador-media img {
-    min-height: 300px;
-    max-height: 350px;
-  }
-
-  .fundador-presentacion {
-    padding: 24px 18px;
-  }
-
-  .fundador-logro strong {
-    font-size: 1.15rem;
+    height: 290px;
   }
 }
 
@@ -2039,22 +2013,15 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   <div class="contenedor">
 
     <div class="fundador-heading">
-     <h2>Líder de nuestra institución</h2>
-      </div>
+      <h2>Líder de nuestra institución</h2>
+    </div>
 
     <div class="fundador-editorial">
 
-      <!-- FOTOGRAFÍA -->
-      <div class="fundador-media" id="fundadorFoto">
-        👨‍🏫
-      </div>
-
-      <!-- PRESENTACIÓN -->
+      <!-- A3. ÁREA DE PRESENTACIÓN -->
       <div class="fundador-presentacion">
 
-        <span class="fundador-etiqueta">
-          FUNDADOR Y DIRECTOR
-        </span>
+        <span class="fundador-etiqueta">FUNDADOR Y DIRECTOR</span>
 
         <h3>Juan Valenzuela Mejía</h3>
 
@@ -2087,47 +2054,37 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
           <small>Autor · 2025</small>
         </div>
 
-      </div>
-    </div>
+        <!-- A4–A7. INDICADORES INTEGRADOS AL PIE DE A3 -->
+        <div class="fundador-logros">
 
-    <!-- INDICADORES DE TRAYECTORIA -->
-    <div class="fundador-logros">
+          <div class="fundador-logro">
+            <strong>16+</strong>
+            <span>Años de experiencia</span>
+          </div>
 
-      <div class="fundador-logro">
-        <strong>16+</strong>
-        <span>Años de experiencia</span>
-      </div>
+          <div class="fundador-logro">
+            <strong>ESL / TESOL</strong>
+            <span>Formación metodológica</span>
+          </div>
 
-      <div class="fundador-logro">
-        <strong>ESL / TESOL</strong>
-        <span>Formación metodológica</span>
-      </div>
+          <div class="fundador-logro">
+            <strong>IPA</strong>
+            <span>Fonética y articulación</span>
+          </div>
 
-      <div class="fundador-logro">
-        <strong>IPA</strong>
-        <span>Fonética y articulación</span>
-      </div>
+          <div class="fundador-logro">
+            <strong>Investigación</strong>
+            <span>Análisis de voz inglesa</span>
+          </div>
 
-      <div class="fundador-logro">
-        <strong>Investigación</strong>
-        <span>Análisis de voz inglesa</span>
-      </div>
-
-    </div>
-
-    <!-- EXPERIENCIA -->
-    <div class="fundador-trayectoria">
-      <h4>Trayectoria profesional</h4>
-
-      <div class="fundador-hito">
-        <span>2020 – Actualidad</span>
-        <p>Director en Escuela de Inglés y Fonética Clínica EIRL.</p>
+        </div>
       </div>
 
-      <div class="fundador-hito">
-        <span>2018</span>
-        <p>Especialista en Terapia del Lenguaje (AECCYS).</p>
+      <!-- A2. ÁREA FOTOGRÁFICA -->
+      <div class="fundador-media" id="fundadorFoto">
+        👨‍🏫
       </div>
+
     </div>
 
   </div>
