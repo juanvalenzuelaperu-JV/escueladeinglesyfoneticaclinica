@@ -4142,7 +4142,40 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
               <div class="mensaje-exito" id="letterheadMsg">✅ Membrete guardado.</div>
               <div class="letterhead-preview-box" id="letterheadPreviewBox"><p style="color:var(--gris);font-size:0.9rem;">No hay membrete cargado.</p></div>
             </div>
-            <div id="iconografiaLista"></div>
+            <div class="oficina-section jv-founder-crop-editor" id="jvFounderCropEditor">
+  <h4>🖼️ Encuadre del retrato institucional</h4>
+  <p style="color:var(--gris);font-size:.85rem;margin-bottom:12px;">Arrastra la fotografía dentro del marco para ajustar su posición. El encuadre guardado se reflejará en «Líder de nuestra institución», tanto en escritorio como en móvil.</p>
+  <div class="jv-founder-crop-layout">
+    <div class="jv-founder-crop-stage" id="jvFounderCropStage" aria-label="Mesa de trabajo para encuadrar el retrato">
+      <img id="jvFounderCropImage" alt="Vista previa del retrato institucional">
+      <div class="jv-founder-crop-guide"><span>VISTA PREVIA · A2</span></div>
+      <div class="jv-founder-crop-empty" id="jvFounderCropEmpty">Primero carga una fotografía institucional.</div>
+    </div>
+    <div class="jv-founder-crop-controls">
+      <label for="jvFounderCropZoom">Zoom <strong id="jvFounderCropZoomValue">1.00×</strong></label>
+      <input id="jvFounderCropZoom" type="range" min="1" max="2.5" step=".01" value="1">
+      <div class="jv-founder-crop-actions">
+        <button type="button" class="btn btn-slate btn-mini" id="jvFounderCropReset">↺ Restablecer</button>
+        <button type="button" class="btn btn-rosa btn-mini" id="jvFounderCropSave">Guardar encuadre</button>
+      </div>
+      <p id="jvFounderCropStatus" style="font-size:.8rem;color:var(--gris);margin-top:8px;">Los cambios todavía no se han guardado.</p>
+    </div>
+  </div>
+</div>
+<style>
+.jv-founder-crop-layout{display:grid;grid-template-columns:minmax(180px,280px) minmax(180px,1fr);gap:20px;align-items:center}
+.jv-founder-crop-stage{position:relative;width:100%;max-width:280px;aspect-ratio:5/6;overflow:hidden;background:#e8eef5;border:2px solid #cbd5e1;border-radius:12px;cursor:grab;touch-action:none;user-select:none}
+.jv-founder-crop-stage.dragging{cursor:grabbing}
+.jv-founder-crop-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transform-origin:center center}
+.jv-founder-crop-guide{position:absolute;inset:8%;border:1px dashed rgba(255,255,255,.85);box-shadow:0 0 0 999px rgba(15,23,42,.08);pointer-events:none}
+.jv-founder-crop-guide span{position:absolute;left:5px;top:5px;padding:3px 6px;background:rgba(15,23,42,.68);color:white;font-size:9px;font-weight:800;letter-spacing:.08em;border-radius:4px}
+.jv-founder-crop-empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:#64748b;font-size:.85rem}
+.jv-founder-crop-controls label{display:flex;justify-content:space-between;gap:10px;color:#334155;font-size:.85rem}
+.jv-founder-crop-controls input{width:100%;margin:14px 0}
+.jv-founder-crop-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:620px){.jv-founder-crop-layout{grid-template-columns:minmax(0,1fr)}.jv-founder-crop-stage{max-width:100%;width:min(100%,280px);margin:auto}}
+</style>
+<div id="iconografiaLista"></div>
           </div>
           <div class="subpanel" id="mkt-subpanel-cumples">
             <h4 style="color:var(--rosa);margin-bottom:14px;font-size:1rem;font-weight:800;">🎂 Cumpleaños · Docentes y Alumnos</h4>
@@ -10130,7 +10163,7 @@ document.getElementById("btnSaveFounder")?.addEventListener("click", async () =>
   if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
   try {
     const url = await procesarImagen(fileInput.files[0], "fundador");
-    state.founderPhoto = url; saveState(); renderAdminFounder();
+    state.founderPhoto = url; state.founderPhotoFrame = { x: 50, y: 35, zoom: 1 }; saveState(); renderAdminFounder();
     try { renderFounderPhoto(); } catch (e) {}
     const msg = document.getElementById("founderMsg");
     if (msg) { msg.classList.add("visible"); setTimeout(() => msg.classList.remove("visible"), 3000); }
@@ -13139,7 +13172,8 @@ function renderFounderPhoto() {
   const container = document.getElementById('fundadorFoto');
   if (!container) return;
   if (state.founderPhoto) {
-    container.innerHTML = `<img src="${state.founderPhoto}" alt="Fundador">`;
+    const frame = state.founderPhotoFrame || { x: 50, y: 35, zoom: 1 };
+    container.innerHTML = `<img src="${state.founderPhoto}" alt="Fundador" style="object-position:${frame.x}% ${frame.y}%;transform:scale(${frame.zoom || 1});">`;
     container.style.padding = '0';
     container.style.overflow = 'hidden';
   } else {
@@ -40379,5 +40413,34 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   finally{saveButton.disabled=!form.querySelector('input:not([readonly]):not(:disabled),select:not(:disabled)')?true:false;saveButton.textContent='Save Technical Profile'}
  });
  window.CAPSStudentProfileUI={open:()=>setTab('profile'),showCaptureNotice:showModal};setTab('spectrogram');
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
+  const stage=document.getElementById('jvFounderCropStage');
+  const img=document.getElementById('jvFounderCropImage');
+  const empty=document.getElementById('jvFounderCropEmpty');
+  const zoom=document.getElementById('jvFounderCropZoom');
+  const zoomValue=document.getElementById('jvFounderCropZoomValue');
+  const status=document.getElementById('jvFounderCropStatus');
+  const save=document.getElementById('jvFounderCropSave');
+  if(!stage||!img||!zoom||!save)return;
+  let frame={x:50,y:35,zoom:1},drag=null;
+  function read(){const f=window.state?.founderPhotoFrame||{};frame={x:Number.isFinite(+f.x)?+f.x:50,y:Number.isFinite(+f.y)?+f.y:35,zoom:Number.isFinite(+f.zoom)?Math.max(1,+f.zoom):1};}
+  function paint(){img.style.objectPosition=frame.x+'% '+frame.y+'%';img.style.transform='scale('+frame.zoom+')';zoom.value=String(frame.zoom);zoomValue.textContent=frame.zoom.toFixed(2)+'×';}
+  function load(){read();const src=window.state?.founderPhoto||'';img.src=src;img.style.display=src?'block':'none';empty.style.display=src?'none':'grid';paint();status.textContent=src?'Arrastra la imagen y ajusta el zoom.':'Primero carga una fotografía institucional.';}
+  const observer=new MutationObserver(()=>{if(stage.isConnected)load();});
+  observer.observe(document.getElementById('mkt-subpanel-iconografia')||stage,{childList:true,subtree:true});
+  document.querySelectorAll('[data-mkt-subtab="iconografia"]').forEach(b=>b.addEventListener('click',()=>setTimeout(load,0)));
+  stage.addEventListener('pointerdown',e=>{if(!window.state?.founderPhoto)return;drag={x:e.clientX,y:e.clientY,fx:frame.x,fy:frame.y};stage.classList.add('dragging');stage.setPointerCapture(e.pointerId);});
+  stage.addEventListener('pointermove',e=>{if(!drag)return;const rect=stage.getBoundingClientRect();frame.x=Math.max(0,Math.min(100,drag.fx-(e.clientX-drag.x)/rect.width*100));frame.y=Math.max(0,Math.min(100,drag.fy-(e.clientY-drag.y)/rect.height*100));paint();status.textContent='Encuadre modificado · pulsa «Guardar encuadre» para aplicarlo.';});
+  const stop=()=>{drag=null;stage.classList.remove('dragging');};
+  stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);
+  zoom.addEventListener('input',()=>{frame.zoom=Number(zoom.value);paint();status.textContent='Zoom modificado · pulsa «Guardar encuadre» para aplicarlo.';});
+  document.getElementById('jvFounderCropReset')?.addEventListener('click',()=>{frame={x:50,y:35,zoom:1};paint();status.textContent='Encuadre restablecido en la mesa de trabajo. Aún falta guardarlo.';});
+  save.addEventListener('click',()=>{if(!window.state?.founderPhoto){alert('Primero carga una fotografía institucional.');return;}window.state.founderPhotoFrame={x:Math.round(frame.x*100)/100,y:Math.round(frame.y*100)/100,zoom:Math.round(frame.zoom*100)/100};const result=window.saveState();if(result===false){status.textContent='No se confirmó el guardado. Inténtalo nuevamente.';return;}try{window.renderFounderPhoto?.();}catch(e){}status.textContent='✓ Encuadre guardado y aplicado a la presentación pública.';});
+  load();
 })();
 </script>
