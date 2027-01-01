@@ -467,6 +467,14 @@
     font-weight: 600;
     line-height: 1.25;
   }
+
+  /* Igualar los encabezados institucionales al tamaño de «Bienvenido a Portales». */
+  #fundador .fundador-heading h2,
+  #horarios .seccion-cabecera h2,
+  #galeria .seccion-cabecera h2,
+  #cursos .seccion-cabecera h2 {
+    font-size: .82rem;
+  }
   .portal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; max-width: 1140px; margin: 0 auto; }
   .portal-card { border-radius: 20px; padding: 38px 24px; text-align: center; background: #fff; box-shadow: var(--sombra); border: 2px solid transparent; transition: all .3s ease; position: relative; overflow: hidden; }
   .portal-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; }
