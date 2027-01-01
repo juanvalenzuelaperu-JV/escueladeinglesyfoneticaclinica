@@ -468,12 +468,32 @@
     line-height: 1.25;
   }
 
-  /* Igualar los encabezados institucionales al tamaño de «Bienvenido a Portales». */
+  /* Encabezados institucionales unificados: gris, alineados arriba a la derecha y compactos. */
+  #fundador.seccion,
+  #horarios.seccion,
+  #galeria.seccion,
+  #cursos.seccion {
+    padding-top: 44px;
+  }
+  #fundador .fundador-heading,
+  #horarios .seccion-cabecera,
+  #galeria .seccion-cabecera,
+  #cursos .seccion-cabecera {
+    width: 100%;
+    max-width: none;
+    text-align: right;
+    margin: 0 0 22px;
+  }
   #fundador .fundador-heading h2,
   #horarios .seccion-cabecera h2,
   #galeria .seccion-cabecera h2,
   #cursos .seccion-cabecera h2 {
+    margin: 0;
+    color: var(--gris);
     font-size: .82rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: right;
   }
   .portal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; max-width: 1140px; margin: 0 auto; }
   .portal-card { border-radius: 20px; padding: 38px 24px; text-align: center; background: #fff; box-shadow: var(--sombra); border: 2px solid transparent; transition: all .3s ease; position: relative; overflow: hidden; }
