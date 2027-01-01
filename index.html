@@ -166,6 +166,31 @@
   .reading-featured-btn.secondary:hover { background:#0d2b49; }
   .reading-featured-btn[aria-disabled="true"] { opacity:.48; pointer-events:none; }
   .reading-featured-foot { color:#718096; font-size:.56rem; font-weight:800; letter-spacing:.13em; text-align:center; padding:11px 4px 2px; }
+  /* Reading Community: compactación real de la tarjeta, incluida la zona de portada. */
+  @media (min-width:861px) {
+    .reading-featured { max-width:360px; padding:10px; }
+    .reading-featured-title { font-size:1.22rem; padding:0 4px 7px; }
+    .reading-featured-head { padding:2px 4px 7px; }
+    .reading-featured-kicker { padding:6px 11px; font-size:.72rem; }
+    .reading-featured-image-wrap { height:190px; display:flex; align-items:center; justify-content:center; }
+    .reading-featured-image { width:100%; height:100%; object-fit:contain; }
+    .reading-featured-image-placeholder { min-height:0; height:100%; }
+    .reading-featured-body { padding:8px 4px 2px; }
+    .reading-featured-book { font-size:.96rem; margin-bottom:3px; }
+    .reading-featured-genre { font-size:.64rem; margin-bottom:7px; }
+    .reading-featured-powered { margin-top:4px; padding:3px 6px; }
+  }
+  @media (max-width:860px) {
+    .reading-featured { padding:10px; }
+    .reading-featured-title { font-size:1.28rem; padding-bottom:7px; }
+    .reading-featured-head { padding:3px 4px 7px; }
+    .reading-featured-kicker { padding:6px 11px; font-size:.74rem; }
+    .reading-featured-image-wrap { height:205px; display:flex; align-items:center; justify-content:center; }
+    .reading-featured-image { width:100%; height:100%; object-fit:contain; }
+    .reading-featured-image-placeholder { min-height:0; height:100%; }
+    .reading-featured-body { padding:9px 4px 2px; }
+    .reading-featured-genre { margin-bottom:8px; }
+  }
   @media (prefers-reduced-motion: reduce) { .reading-featured,.reading-featured * { animation:none !important; transition:none !important; } }
 
   .seccion { padding: 84px 0; }
