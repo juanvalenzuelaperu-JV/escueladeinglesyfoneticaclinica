@@ -416,6 +416,47 @@
 }
 
   .grid-cursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; }
+  /* Horarios disponibles: 4 columnas en escritorio; las filas crecen con los grupos. */
+  #gridHorarios {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+  #gridHorarios .tarjeta-curso {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 17px 15px;
+  }
+  #gridHorarios .tarjeta-curso h3 {
+    font-size: 1.05rem !important;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  #gridHorarios .tarjeta-curso ul { gap: 5px !important; margin-bottom: 12px !important; }
+  #gridHorarios .tarjeta-curso ul li {
+    font-size: .82rem !important;
+    line-height: 1.35;
+    gap: 6px !important;
+  }
+  #gridHorarios .tarjeta-curso ul li span:first-child {
+    font-size: .95rem !important;
+    flex-shrink: 0;
+  }
+  #gridHorarios .tarjeta-curso > button {
+    margin-top: auto;
+    padding: 9px 10px;
+    font-size: .82rem;
+    line-height: 1.25;
+  }
+  @media (max-width: 1050px) {
+    #gridHorarios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    #gridHorarios { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    #gridHorarios .tarjeta-curso { padding: 18px 16px; }
+  }
   .tarjeta-curso { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 30px 26px; box-shadow: var(--sombra); transition: transform .25s ease, box-shadow .25s ease; position: relative; }
   .tarjeta-curso .grupo-portada-mini { display:block; flex:0 0 52px; width:52px; height:52px; object-fit:cover; border-radius:9px; border:1px solid var(--borde); box-shadow:0 3px 10px rgba(15,40,70,.12); }
   .grupo-portada-preview { margin-top:9px; }
@@ -2117,7 +2158,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       </div>
 
     <!-- Aquí el JavaScript inyectará las tarjetas de tus grupos reales -->
-    <div id="gridHorarios" class="grid-cursos" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));"></div>
+    <div id="gridHorarios" class="grid-cursos"></div>
   </div>
 </section> 
 <section id="portal" class="seccion">
@@ -5310,12 +5351,12 @@ function renderHorariosTable() {
     let fechasHtml = '';
     if (fechaInicio || fechaFin) {
       fechasHtml = `
-        <li style="font-size:.9rem; color:var(--texto); display:flex; gap:8px; align-items:center;">
-          <span style="font-size:1.1rem;">🟢</span>
+        <li style="font-size:.82rem; color:var(--texto); display:flex; gap:6px; align-items:center;">
+          <span style="font-size:.95rem;">🟢</span>
           <span><strong>Inicio:</strong> ${fechaInicio ? formatearFecha(fechaInicio) : '—'}</span>
         </li>
-        <li style="font-size:.9rem; color:var(--texto); display:flex; gap:8px; align-items:center;">
-          <span style="font-size:1.1rem;">🔴</span>
+        <li style="font-size:.82rem; color:var(--texto); display:flex; gap:6px; align-items:center;">
+          <span style="font-size:.95rem;">🔴</span>
           <span><strong>Fin:</strong> ${fechaFin ? formatearFecha(fechaFin) : '—'}</span>
         </li>
       `;
@@ -5326,7 +5367,7 @@ function renderHorariosTable() {
     card.style.borderTop = `4px solid ${colorAsignado}`;
 
     card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:9px;">
         <span class="group-nivel" style="background:${colorAsignado}20; color:${colorAsignado};">${nivelTexto}</span>
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:800; padding:4px 10px; border-radius:50px;">🟢 Abierto</span>
@@ -5334,18 +5375,18 @@ function renderHorariosTable() {
         </div>
       </div>
       
-      <h3 style="font-size:1.3rem; margin-bottom:4px; color:${colorAsignado};">${g.nombre}</h3>
-      <p style="font-size:.88rem; color:var(--gris); margin-bottom:16px;">Programa: ${g.programa || '—'}</p>
+      <h3 style="font-size:1.05rem; margin-bottom:4px; color:${colorAsignado};">${g.nombre}</h3>
+      <p style="font-size:.82rem; color:var(--gris); margin-bottom:10px;">Programa: ${g.programa || '—'}</p>
 
-      <ul style="display:grid; gap:8px; margin-bottom:20px; list-style:none; padding:0;">
-        <li style="font-size:.9rem; color:var(--texto); display:flex; gap:8px; align-items:center;">
-          <span style="font-size:1.1rem;">📅</span> <strong>${g.frecuencia || '—'}</strong>
+      <ul style="display:grid; gap:5px; margin-bottom:12px; list-style:none; padding:0;">
+        <li style="font-size:.82rem; color:var(--texto); display:flex; gap:6px; align-items:center;">
+          <span style="font-size:.95rem;">📅</span> <strong>${g.frecuencia || '—'}</strong>
         </li>
-        <li style="font-size:.9rem; color:var(--texto); display:flex; gap:8px; align-items:center;">
-          <span style="font-size:1.1rem;">⏰</span> ${g.horario || '—'}
+        <li style="font-size:.82rem; color:var(--texto); display:flex; gap:6px; align-items:center;">
+          <span style="font-size:.95rem;">⏰</span> ${g.horario || '—'}
         </li>
-        <li style="font-size:.9rem; color:var(--texto); display:flex; gap:8px; align-items:center;">
-          <span style="font-size:1.1rem;">👨‍🏫</span> ${teacherName}
+        <li style="font-size:.82rem; color:var(--texto); display:flex; gap:6px; align-items:center;">
+          <span style="font-size:.95rem;">👨‍🏫</span> ${teacherName}
         </li>
         ${fechasHtml}
       </ul>
