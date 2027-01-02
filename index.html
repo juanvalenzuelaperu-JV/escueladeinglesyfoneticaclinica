@@ -2030,16 +2030,17 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .heritage-room{position:relative;max-width:1080px;margin:auto;padding:14px 16px 16px;border:1px solid rgba(202,165,99,.62);border-radius:8px;background:linear-gradient(145deg,#342719,#21180f 48%,#392a1b);box-shadow:0 28px 65px rgba(0,0,0,.5),inset 0 0 0 5px rgba(222,188,126,.07),inset 0 0 35px rgba(0,0,0,.65)}
 .heritage-room:before{content:"";position:absolute;inset:8px;border:1px solid rgba(222,188,126,.19);pointer-events:none}
 .heritage-room-top{display:flex;justify-content:flex-start;gap:12px;color:#c9a96b;font-size:.61rem;font-weight:800;letter-spacing:.19em;padding:4px 5px 12px}
-.heritage-photo-stage{height:clamp(300px,42vh,460px);position:relative;z-index:1;overflow:hidden;border-radius:3px;background:radial-gradient(ellipse at 50% 45%,#4b3824 0%,#251b12 65%,#120e0a 100%);box-shadow:inset 0 0 45px rgba(0,0,0,.75);padding:8px}
-.heritage-photos{display:grid;width:100%;height:100%;grid-template-columns:repeat(70,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2px;overflow:hidden}
+.heritage-photo-stage{height:clamp(300px,42vh,460px);position:relative;z-index:1;overflow:hidden;border-radius:3px;background:transparent;box-shadow:none;padding:8px}
+.heritage-photos{display:grid;width:100%;height:100%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:5px;overflow:hidden}
 .heritage-photo{min-width:0;min-height:0;margin:0;overflow:hidden;background:rgba(12,9,6,.45);border:1px solid rgba(205,169,104,.2);border-radius:2px}
 .heritage-photo img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
-.heritage-scene{height:clamp(190px,24vh,240px);position:relative;z-index:1;overflow:hidden;border-radius:3px;background:radial-gradient(ellipse at 50% 45%,#4b3824 0%,#251b12 65%,#120e0a 100%);box-shadow:inset 0 0 45px rgba(0,0,0,.75);margin-top:10px}
-.heritage-scene canvas{display:block;width:100%;height:100%;outline:none}
-.heritage-shelf-fallback{display:none;position:relative;z-index:1;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;padding:16px;background:linear-gradient(#21170f,#3a2818);min-height:170px;margin-top:10px}
-.heritage-shelf-fallback button{min-height:142px;border:1px solid #b18a4e;border-radius:5px;background:linear-gradient(110deg,#182b3a,#27445a 18%,#152b3c 72%,#0d1a27);color:#f2dfb4;box-shadow:5px 8px 12px #080706;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:14px}
-.heritage-shelf-fallback button strong{font:700 1.45rem Georgia,serif}.heritage-shelf-fallback button span{font-size:.65rem;letter-spacing:.13em;color:#d5bd8a}
-@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-photo-stage{height:clamp(260px,40vh,360px);padding:5px}.heritage-scene{height:clamp(155px,22vh,190px)}.heritage-room-top{font-size:.5rem;letter-spacing:.1em}.heritage-shelf-fallback{gap:9px;padding:10px}.heritage-shelf-fallback button{min-height:110px}}
+.heritage-shelf-fallback{display:grid;position:relative;z-index:1;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:13px;padding:12px 16px 18px;background:transparent;min-height:132px;margin-top:0}
+.heritage-shelf-fallback button{position:relative;min-height:132px;border:1px solid #c3a36a;border-radius:4px;background:linear-gradient(100deg,#111d27 0%,#24394a 12%,#172b3b 48%,#0c1822 100%);color:#f2dfb4;box-shadow:4px 7px 10px rgba(0,0,0,.5),inset 4px 0 5px rgba(255,255,255,.08);cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:14px 10px;transition:transform .18s ease,box-shadow .18s ease}
+.heritage-shelf-fallback button:before{content:"";position:absolute;inset:7px;border:1px solid rgba(210,177,112,.55);pointer-events:none}
+.heritage-shelf-fallback button:hover,.heritage-shelf-fallback button[aria-pressed="true"]{transform:translateY(-4px);box-shadow:5px 11px 14px rgba(0,0,0,.62),0 0 0 2px rgba(201,169,107,.35)}
+.heritage-shelf-fallback button strong{font:700 1.45rem Georgia,serif;letter-spacing:.04em}
+.heritage-shelf-fallback button span{font-size:.58rem;letter-spacing:.12em;color:#d5bd8a}
+@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-photo-stage{height:clamp(260px,40vh,360px);padding:5px}.heritage-room-top{font-size:.5rem;letter-spacing:.1em}.heritage-shelf-fallback{gap:9px;padding:10px}.heritage-shelf-fallback button{min-height:110px}}
 @media(prefers-reduced-motion:reduce){.heritage-library *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 </style>
@@ -2183,8 +2184,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <div id="heritagePhotoStage" class="heritage-photo-stage" aria-label="Espacio de exposición fotográfica">
         <div id="heritagePhotos" class="heritage-photos"></div>
       </div>
-      <div id="heritageScene" class="heritage-scene" aria-label="Estantería tridimensional de álbumes históricos"></div>
-      <div id="heritageShelfFallback" class="heritage-shelf-fallback" aria-label="Colección de álbumes por año"></div>
+      <div id="heritageShelfFallback" class="heritage-shelf-fallback" aria-label="Álbumes escolares por año"></div>
     </div>
     <div id="publicGallery" class="gallery-grid" hidden></div>
   </div>
@@ -40661,7 +40661,6 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
-  let sceneGeneration=0,disposeScene=null;
   const safeYear=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1900&&n<=2100?String(n):''};
   const photos=()=>Array.isArray(state?.marketingPhotos)?state.marketingPhotos:[];
   const yearSelect=$('mktPhotoYear');
@@ -40682,10 +40681,13 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     const grid=$('heritagePhotos');if(!grid)return;
     selectedAlbumYear=year;
     grid.replaceChildren();
-    album[1].slice(0,350).forEach((photo,index)=>{
+    album[1].slice(0,30).forEach((photo,index)=>{
       const fig=document.createElement('figure');fig.className='heritage-photo';
       const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||('Fotografía '+String(index+1)+' del álbum '+year);img.loading='lazy';img.decoding='async';
       fig.append(img);grid.append(fig);
+    });
+    document.querySelectorAll('#heritageShelfFallback button[data-album-year]').forEach(button=>{
+      button.setAttribute('aria-pressed',button.dataset.albumYear===String(year)?'true':'false');
     });
   }
   let marketingPreviewPhotos=[],marketingPreviewIndex=0;
@@ -40737,59 +40739,26 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     });
   };
   window.renderPublicGallery=function(){
-    const legacy=$('publicGallery'),scene=$('heritageScene'),fallback=$('heritageShelfFallback'),grid=$('heritagePhotos');
-    if(!scene||!fallback)return;
-    const generation=++sceneGeneration;if(disposeScene){disposeScene();disposeScene=null}
-    const list=albums();fallback.replaceChildren();scene.replaceChildren();
-    if(!list.length){selectedAlbumYear=null;if(grid)grid.replaceChildren();const p=document.createElement('p');p.textContent='La colección fotográfica se está preparando.';p.style.cssText='color:#e7d4aa;text-align:center;padding:55px 15px';fallback.style.display='block';fallback.append(p);return}
-    list.forEach(([year,items])=>{
-      const b=document.createElement('button');b.type='button';b.innerHTML='<strong></strong><span></span>';
-      b.querySelector('strong').textContent=year==='Por clasificar'?year:year;
-      b.querySelector('span').textContent=items.length+' FOTOGRAFÍA(S)';
-      b.addEventListener('click',()=>openAlbum(year));fallback.append(b);
-    });
-    fallback.style.display='grid';
+    const legacy=$('publicGallery'),shelf=$('heritageShelfFallback'),grid=$('heritagePhotos');
+    if(!shelf||!grid)return;
+    const list=albums();shelf.replaceChildren();
     if(legacy)legacy.hidden=true;
-    if(selectedAlbumYear&&list.some(([year])=>year===selectedAlbumYear))openAlbum(selectedAlbumYear);
-    else if(selectedAlbumYear){selectedAlbumYear=null;if(grid)grid.replaceChildren()}
-    (async()=>{
-      try{
-        const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-        if(generation!==sceneGeneration||!scene.isConnected||!scene.clientWidth)return;
-        const width=scene.clientWidth,height=scene.clientHeight;
-        const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
-        renderer.domElement.setAttribute('aria-label','Estantería 3D. Usa clic o toca un álbum para abrirlo.');renderer.domElement.tabIndex=0;scene.replaceChildren(renderer.domElement);fallback.style.display='none';
-        const world=new THREE.Scene();world.background=new THREE.Color(0x24190f);
-        const camera=new THREE.PerspectiveCamera(38,width/height,.1,100);camera.position.set(0,3.1,10.5);camera.lookAt(0,1.25,0);
-        world.add(new THREE.AmbientLight(0xffdca4,1.65));
-        const lamp=new THREE.PointLight(0xffc66e,42,24);lamp.position.set(0,6,5);world.add(lamp);
-        const shelfMat=new THREE.MeshStandardMaterial({color:0x5a351b,roughness:.55,metalness:.12});
-        for(let level=0;level<2;level++){const plank=new THREE.Mesh(new THREE.BoxGeometry(10.6,.18,.9),shelfMat);plank.position.set(0,.28+level*2.05,0);world.add(plank)}
-        const bookGroup=new THREE.Group();world.add(bookGroup);
-        const bookMeshes=[];
-        list.forEach(([year,items],i)=>{
-          const row=i<Math.ceil(list.length/2)?0:1,index=row===0?i:i-Math.ceil(list.length/2);
-          const count=row===0?Math.ceil(list.length/2):list.length-Math.ceil(list.length/2);
-          const spacing=Math.min(1.45,9.4/Math.max(count,1)),x=(index-(count-1)/2)*spacing;
-          const colors=[0x18344a,0x56311f,0x263c31,0x4a2630,0x34435b,0x6b4b24];
-          const material=new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.48,metalness:.28});
-          const book=new THREE.Mesh(new THREE.BoxGeometry(.68,1.55,.62),material);book.position.set(x,1.12+row*2.05,0);book.userData.year=year;book.userData.items=items;book.rotation.z=(i%2?-.035:.035);bookGroup.add(book);bookMeshes.push(book);
-          const spine=new THREE.Mesh(new THREE.BoxGeometry(.045,1.4,.64),new THREE.MeshStandardMaterial({color:0xc39b55,metalness:.7,roughness:.35}));spine.position.set(x-.25,1.12+row*2.05,.02);bookGroup.add(spine);
-        });
-        const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let downX=0,downY=0,dragging=false;
-        function selectAt(event){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(bookMeshes)[0];if(hit)openAlbum(hit.object.userData.year)}
-        renderer.domElement.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;dragging=false});
-        renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons){const dx=e.clientX-downX;if(Math.abs(dx)>3)dragging=true;bookGroup.rotation.y=Math.max(-.3,Math.min(.3,bookGroup.rotation.y+dx*.0015));downX=e.clientX}});
-        renderer.domElement.addEventListener('pointerup',e=>{if(!dragging)selectAt(e)});
-        renderer.domElement.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const first=bookMeshes[0];if(first)openAlbum(first.userData.year)}});
-        let frame=0;function animate(){frame=requestAnimationFrame(animate);renderer.render(world,camera)}animate();
-        const resize=new ResizeObserver(()=>{if(!scene.clientWidth)return;const w=scene.clientWidth,h=scene.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(scene);
-        disposeScene=()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.dispose()};
-      }catch(error){console.info('Biblioteca 3D no disponible; se mantiene la estantería accesible.',error)}
-    })();
+    if(!list.length){
+      selectedAlbumYear=null;grid.replaceChildren();
+      const empty=document.createElement('p');empty.textContent='Los álbumes aparecerán aquí cuando se organicen fotografías por año en Marketing.';empty.style.cssText='grid-column:1/-1;color:#e7d4aa;text-align:center;padding:28px 12px;margin:0';
+      shelf.append(empty);return;
+    }
+    list.forEach(([year,items])=>{
+      const button=document.createElement('button');button.type='button';button.dataset.albumYear=year;button.setAttribute('aria-pressed','false');
+      const title=document.createElement('strong');title.textContent=year;
+      const subtitle=document.createElement('span');subtitle.textContent='JV · HERITAGE';
+      button.append(title,subtitle);button.addEventListener('click',()=>openAlbum(year));shelf.append(button);
+    });
+    const target=list.some(([year])=>year===selectedAlbumYear)?selectedAlbumYear:list[0][0];
+    openAlbum(target);
   };
   const originalRender=window.renderMarketingGallery;
-  document.addEventListener('DOMContentLoaded',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
+  window.addEventListener('portal:state-ready',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
+  if(typeof portalStateAvailable!=='undefined'&&portalStateAvailable){try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}}
 })();
 </script>
