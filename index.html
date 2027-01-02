@@ -40709,7 +40709,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
         const width=scene.clientWidth,height=scene.clientHeight;
         const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
-        renderer.domElement.setAttribute('aria-label','Estantería 3D. Usa clic o toca un álbum para abrirlo.');renderer.domElement.tabIndex=0;scene.replaceChildren(renderer.domElement);
+        renderer.domElement.setAttribute('aria-label','Estantería 3D. Usa clic o toca un álbum para abrirlo.');renderer.domElement.tabIndex=0;scene.replaceChildren(renderer.domElement);fallback.style.display='none';
         const world=new THREE.Scene();world.background=new THREE.Color(0x24190f);
         const camera=new THREE.PerspectiveCamera(38,width/height,.1,100);camera.position.set(0,3.1,10.5);camera.lookAt(0,1.25,0);
         world.add(new THREE.AmbientLight(0xffdca4,1.65));
@@ -40748,12 +40748,6 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       // El año se aplica a las nuevas entradas desde el controlador de carga existente.
       window.__heritageUploadYear=year||null;
     },true);
-  }
-  $('heritageBack')?.addEventListener('click',()=>{if(view)view.hidden=true;scene.scrollIntoView({behavior:'smooth',block:'center'})});
-  const originalUpload=document.getElementById('btnUploadPhoto');
-  if(originalUpload&&!originalUpload.dataset.heritageUploadPatched){
-    originalUpload.dataset.heritageUploadPatched='1';
-    originalUpload.addEventListener('click',()=>{setTimeout(()=>{const input=$('mktPhotoYear');if(input)input.value=''},100)},false);
   }
   const originalRender=window.renderMarketingGallery;
   document.addEventListener('DOMContentLoaded',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
