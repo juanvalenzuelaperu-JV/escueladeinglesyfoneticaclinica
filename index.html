@@ -40647,6 +40647,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
+  let sceneGeneration=0,disposeScene=null;
   const safeYear=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1900&&n<=2100?String(n):''};
   const photos=()=>Array.isArray(state?.marketingPhotos)?state.marketingPhotos:[];
   function albums(){
@@ -40690,6 +40691,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   window.renderPublicGallery=function(){
     const legacy=$('publicGallery'),scene=$('heritageScene'),fallback=$('heritageShelfFallback'),view=$('heritageAlbumView');
     if(!scene||!fallback)return;
+    const generation=++sceneGeneration;if(disposeScene){disposeScene();disposeScene=null}
     const list=albums();fallback.replaceChildren();scene.replaceChildren();
     if(view)view.hidden=true;
     if(!list.length){const p=document.createElement('p');p.textContent='La colección fotográfica se está preparando.';p.style.cssText='color:#e7d4aa;text-align:center;padding:70px 15px';fallback.style.display='block';fallback.append(p);return}
@@ -40704,7 +40706,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     (async()=>{
       try{
         const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-        if(!scene.isConnected||!scene.clientWidth)return;
+        if(generation!==sceneGeneration||!scene.isConnected||!scene.clientWidth)return;
         const width=scene.clientWidth,height=scene.clientHeight;
         const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -40734,7 +40736,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
         renderer.domElement.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const first=bookMeshes[0];if(first)openAlbum(first.userData.year)}});
         let frame=0;function animate(){frame=requestAnimationFrame(animate);renderer.render(world,camera)}animate();
         const resize=new ResizeObserver(()=>{if(!scene.clientWidth)return;const w=scene.clientWidth,h=scene.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(scene);
-        window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.dispose()},{once:true});
+        disposeScene=()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.dispose()};
       }catch(error){console.info('Biblioteca 3D no disponible; se mantiene la estantería accesible.',error)}
     })();
   };
