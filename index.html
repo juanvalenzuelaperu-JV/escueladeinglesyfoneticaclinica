@@ -13660,8 +13660,8 @@ function renderPublicGallery() {
       leaf.style.animation = 'none';
       void leaf.offsetWidth;
       leaf.style.animation = movingForward
-        ? 'heritageSpreadFlipForward 1180ms cubic-bezier(.32,.02,.22,1) forwards'
-        : 'heritageSpreadFlipBackward 1180ms cubic-bezier(.32,.02,.22,1) forwards';
+        ? 'heritageSpreadFlipForward 1380ms cubic-bezier(.4,0,.2,1) forwards'
+        : 'heritageSpreadFlipBackward 1380ms cubic-bezier(.4,0,.2,1) forwards';
       sync();
     };
     leaf.addEventListener('animationend', event => {
@@ -40468,24 +40468,34 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .heritage-carousel-counter{min-width:160px;color:#f2dfb6;font-size:.78rem;text-align:center}
   @media(max-width:560px){.heritage-carousel-stage{min-height:330px}.heritage-photo-viewport{height:clamp(245px,68vw,300px)}.heritage-photo-page,.heritage-page-leaf-face{padding:7px 6px}.heritage-photo-page img,.heritage-page-leaf-face img{border-width:3px}.heritage-carousel-controls{gap:6px}.heritage-carousel-nav,.heritage-carousel-close{padding:8px 11px;font-size:.72rem}}
   @media(prefers-reduced-motion:reduce){.heritage-carousel-cover{transition:none!important}.heritage-page-leaf{animation-duration:.01ms!important}}
+  /* Page Curl: curvatura progresiva, borde levantado y sombra móvil. */
+  .heritage-photo-viewport{perspective:2100px}
+  .heritage-page-leaf{transform-style:preserve-3d;backface-visibility:visible;filter:drop-shadow(5px 9px 8px rgba(30,18,8,.22))}
+  .heritage-page-leaf-face{background:linear-gradient(100deg,#e9dec9 0%,#fffdf6 13%,#f8f0e1 72%,#e4d4b9 100%);transition:none}
+  .heritage-page-leaf-front{background:linear-gradient(100deg,#f8f1e4 0%,#fffdf7 52%,#e8dcc7 100%)}
+  .heritage-page-leaf-back{background:linear-gradient(260deg,#f8f1e4 0%,#fffdf7 52%,#e8dcc7 100%)}
+  .heritage-page-leaf:before{inset:-1px;z-index:5;background:linear-gradient(90deg,rgba(50,31,13,0) 0%,rgba(50,31,13,0) 48%,rgba(55,34,14,.08) 66%,rgba(35,20,8,.42) 88%,rgba(255,255,255,.72) 96%,rgba(91,60,29,.18) 100%);opacity:0;filter:blur(1.2px)}
+  .heritage-page-leaf:after{top:0;bottom:0;right:-1px;width:25px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.92) 34%,rgba(123,91,52,.38) 68%,rgba(44,28,14,.12));opacity:0;filter:blur(.6px)}
   @keyframes heritageSpreadFlipForward{
-    0%{transform:rotateY(0deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1);border-radius:3px}
-    18%{transform:rotateY(-34deg) rotateX(4deg) rotateZ(-1deg) scaleX(.98) translateZ(12px);filter:brightness(.92);border-radius:3px 12px 10px 3px}
-    44%{transform:rotateY(-92deg) rotateX(7deg) rotateZ(-1.4deg) scaleX(.91) translateZ(23px);filter:brightness(.78);border-radius:4px 23px 21px 4px}
-    70%{transform:rotateY(-151deg) rotateX(3deg) rotateZ(-.5deg) scaleX(.97) translateZ(12px);filter:brightness(.87);border-radius:3px 12px 11px 3px}
-    100%{transform:rotateY(-180deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1);border-radius:3px}
+    0%{transform:rotateY(0deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1) drop-shadow(0 2px 1px rgba(0,0,0,.08));border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+    12%{transform:rotateY(-17deg) rotateX(2deg) rotateZ(-.5deg) scaleX(.99) translateZ(7px);filter:brightness(.96) drop-shadow(3px 7px 5px rgba(0,0,0,.16));border-radius:2px 9px 8px 2px;clip-path:polygon(0 0,100% 0,98% 22%,100% 48%,97% 73%,100% 100%,0 100%)}
+    34%{transform:rotateY(-62deg) rotateX(7deg) rotateZ(-1.2deg) scaleX(.94) translateZ(22px);filter:brightness(.84) drop-shadow(9px 15px 11px rgba(0,0,0,.25));border-radius:3px 24px 21px 3px;clip-path:polygon(0 0,94% 0,100% 18%,91% 39%,100% 59%,92% 82%,98% 100%,0 100%)}
+    53%{transform:rotateY(-112deg) rotateX(9deg) rotateZ(-1.5deg) scaleX(.9) translateZ(29px);filter:brightness(.76) drop-shadow(12px 18px 13px rgba(0,0,0,.28));border-radius:4px 28px 25px 4px;clip-path:polygon(0 0,87% 0,97% 20%,84% 43%,98% 64%,87% 84%,94% 100%,0 100%)}
+    76%{transform:rotateY(-158deg) rotateX(4deg) rotateZ(-.5deg) scaleX(.97) translateZ(12px);filter:brightness(.9) drop-shadow(4px 8px 6px rgba(0,0,0,.17));border-radius:3px 12px 10px 3px;clip-path:polygon(0 0,97% 0,100% 25%,96% 50%,100% 76%,97% 100%,0 100%)}
+    100%{transform:rotateY(-180deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0));border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
   }
   @keyframes heritageSpreadFlipBackward{
-    0%{transform:rotateY(0deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1);border-radius:3px}
-    18%{transform:rotateY(34deg) rotateX(4deg) rotateZ(1deg) scaleX(.98) translateZ(12px);filter:brightness(.92);border-radius:12px 3px 3px 10px}
-    44%{transform:rotateY(92deg) rotateX(7deg) rotateZ(1.4deg) scaleX(.91) translateZ(23px);filter:brightness(.78);border-radius:23px 4px 4px 21px}
-    70%{transform:rotateY(151deg) rotateX(3deg) rotateZ(.5deg) scaleX(.97) translateZ(12px);filter:brightness(.87);border-radius:12px 3px 3px 11px}
-    100%{transform:rotateY(180deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1);border-radius:3px}
+    0%{transform:rotateY(0deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1) drop-shadow(0 2px 1px rgba(0,0,0,.08));border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+    12%{transform:rotateY(17deg) rotateX(2deg) rotateZ(.5deg) scaleX(.99) translateZ(7px);filter:brightness(.96) drop-shadow(-3px 7px 5px rgba(0,0,0,.16));border-radius:9px 2px 2px 8px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,3% 76%,0 50%,2% 22%)}
+    34%{transform:rotateY(62deg) rotateX(7deg) rotateZ(1.2deg) scaleX(.94) translateZ(22px);filter:brightness(.84) drop-shadow(-9px 15px 11px rgba(0,0,0,.25));border-radius:24px 3px 3px 21px;clip-path:polygon(6% 0,100% 0,100% 100%,2% 100%,9% 82%,0 59%,9% 39%)}
+    53%{transform:rotateY(112deg) rotateX(9deg) rotateZ(1.5deg) scaleX(.9) translateZ(29px);filter:brightness(.76) drop-shadow(-12px 18px 13px rgba(0,0,0,.28));border-radius:28px 4px 4px 25px;clip-path:polygon(13% 0,100% 0,100% 100%,6% 100%,13% 84%,2% 64%,16% 43%)}
+    76%{transform:rotateY(158deg) rotateX(4deg) rotateZ(.5deg) scaleX(.97) translateZ(12px);filter:brightness(.9) drop-shadow(-4px 8px 6px rgba(0,0,0,.17));border-radius:12px 3px 3px 10px;clip-path:polygon(3% 0,100% 0,100% 100%,3% 100%,0 76%,4% 50%,0 25%)}
+    100%{transform:rotateY(180deg) rotateX(0deg) rotateZ(0deg) scaleX(1) translateZ(0);filter:brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0));border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
   }
-  .heritage-page-leaf[style*="heritageSpreadFlip"]:before{animation:heritageLeafShade 1180ms ease-in-out both}
-  .heritage-page-leaf[style*="heritageSpreadFlip"]:after{animation:heritageLeafEdge 1180ms ease-in-out both}
-  @keyframes heritageLeafShade{0%,100%{opacity:0}35%,55%{opacity:.9}78%{opacity:.35}}
-  @keyframes heritageLeafEdge{0%,100%{opacity:0}30%,62%{opacity:.92}82%{opacity:.2}}
+  .heritage-page-leaf[style*="heritageSpreadFlip"]:before{animation:heritageLeafShade 1380ms cubic-bezier(.4,0,.2,1) both}
+  .heritage-page-leaf[style*="heritageSpreadFlip"]:after{animation:heritageLeafEdge 1380ms cubic-bezier(.4,0,.2,1) both}
+  @keyframes heritageLeafShade{0%,100%{opacity:0;transform:translateX(0) scaleX(.7)}22%{opacity:.25}42%,58%{opacity:.95;transform:translateX(-5px) scaleX(1.15)}82%{opacity:.28;transform:translateX(3px) scaleX(.85)}}
+  @keyframes heritageLeafEdge{0%,100%{opacity:0;transform:translateX(0)}28%,64%{opacity:.95;transform:translateX(-3px)}84%{opacity:.18;transform:translateX(2px)}}
 
 </style>
 <script>
