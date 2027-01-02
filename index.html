@@ -1997,6 +1997,37 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .adm-alumno-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px;padding-top:13px;border-top:1px solid #edf1f5;}
 @media(max-width:900px){.adm-alumnos-grid{grid-template-columns:repeat(3,minmax(0,1fr));}.adm-alumno-fields{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:560px){.adm-alumnos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.adm-alumno-name{font-size:.78rem;padding:9px 7px;min-height:52px;}.adm-alumno-detail{padding:13px;}.adm-alumno-fields{grid-template-columns:1fr;}}
+
+/* HERITAGE LIBRARY · biblioteca histórica 3D */
+.heritage-library{background:radial-gradient(ellipse at 50% 0%,#27313b 0%,#111820 52%,#090d12 100%);color:#f4ead3;padding:76px 0 88px;position:relative;overflow:hidden}
+.heritage-library:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 48%,rgba(201,161,83,.045) 48.2%,transparent 48.5%);pointer-events:none}
+.heritage-heading{position:relative;text-align:center;max-width:760px;margin:0 auto 34px}
+.heritage-heading h2{color:#f2dfb4;font-family:Georgia,serif;font-size:clamp(2rem,4vw,3rem);letter-spacing:.025em;margin:8px 0 10px}
+.heritage-heading p{color:#c5b99f;font-size:.98rem}
+.heritage-eyebrow{display:inline-block;color:#d7b56c;font-size:.66rem;font-weight:900;letter-spacing:.24em}
+.heritage-room{position:relative;max-width:1080px;margin:auto;padding:18px 22px 16px;border:1px solid rgba(202,165,99,.62);border-radius:8px;background:linear-gradient(145deg,#342719,#21180f 48%,#392a1b);box-shadow:0 28px 65px rgba(0,0,0,.5),inset 0 0 0 5px rgba(222,188,126,.07),inset 0 0 35px rgba(0,0,0,.65)}
+.heritage-room:before{content:"";position:absolute;inset:8px;border:1px solid rgba(222,188,126,.19);pointer-events:none}
+.heritage-room-top,.heritage-room-bottom{display:flex;justify-content:space-between;gap:12px;color:#c9a96b;font-size:.61rem;font-weight:800;letter-spacing:.19em;padding:4px 5px 12px}
+.heritage-room-bottom{padding:12px 5px 2px;border-top:1px solid rgba(205,169,104,.25)}
+.heritage-scene{height:390px;position:relative;z-index:1;overflow:hidden;border-radius:3px;background:radial-gradient(ellipse at 50% 45%,#4b3824 0%,#251b12 65%,#120e0a 100%);box-shadow:inset 0 0 45px rgba(0,0,0,.75)}
+.heritage-scene canvas{display:block;width:100%;height:100%;outline:none}
+.heritage-shelf-fallback{display:none;position:relative;z-index:1;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;padding:22px;background:linear-gradient(#21170f,#3a2818);min-height:200px}
+.heritage-shelf-fallback button{min-height:142px;border:1px solid #b18a4e;border-radius:5px;background:linear-gradient(110deg,#182b3a,#27445a 18%,#152b3c 72%,#0d1a27);color:#f2dfb4;box-shadow:5px 8px 12px #080706;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:14px}
+.heritage-shelf-fallback button strong{font:700 1.45rem Georgia,serif}.heritage-shelf-fallback button span{font-size:.65rem;letter-spacing:.13em;color:#d5bd8a}
+.heritage-album-view{max-width:1080px;margin:25px auto 0;padding:24px;border:1px solid rgba(202,165,99,.5);background:linear-gradient(145deg,#1d252c,#11171d);border-radius:8px;box-shadow:0 15px 35px rgba(0,0,0,.28)}
+.heritage-album-view[hidden]{display:none}
+.heritage-album-toolbar{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:20px}
+.heritage-album-toolbar h3{font:700 1.8rem Georgia,serif;color:#f2dfb4;margin:4px 0}
+.heritage-album-toolbar p{color:#b8ad98;font-size:.82rem}
+.heritage-back{border:1px solid #b58d4f;color:#e7cf9b;background:transparent;padding:10px 15px;border-radius:4px;font:700 .78rem inherit;cursor:pointer}
+.heritage-back:hover{background:rgba(210,174,105,.12)}
+.heritage-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.heritage-photo{margin:0;padding:9px;background:linear-gradient(145deg,#e5d5b3,#bca477);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.3);color:#2d2418}
+.heritage-photo img{display:block;width:100%;height:220px;object-fit:contain;background:#15191d}
+.heritage-photo figcaption{padding:9px 3px 3px;font:600 .78rem Georgia,serif;overflow-wrap:anywhere}
+@media(max-width:650px){.heritage-library{padding:54px 0}.heritage-room{padding:12px 10px}.heritage-scene{height:300px}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}}
+@media(prefers-reduced-motion:reduce){.heritage-library *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 <style id="adminExamBuilderCompactStyles">
 #admNewExamForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -2128,10 +2159,24 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   </div>
 </section>
 
-<section id="galeria" class="seccion">
+<section id="galeria" class="seccion heritage-library">
   <div class="contenedor">
-    <div class="seccion-cabecera"><h2>Nuestra Escuela en Imágenes</h2></div>
-    <div id="publicGallery" class="gallery-grid"></div>
+    <div class="heritage-heading">
+      <span class="heritage-eyebrow">ARCHIVO INSTITUCIONAL · MEMORIA VIVA</span>
+      <h2>Biblioteca histórica</h2>
+      <p>Un recorrido por los años, las experiencias y los momentos que construyen nuestra historia.</p>
+    </div>
+    <div class="heritage-room">
+      <div class="heritage-room-top"><span>JV · HERITAGE COLLECTION</span><span>ARCHIVO FOTOGRÁFICO</span></div>
+      <div id="heritageScene" class="heritage-scene" aria-label="Estantería tridimensional de álbumes históricos"></div>
+      <div id="heritageShelfFallback" class="heritage-shelf-fallback" aria-label="Colección de álbumes por año"></div>
+      <div class="heritage-room-bottom"><span>COLECCIÓN CRONOLÓGICA</span><span>SELECCIONA UN VOLUMEN PARA EXPLORAR</span></div>
+    </div>
+    <div id="heritageAlbumView" class="heritage-album-view" hidden>
+      <div class="heritage-album-toolbar"><div><span class="heritage-eyebrow">ARCHIVO FOTOGRÁFICO</span><h3 id="heritageAlbumTitle">Álbum</h3><p id="heritageAlbumCount"></p></div><button type="button" class="heritage-back" id="heritageBack">← Volver a la biblioteca</button></div>
+      <div id="heritagePhotos" class="heritage-photos"></div>
+    </div>
+    <div id="publicGallery" class="gallery-grid" hidden></div>
   </div>
 </section>
  
@@ -4147,6 +4192,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
             <div class="tform">
               <h4>➕ Subir nuevas fotos (sin límite por operación)</h4>
               <div class="campo"><label>Título / Descripción (opcional)</label><input type="text" id="mktPhotoTitle" placeholder="Ej: Clases de fonética"></div>
+              <div class="campo"><label>Año del álbum (opcional)</label><input type="number" id="mktPhotoYear" min="1900" max="2100" placeholder="Ej: 2024"><small style="color:#64748b;">Si no conoces el año, déjalo vacío. Podrás clasificar cada foto después.</small></div>
               <div class="campo"><label>Seleccionar imágenes (JPG/PNG, máx. 2MB c/u)</label><input type="file" id="mktPhotoFile" accept="image/*" multiple></div>
               <div class="tform-acciones"><button class="btn btn-rosa btn-mini" id="btnUploadPhoto">Subir Fotos</button></div>
               <div class="mensaje-exito" id="mktPhotoMsg">✅ Fotos subidas.</div>
@@ -12931,7 +12977,7 @@ document.getElementById("btnUploadPhoto").addEventListener("click", async () => 
   const titleInput = document.getElementById("mktPhotoTitle"); const fileInput = document.getElementById("mktPhotoFile"); const files = fileInput.files;
   if (!files || !files.length) { alert("Selecciona imágenes."); return; }
   let count = 0; const title = titleInput.value.trim();
-  for (let i = 0; i < files.length; i++) { const file = files[i]; if (file.size > MAX_IMG_SIZE) { alert(`${file.name} muy grande.`); continue; } try { const url = await procesarImagen(file, "galeria"); state.marketingPhotos.push({ id: "photo_" + Date.now() + "_" + i, title, src: url }); count++; } catch (e) {} }
+  for (let i = 0; i < files.length; i++) { const file = files[i]; if (file.size > MAX_IMG_SIZE) { alert(`${file.name} muy grande.`); continue; } try { const url = await procesarImagen(file, "galeria"); state.marketingPhotos.push({ id: "photo_" + Date.now() + "_" + i, title, src: url, year: (document.getElementById("mktPhotoYear")?.value || "").trim() || null }); count++; } catch (e) {} }
   if (count > 0) { saveState(); renderMarketingGallery(); renderPublicGallery(); titleInput.value = ""; fileInput.value = ""; alert(`✅ ${count} foto(s) subida(s).`); }
 });
 
@@ -40592,5 +40638,124 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   const copyrightYear = document.getElementById('currentYear');
   if (academicYear) academicYear.textContent = year;
   if (copyrightYear) copyrightYear.textContent = year;
+})();
+</script>
+
+
+<!-- HERITAGE LIBRARY 3D · año opcional por fotografía, sin alterar URLs ni IDs existentes -->
+<script>
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const safeYear=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1900&&n<=2100?String(n):''};
+  const photos=()=>Array.isArray(state?.marketingPhotos)?state.marketingPhotos:[];
+  function albums(){
+    const map=new Map();
+    photos().forEach(photo=>{const year=safeYear(photo.year)||'Por clasificar';if(!map.has(year))map.set(year,[]);map.get(year).push(photo)});
+    return [...map.entries()].sort((a,b)=>a[0]==='Por clasificar'?1:b[0]==='Por clasificar'?-1:Number(b[0])-Number(a[0]));
+  }
+  function openAlbum(year){
+    const album=albums().find(([y])=>y===year);if(!album)return;
+    const view=$('heritageAlbumView'),title=$('heritageAlbumTitle'),count=$('heritageAlbumCount'),grid=$('heritagePhotos');
+    if(!view||!grid)return;
+    title.textContent=year==='Por clasificar'?'Por clasificar':'Álbum '+year;
+    count.textContent=album[1].length+' fotografía(s) · Colección institucional';
+    grid.replaceChildren();
+    album[1].forEach((photo,index)=>{
+      const fig=document.createElement('figure');fig.className='heritage-photo';
+      const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía histórica de la escuela';img.loading='lazy';img.decoding='async';
+      const cap=document.createElement('figcaption');cap.textContent=photo.title||('Registro fotográfico '+String(index+1).padStart(2,'0'));
+      fig.append(img,cap);grid.append(fig);
+    });
+    view.hidden=false;view.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  }
+  window.renderMarketingGallery=function(){
+    const cont=$('mktGalleryGrid');if(!cont)return;cont.replaceChildren();
+    if(!photos().length){const empty=document.createElement('div');empty.className='empty-state';empty.textContent='📸 Sin fotos.';cont.append(empty);return}
+    photos().forEach(photo=>{
+      const card=document.createElement('div');card.className='gallery-item';card.style.position='relative';
+      const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía de la escuela';img.loading='lazy';
+      const caption=document.createElement('div');caption.className='gallery-item-caption';caption.textContent=photo.title||'Sin título';
+      const year=document.createElement('label');year.style.cssText='display:flex;gap:6px;align-items:center;padding:8px;font-size:.78rem;color:#334155;background:#fff';
+      year.append(document.createTextNode('Año: '));
+      const input=document.createElement('input');input.type='number';input.min='1900';input.max='2100';input.placeholder='Sin clasificar';input.value=safeYear(photo.year);input.style.cssText='width:100px;padding:5px;border:1px solid #cbd5e1;border-radius:5px';
+      input.setAttribute('aria-label','Año del álbum para '+(photo.title||'fotografía'));
+      input.addEventListener('change',()=>{photo.year=safeYear(input.value)||null;saveState();renderMarketingGallery();renderPublicGallery()});
+      year.append(input);
+      const del=document.createElement('button');del.className='btn btn-mini btn-rojo';del.textContent='🗑️';del.type='button';del.style.cssText='position:absolute;top:8px;right:8px;z-index:2';
+      del.addEventListener('click',()=>{if(confirm('¿Eliminar foto?')){state.marketingPhotos=photos().filter(p=>p.id!==photo.id);saveState();renderMarketingGallery();renderPublicGallery()}});
+      card.append(img,caption,year,del);cont.append(card);
+    });
+  };
+  window.renderPublicGallery=function(){
+    const legacy=$('publicGallery'),scene=$('heritageScene'),fallback=$('heritageShelfFallback'),view=$('heritageAlbumView');
+    if(!scene||!fallback)return;
+    const list=albums();fallback.replaceChildren();scene.replaceChildren();
+    if(view)view.hidden=true;
+    if(!list.length){const p=document.createElement('p');p.textContent='La colección fotográfica se está preparando.';p.style.cssText='color:#e7d4aa;text-align:center;padding:70px 15px';fallback.style.display='block';fallback.append(p);return}
+    list.forEach(([year,items])=>{
+      const b=document.createElement('button');b.type='button';b.innerHTML='<strong></strong><span></span>';
+      b.querySelector('strong').textContent=year==='Por clasificar'?year:year;
+      b.querySelector('span').textContent=items.length+' FOTOGRAFÍA(S)';
+      b.addEventListener('click',()=>openAlbum(year));fallback.append(b);
+    });
+    fallback.style.display='grid';
+    $('heritageBack')?.addEventListener('click',()=>{view.hidden=true;scene.scrollIntoView({behavior:'smooth',block:'center'})},{once:true});
+    if(legacy)legacy.hidden=true;
+    (async()=>{
+      try{
+        const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+        if(!scene.isConnected||!scene.clientWidth)return;
+        const width=scene.clientWidth,height=scene.clientHeight;
+        const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setSize(width,height);renderer.outputColorSpace=THREE.SRGBColorSpace;
+        renderer.domElement.setAttribute('aria-label','Estantería 3D. Usa clic o toca un álbum para abrirlo.');renderer.domElement.tabIndex=0;scene.replaceChildren(renderer.domElement);
+        const world=new THREE.Scene();world.background=new THREE.Color(0x24190f);
+        const camera=new THREE.PerspectiveCamera(38,width/height,.1,100);camera.position.set(0,3.1,10.5);camera.lookAt(0,1.25,0);
+        world.add(new THREE.AmbientLight(0xffdca4,1.65));
+        const lamp=new THREE.PointLight(0xffc66e,42,24);lamp.position.set(0,6,5);world.add(lamp);
+        const shelfMat=new THREE.MeshStandardMaterial({color:0x5a351b,roughness:.55,metalness:.12});
+        for(let level=0;level<2;level++){const plank=new THREE.Mesh(new THREE.BoxGeometry(10.6,.18,.9),shelfMat);plank.position.set(0,.28+level*2.05,0);world.add(plank)}
+        const bookGroup=new THREE.Group();world.add(bookGroup);
+        const bookMeshes=[];
+        list.forEach(([year,items],i)=>{
+          const row=i<Math.ceil(list.length/2)?0:1,index=row===0?i:i-Math.ceil(list.length/2);
+          const count=row===0?Math.ceil(list.length/2):list.length-Math.ceil(list.length/2);
+          const spacing=Math.min(1.45,9.4/Math.max(count,1)),x=(index-(count-1)/2)*spacing;
+          const colors=[0x18344a,0x56311f,0x263c31,0x4a2630,0x34435b,0x6b4b24];
+          const material=new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.48,metalness:.28});
+          const book=new THREE.Mesh(new THREE.BoxGeometry(.68,1.55,.62),material);book.position.set(x,1.12+row*2.05,0);book.userData.year=year;book.userData.items=items;book.rotation.z=(i%2?-.035:.035);bookGroup.add(book);bookMeshes.push(book);
+          const spine=new THREE.Mesh(new THREE.BoxGeometry(.045,1.4,.64),new THREE.MeshStandardMaterial({color:0xc39b55,metalness:.7,roughness:.35}));spine.position.set(x-.25,1.12+row*2.05,.02);bookGroup.add(spine);
+        });
+        const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let downX=0,downY=0,dragging=false;
+        function selectAt(event){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(bookMeshes)[0];if(hit)openAlbum(hit.object.userData.year)}
+        renderer.domElement.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;dragging=false});
+        renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons){const dx=e.clientX-downX;if(Math.abs(dx)>3)dragging=true;bookGroup.rotation.y=Math.max(-.3,Math.min(.3,bookGroup.rotation.y+dx*.0015));downX=e.clientX}});
+        renderer.domElement.addEventListener('pointerup',e=>{if(!dragging)selectAt(e)});
+        renderer.domElement.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const first=bookMeshes[0];if(first)openAlbum(first.userData.year)}});
+        let frame=0;function animate(){frame=requestAnimationFrame(animate);renderer.render(world,camera)}animate();
+        const resize=new ResizeObserver(()=>{if(!scene.clientWidth)return;const w=scene.clientWidth,h=scene.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(scene);
+        window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);resize.disconnect();renderer.dispose()},{once:true});
+      }catch(error){console.info('Biblioteca 3D no disponible; se mantiene la estantería accesible.',error)}
+    })();
+  };
+  const upload=$('btnUploadPhoto');
+  if(upload&&!upload.dataset.heritageYearBound){
+    upload.dataset.heritageYearBound='1';
+    upload.addEventListener('click',()=>{
+      const input=$('mktPhotoYear');const year=safeYear(input?.value);
+      const originalPush=Array.prototype.push;
+      // El año se aplica a las nuevas entradas desde el controlador de carga existente.
+      window.__heritageUploadYear=year||null;
+    },true);
+  }
+  $('heritageBack')?.addEventListener('click',()=>{if(view)view.hidden=true;scene.scrollIntoView({behavior:'smooth',block:'center'})});
+  const originalUpload=document.getElementById('btnUploadPhoto');
+  if(originalUpload&&!originalUpload.dataset.heritageUploadPatched){
+    originalUpload.dataset.heritageUploadPatched='1';
+    originalUpload.addEventListener('click',()=>{setTimeout(()=>{const input=$('mktPhotoYear');if(input)input.value=''},100)},false);
+  }
+  const originalRender=window.renderMarketingGallery;
+  document.addEventListener('DOMContentLoaded',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
 })();
 </script>
