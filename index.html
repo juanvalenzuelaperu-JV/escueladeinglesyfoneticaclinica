@@ -2022,6 +2022,25 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 @media(max-width:900px){.adm-alumnos-grid{grid-template-columns:repeat(3,minmax(0,1fr));}.adm-alumno-fields{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:560px){.adm-alumnos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.adm-alumno-name{font-size:.78rem;padding:9px 7px;min-height:52px;}.adm-alumno-detail{padding:13px;}.adm-alumno-fields{grid-template-columns:1fr;}}
 
+
+  /* GALERÍA PÚBLICA · biblioteca de álbumes por año */
+  .public-gallery-workspace { display:grid; gap:18px; }
+  .public-gallery-view { min-height:320px; padding:22px; border-radius:18px; background:#321f25; color:#fff; box-shadow:inset 0 2px 12px rgba(0,0,0,.2); }
+  .public-gallery-view-heading { margin-bottom:16px; color:#f5d78b; font-size:1rem; font-weight:800; letter-spacing:.08em; text-align:center; text-transform:uppercase; }
+  .public-gallery-photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; align-items:start; }
+  .public-gallery-photo { min-width:0; overflow:hidden; border-radius:10px; background:#fff; color:#243449; box-shadow:0 5px 18px rgba(0,0,0,.22); }
+  .public-gallery-photo img { display:block; width:100%; height:180px; object-fit:cover; }
+  .public-gallery-photo figcaption { padding:8px 10px; font-size:.8rem; line-height:1.35; }
+  .public-gallery-library { padding:18px; border:1px solid #e6eaf0; border-radius:16px; background:#f1f4f8; }
+  .public-gallery-library-title { margin-bottom:12px; color:#173b60; font-size:.85rem; font-weight:900; letter-spacing:.1em; text-align:center; text-transform:uppercase; }
+  .public-gallery-albums { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+  .public-gallery-album { display:flex; min-width:130px; flex-direction:column; align-items:center; gap:5px; padding:13px 18px; border:1px solid #d7bd79; border-radius:10px; background:linear-gradient(145deg,#fffdf7,#eee2c2); color:#4a3820; cursor:pointer; box-shadow:0 4px 10px rgba(42,32,16,.1); transition:transform .2s,box-shadow .2s,border-color .2s; }
+  .public-gallery-album:hover { transform:translateY(-3px); box-shadow:0 8px 16px rgba(42,32,16,.16); }
+  .public-gallery-album[aria-pressed="true"] { border:2px solid #a77d3b; background:linear-gradient(145deg,#f9e8b2,#dfc47c); }
+  .public-gallery-album strong { font-size:1.2rem; }
+  .public-gallery-album span { font-size:.72rem; }
+  .public-gallery-empty { display:grid; min-height:110px; place-items:center; padding:18px; color:inherit; opacity:.78; text-align:center; font-size:.9rem; }
+  @media(max-width:600px) { .public-gallery-view { min-height:250px; padding:14px; } .public-gallery-photos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .public-gallery-photo img { height:135px; } .public-gallery-album { min-width:110px; padding:11px 13px; } }
 </style>
 <style id="adminExamBuilderCompactStyles">
 #admNewExamForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -2156,7 +2175,20 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 <section id="galeria" class="seccion">
   <div class="contenedor">
     <div class="seccion-cabecera"><h2>Nuestra Escuela en Imágenes</h2></div>
-    <div id="publicGallery" class="gallery-grid"></div>
+    <div class="public-gallery-workspace">
+      <div class="public-gallery-view" aria-live="polite">
+        <div class="public-gallery-view-heading" id="publicGalleryHeading">Selecciona un álbum</div>
+        <div id="publicGalleryPhotos" class="public-gallery-photos">
+          <div class="public-gallery-empty">Elige un año en la biblioteca inferior para explorar sus fotografías.</div>
+        </div>
+      </div>
+      <div class="public-gallery-library">
+        <div class="public-gallery-library-title">Álbumes por año</div>
+        <div id="publicGalleryAlbums" class="public-gallery-albums">
+          <div class="public-gallery-empty">Los álbumes aparecerán aquí cuando Marketing agrupe fotografías por año.</div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
  
@@ -13375,20 +13407,83 @@ function renderFounderPhoto() {
 }
 
 function renderPublicGallery() {
-  const container = document.getElementById('publicGallery');
-  if (!container) return;
-  container.innerHTML = '';
-  const photos = state.marketingPhotos || [];
-  if (!photos.length) {
-    container.innerHTML = `<div class="gallery-empty" style="grid-column: 1 / -1;">📸 Aún no hay fotos publicadas. El equipo de marketing las subirá pronto.</div>`;
+  const albumsContainer = document.getElementById('publicGalleryAlbums');
+  const photosContainer = document.getElementById('publicGalleryPhotos');
+  const heading = document.getElementById('publicGalleryHeading');
+  if (!albumsContainer || !photosContainer || !heading) return;
+
+  const photos = Array.isArray(state?.marketingPhotos) ? state.marketingPhotos : [];
+  const grouped = new Map();
+  photos.forEach(photo => {
+    const year = Number(photo?.year);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100 || !photo?.src) return;
+    const key = String(year);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(photo);
+  });
+
+  const albums = [...grouped.entries()].sort((a, b) => Number(b[0]) - Number(a[0]));
+  albumsContainer.replaceChildren();
+
+  if (!albums.length) {
+    const empty = document.createElement('div');
+    empty.className = 'public-gallery-empty';
+    empty.textContent = photos.length
+      ? 'Todavía no hay fotografías agrupadas por año. Marketing debe asignarles un año para crear los álbumes.'
+      : 'Aún no hay fotografías publicadas.';
+    albumsContainer.append(empty);
+    heading.textContent = 'Selecciona un álbum';
+    photosContainer.replaceChildren();
+    const prompt = document.createElement('div');
+    prompt.className = 'public-gallery-empty';
+    prompt.textContent = 'Las fotografías de cada año aparecerán aquí al seleccionar su álbum.';
+    photosContainer.append(prompt);
     return;
   }
-  photos.forEach(p => {
-    const div = document.createElement('div');
-    div.className = 'gallery-item';
-    div.innerHTML = `<img src="${p.src}" alt="${p.title || 'Foto de la escuela'}">${p.title ? `<div class="gallery-item-caption">${p.title}</div>` : ''}`;
-    container.appendChild(div);
+
+  const renderAlbum = (year, items) => {
+    heading.textContent = 'Álbum ' + year;
+    photosContainer.replaceChildren();
+    items.forEach((photo, index) => {
+      const figure = document.createElement('figure');
+      figure.className = 'public-gallery-photo';
+      const img = document.createElement('img');
+      img.src = photo.src;
+      img.alt = photo.title || ('Fotografía ' + (index + 1) + ' del álbum ' + year);
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      figure.append(img);
+      if (photo.title) {
+        const caption = document.createElement('figcaption');
+        caption.textContent = photo.title;
+        figure.append(caption);
+      }
+      photosContainer.append(figure);
+    });
+    albumsContainer.querySelectorAll('[data-public-album]').forEach(button => {
+      const selected = button.dataset.publicAlbum === year;
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+  };
+
+  albums.forEach(([year, items]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'public-gallery-album';
+    button.dataset.publicAlbum = year;
+    button.setAttribute('aria-pressed', 'false');
+    const yearLabel = document.createElement('strong');
+    yearLabel.textContent = year;
+    const count = document.createElement('span');
+    count.textContent = items.length + (items.length === 1 ? ' fotografía' : ' fotografías');
+    button.append(yearLabel, count);
+    button.addEventListener('click', () => renderAlbum(year, items));
+    albumsContainer.append(button);
   });
+
+  const selectedYear = heading.textContent.match(/^Álbum (\\d{4})$/)?.[1];
+  const selectedAlbum = albums.find(([year]) => year === selectedYear) || albums[0];
+  renderAlbum(selectedAlbum[0], selectedAlbum[1]);
 }
 
 function refreshAll() {
