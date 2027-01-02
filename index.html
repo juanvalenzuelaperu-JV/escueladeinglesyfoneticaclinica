@@ -13425,6 +13425,14 @@ function renderPublicGallery() {
   const albums = [...grouped.entries()].sort((a, b) => Number(b[0]) - Number(a[0]));
   albumsContainer.replaceChildren();
 
+  // La zona superior permanece vacía hasta que el visitante elija un álbum.
+  heading.textContent = 'Selecciona un álbum';
+  photosContainer.replaceChildren();
+  const initialPrompt = document.createElement('div');
+  initialPrompt.className = 'public-gallery-empty';
+  initialPrompt.textContent = 'Las fotografías aparecerán aquí cuando selecciones uno de los álbumes inferiores.';
+  photosContainer.append(initialPrompt);
+
   if (!albums.length) {
     const empty = document.createElement('div');
     empty.className = 'public-gallery-empty';
@@ -13481,9 +13489,7 @@ function renderPublicGallery() {
     albumsContainer.append(button);
   });
 
-  const selectedYear = heading.textContent.match(/^Álbum (\\d{4})$/)?.[1];
-  const selectedAlbum = albums.find(([year]) => year === selectedYear) || albums[0];
-  renderAlbum(selectedAlbum[0], selectedAlbum[1]);
+  // No se abre ningún álbum automáticamente; la selección es siempre manual.
 }
 
 function refreshAll() {
