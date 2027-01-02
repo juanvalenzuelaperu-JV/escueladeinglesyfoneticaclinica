@@ -13534,7 +13534,95 @@ function renderPublicGallery() {
     leafBackBlank.className = 'heritage-page-blank';
     leafFront.append(leafFrontImg, leafFrontBlank);
     leafBack.append(leafBackImg, leafBackBlank);
+
     leaf.append(leafFront, leafBack);
+    const curlCanvas = document.createElement('canvas');
+    curlCanvas.className = 'heritage-page-curl-canvas';
+    curlCanvas.setAttribute('aria-hidden', 'true');
+    leaf.append(curlCanvas);
+    const curlCtx = curlCanvas.getContext('2d');
+    let curlFrame = 0;
+    let curlRaf = 0;
+    const drawCurl = (progress, direction) => {
+      const rect = viewport.getBoundingClientRect();
+      const pageW = Math.max(1, Math.round(rect.width / 2));
+      const pageH = Math.max(1, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      curlCanvas.width = Math.round(pageW * dpr);
+      curlCanvas.height = Math.round(pageH * dpr);
+      curlCanvas.style.width = '100%';
+      curlCanvas.style.height = '100%';
+      curlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      curlCtx.clearRect(0, 0, pageW, pageH);
+
+      const makeTexture = image => {
+        const tex = document.createElement('canvas');
+        tex.width = 600; tex.height = 900;
+        const c = tex.getContext('2d');
+        c.fillStyle = '#f7efdf'; c.fillRect(0, 0, 600, 900);
+        c.strokeStyle = '#c4aa7a'; c.lineWidth = 5; c.strokeRect(3, 3, 594, 894);
+        if (image && image.complete && image.naturalWidth) {
+          const pad = 34, scale = Math.min((600 - pad * 2) / image.naturalWidth, (900 - pad * 2) / image.naturalHeight);
+          const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+          c.fillStyle = '#fffaf0'; c.fillRect((600-w)/2-12, (900-h)/2-12, w+24, h+24);
+          c.drawImage(image, (600-w)/2, (900-h)/2, w, h);
+        } else {
+          const g = c.createLinearGradient(0, 0, 600, 900);
+          g.addColorStop(0, '#fffdf6'); g.addColorStop(1, '#eee2cc');
+          c.fillStyle = g; c.fillRect(8, 8, 584, 884);
+        }
+        return tex;
+      };
+      const frontTex = makeTexture(leafFrontImg);
+      const backTex = makeTexture(leafBackImg);
+      const cols = 18, rows = 22, angle = progress * Math.PI;
+      const vertices = [];
+      for (let y = 0; y <= rows; y++) {
+        const row = [];
+        for (let x = 0; x <= cols; x++) {
+          const u = x / cols, v = y / rows;
+          const flex = Math.sin(Math.PI * u) * Math.sin(Math.PI * progress);
+          const localAngle = angle + flex * 0.34 * (v - 0.5);
+          const depth = (u * pageW * Math.sin(localAngle)) + flex * 42;
+          const horizontal = u * pageW * Math.cos(localAngle);
+          const vertical = v * pageH + flex * Math.sin(v * Math.PI) * 17;
+          const perspective = 1050 / (1050 - depth);
+          const hinge = direction > 0 ? 0 : pageW;
+          const sign = direction > 0 ? 1 : -1;
+          row.push({x: hinge + sign * horizontal * perspective, y: pageH/2 + (vertical-pageH/2)*perspective, u, v, depth, localAngle});
+        }
+        vertices.push(row);
+      }
+      const drawTriangle = (tex, src, dst) => {
+        const x0=src[0].x, y0=src[0].y, x1=src[1].x, y1=src[1].y, x2=src[2].x, y2=src[2].y;
+        const X0=dst[0].x, Y0=dst[0].y, X1=dst[1].x, Y1=dst[1].y, X2=dst[2].x, Y2=dst[2].y;
+        const den=x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1);
+        if (Math.abs(den)<0.001) return;
+        const a=(X0*(y1-y2)+X1*(y2-y0)+X2*(y0-y1))/den;
+        const c=(X0*(x2-x1)+X1*(x0-x2)+X2*(x1-x0))/den;
+        const e=(X0*(x1*y2-x2*y1)+X1*(x2*y0-x0*y2)+X2*(x0*y1-x1*y0))/den;
+        const b=(Y0*(y1-y2)+Y1*(y2-y0)+Y2*(y0-y1))/den;
+        const d=(Y0*(x2-x1)+Y1*(x0-x2)+Y2*(x1-x0))/den;
+        const f=(Y0*(x1*y2-x2*y1)+Y1*(x2*y0-x0*y2)+Y2*(x0*y1-x1*y0))/den;
+        curlCtx.save();
+        curlCtx.beginPath(); curlCtx.moveTo(X0,Y0); curlCtx.lineTo(X1,Y1); curlCtx.lineTo(X2,Y2); curlCtx.closePath(); curlCtx.clip();
+        curlCtx.setTransform(dpr*a,dpr*b,dpr*c,dpr*d,dpr*e,dpr*f);
+        curlCtx.drawImage(tex,0,0);
+        curlCtx.restore();
+      };
+      for (let y=0; y<rows; y++) for (let x=0; x<cols; x++) {
+        const p00=vertices[y][x], p10=vertices[y][x+1], p01=vertices[y+1][x], p11=vertices[y+1][x+1];
+        const centerAngle=(p00.localAngle+p10.localAngle+p01.localAngle+p11.localAngle)/4;
+        const tex=centerAngle < Math.PI/2 ? frontTex : backTex;
+        const sx=(u,v)=>({x:(direction>0?u:1-u)*600,y:v*900});
+        drawTriangle(tex,[sx(p00.u,p00.v),sx(p10.u,p10.v),sx(p11.u,p11.v)],[p00,p10,p11]);
+        drawTriangle(tex,[sx(p00.u,p00.v),sx(p11.u,p11.v),sx(p01.u,p01.v)],[p00,p11,p01]);
+      }
+      const shadow = Math.sin(progress * Math.PI);
+      curlCtx.setTransform(dpr,0,0,dpr,0,0);
+      curlCtx.fillStyle = 'rgba(35,20,8,' + (0.08 + shadow*0.22) + ')';
+      curlCtx.fillRect(direction>0 ? 0 : pageW-12, 0, 12, pageH);
+    };
     viewport.append(spread, leaf);
 
     const controls = document.createElement('div');
@@ -13655,21 +13743,33 @@ function renderPublicGallery() {
       if (target === finalStep) setFinalPage();
       else renderSpread(target);
 
-      leaf.style.transformOrigin = movingForward ? 'left center' : 'right center';
-      leaf.style.transform = 'rotateY(0deg)';
       leaf.style.animation = 'none';
-      void leaf.offsetWidth;
-      leaf.style.animation = movingForward
-        ? 'heritageSpreadFlipForward 1380ms cubic-bezier(.4,0,.2,1) forwards'
-        : 'heritageSpreadFlipBackward 1380ms cubic-bezier(.4,0,.2,1) forwards';
+      leaf.style.transform = 'none';
+      leafFront.hidden = true;
+      leafBack.hidden = true;
+      curlCanvas.hidden = false;
+      const started = performance.now();
+      const duration = 1550;
+      const animateCurl = now => {
+        const raw = Math.min(1, (now - started) / duration);
+        const eased = raw < 0.5 ? 4*raw*raw*raw : 1 - Math.pow(-2*raw+2,3)/2;
+        drawCurl(eased, direction);
+        if (raw < 1 && turning) curlRaf = requestAnimationFrame(animateCurl);
+        else finishCurl();
+      };
+      cancelAnimationFrame(curlRaf);
+      curlRaf = requestAnimationFrame(animateCurl);
       sync();
     };
-    leaf.addEventListener('animationend', event => {
-      if (event.target !== leaf || !turning) return;
+    const finishCurl = () => {
+      if (!turning) return;
       currentStep = pendingStep;
       turning = false;
+      curlCanvas.hidden = true;
+      leafFront.hidden = false;
+      leafBack.hidden = false;
       prepare();
-    });
+    };
     previous.addEventListener('click', () => turn(-1));
     next.addEventListener('click', () => turn(1));
     close.addEventListener('click', makeClosedAlbum);
@@ -40439,6 +40539,8 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .heritage-carousel-cover-frame strong{font:800 1.5rem/1.18 Georgia,serif;letter-spacing:.1em;text-shadow:0 2px 4px #160d09}
   .heritage-carousel-cover-mark{font-size:2.5rem;color:#d8b66d;text-shadow:0 2px 7px #160d09}
   .heritage-carousel-hint{color:#e5d2b0;font-size:.82rem;text-align:center;letter-spacing:.035em}
+  .heritage-page-curl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:8}
+  .heritage-page-curl-canvas[hidden]{display:none}
   .heritage-photo-carousel{width:min(100%,760px);display:flex;flex-direction:column;align-items:center;gap:15px}
   .heritage-photo-viewport{position:relative;width:min(100%,700px);height:clamp(285px,42vw,390px);display:flex;align-items:stretch;justify-content:center;perspective:1700px;isolation:isolate;filter:drop-shadow(0 15px 15px rgba(0,0,0,.3))}
   .heritage-photo-viewport:before{content:"";position:absolute;z-index:4;left:50%;top:0;bottom:0;width:15px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(46,29,16,.28),rgba(255,250,230,.72) 48%,rgba(46,29,16,.34));box-shadow:0 0 12px rgba(0,0,0,.22);pointer-events:none}
