@@ -40791,5 +40791,6 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   };
   const originalRender=window.renderMarketingGallery;
   window.addEventListener('portal:state-ready',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
+  if(typeof portalStateAvailable!=='undefined'&&portalStateAvailable){try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}}
 })();
 </script>
