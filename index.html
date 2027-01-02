@@ -556,6 +556,13 @@
   .table-slate thead th { background: var(--slate); }
 
   .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+   .mkt-year-group{grid-column:1/-1;border:1px solid #d6c39b;border-radius:10px;background:#fff;overflow:hidden;margin:0 0 12px}
+   .mkt-year-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;cursor:pointer;list-style:none;background:linear-gradient(110deg,#f8f4ea,#fff);color:#334155;font-weight:800}
+   .mkt-year-summary::-webkit-details-marker{display:none}
+   .mkt-year-summary::after{content:"＋";color:#9b783d;font-size:1.1rem;margin-left:auto}
+   .mkt-year-group[open]>.mkt-year-summary::after{content:"−"}
+   .mkt-year-count{font-size:.78rem;font-weight:600;color:#64748b}
+   .mkt-year-grid{padding:16px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
   .gallery-item { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--sombra); aspect-ratio: 4/3; background: #f1f5f9; transition: transform .3s, box-shadow .3s; }
   .gallery-item:hover { transform: translateY(-4px) scale(1.02); box-shadow: var(--sombra-hover); }
   .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -40671,19 +40678,31 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   window.renderMarketingGallery=function(){
     const cont=$('mktGalleryGrid');if(!cont)return;cont.replaceChildren();
     if(!photos().length){const empty=document.createElement('div');empty.className='empty-state';empty.textContent='📸 Sin fotos.';cont.append(empty);return}
-    photos().forEach(photo=>{
-      const card=document.createElement('div');card.className='gallery-item';card.style.position='relative';
-      const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía de la escuela';img.loading='lazy';
-      const caption=document.createElement('div');caption.className='gallery-item-caption';caption.textContent=photo.title||'Sin título';
-      const year=document.createElement('label');year.style.cssText='display:flex;gap:6px;align-items:center;padding:8px;font-size:.78rem;color:#334155;background:#fff';
-      year.append(document.createTextNode('Año: '));
-      const input=document.createElement('input');input.type='number';input.min='1900';input.max='2100';input.placeholder='Sin clasificar';input.value=safeYear(photo.year);input.style.cssText='width:100px;padding:5px;border:1px solid #cbd5e1;border-radius:5px';
-      input.setAttribute('aria-label','Año del álbum para '+(photo.title||'fotografía'));
-      input.addEventListener('change',()=>{photo.year=safeYear(input.value)||null;saveState();renderMarketingGallery();renderPublicGallery()});
-      year.append(input);
-      const del=document.createElement('button');del.className='btn btn-mini btn-rojo';del.textContent='🗑️';del.type='button';del.style.cssText='position:absolute;top:8px;right:8px;z-index:2';
-      del.addEventListener('click',()=>{if(confirm('¿Eliminar foto?')){state.marketingPhotos=photos().filter(p=>p.id!==photo.id);saveState();renderMarketingGallery();renderPublicGallery()}});
-      card.append(img,caption,year,del);cont.append(card);
+    const grouped=new Map();
+    photos().forEach(photo=>{const year=safeYear(photo.year)||'Por clasificar';if(!grouped.has(year))grouped.set(year,[]);grouped.get(year).push(photo)});
+    const groups=[...grouped.entries()].sort((a,b)=>a[0]==='Por clasificar'?1:b[0]==='Por clasificar'?-1:Number(b[0])-Number(a[0]));
+    groups.forEach(([year,items])=>{
+      const section=document.createElement('details');section.className='mkt-year-group';
+      const heading=document.createElement('summary');heading.className='mkt-year-summary';
+      const label=document.createElement('span');label.textContent=year==='Por clasificar'?'Por clasificar':year;
+      const count=document.createElement('span');count.className='mkt-year-count';count.textContent=items.length+' '+(items.length===1?'fotografía':'fotografías');
+      heading.append(label,count);section.append(heading);
+      const grid=document.createElement('div');grid.className='gallery-grid mkt-year-grid';
+      items.forEach(photo=>{
+        const card=document.createElement('div');card.className='gallery-item';card.style.position='relative';
+        const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía de la escuela';img.loading='lazy';
+        const caption=document.createElement('div');caption.className='gallery-item-caption';caption.textContent=photo.title||'Sin título';
+        const yearField=document.createElement('label');yearField.style.cssText='display:flex;gap:6px;align-items:center;padding:8px;font-size:.78rem;color:#334155;background:#fff';
+        yearField.append(document.createTextNode('Año: '));
+        const input=document.createElement('input');input.type='number';input.min='1900';input.max='2100';input.placeholder='Sin clasificar';input.value=safeYear(photo.year);input.style.cssText='width:100px;padding:5px;border:1px solid #cbd5e1;border-radius:5px';
+        input.setAttribute('aria-label','Año del álbum para '+(photo.title||'fotografía'));
+        input.addEventListener('change',()=>{photo.year=safeYear(input.value)||null;saveState();renderMarketingGallery();renderPublicGallery()});
+        yearField.append(input);
+        const del=document.createElement('button');del.className='btn btn-mini btn-rojo';del.textContent='🗑️';del.type='button';del.style.cssText='position:absolute;top:8px;right:8px;z-index:2';
+        del.addEventListener('click',()=>{if(confirm('¿Eliminar foto?')){state.marketingPhotos=photos().filter(p=>p.id!==photo.id);saveState();renderMarketingGallery();renderPublicGallery()}});
+        card.append(img,caption,yearField,del);grid.append(card);
+      });
+      section.append(grid);cont.append(section);
     });
   };
   window.renderPublicGallery=function(){
