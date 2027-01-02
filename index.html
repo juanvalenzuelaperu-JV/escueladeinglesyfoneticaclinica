@@ -2026,12 +2026,22 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .heritage-album-toolbar p{color:#b8ad98;font-size:.82rem}
 .heritage-back{border:1px solid #b58d4f;color:#e7cf9b;background:transparent;padding:10px 15px;border-radius:4px;font:700 .78rem inherit;cursor:pointer}
 .heritage-back:hover{background:rgba(210,174,105,.12)}
-.heritage-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
-.heritage-photo{margin:0;padding:9px;background:linear-gradient(145deg,#e5d5b3,#bca477);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.3);color:#2d2418}
-.heritage-photo img{display:block;width:100%;height:220px;object-fit:contain;background:#15191d}
-.heritage-album-view.is-unclassified .heritage-photo img{height:110px}
-.heritage-photo figcaption{padding:9px 3px 3px;font:600 .78rem Georgia,serif;overflow-wrap:anywhere}
-@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-scene{height:clamp(220px,38vh,290px)}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}.heritage-album-view.is-unclassified .heritage-photo img{height:80px}}
+/* Miniaturas: 70% menos en ambas dimensiones respecto al formato anterior. */
+.heritage-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:12px;align-items:start}
+.heritage-photo{width:100%;max-width:92px;margin:0;padding:5px;background:linear-gradient(145deg,#e5d5b3,#bca477);border-radius:3px;box-shadow:0 5px 12px rgba(0,0,0,.28);color:#2d2418}
+.heritage-photo img{display:block;width:100%;height:66px;object-fit:contain;background:#15191d;cursor:zoom-in}
+.heritage-photo figcaption{padding:5px 2px 2px;font:600 .64rem Georgia,serif;line-height:1.25;overflow-wrap:anywhere}
+.heritage-photo-preview{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,8,12,.94);backdrop-filter:blur(7px)}
+.heritage-photo-preview[hidden]{display:none}
+.heritage-preview-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;height:100%;min-width:0}
+.heritage-preview-image{display:block;max-width:94vw;max-height:84vh;width:auto;height:auto;object-fit:contain;box-shadow:0 18px 55px rgba(0,0,0,.5)}
+.heritage-preview-caption{color:#f3e5c7;font:600 .86rem Georgia,serif;text-align:center;max-width:90vw}
+.heritage-preview-close,.heritage-preview-nav{position:absolute;border:1px solid rgba(226,197,143,.65);background:rgba(20,25,30,.82);color:#f5e6c8;cursor:pointer;display:grid;place-items:center}
+.heritage-preview-close{top:0;right:0;width:42px;height:42px;border-radius:50%;font-size:1.5rem}
+.heritage-preview-nav{top:50%;transform:translateY(-50%);width:44px;height:54px;border-radius:5px;font-size:1.8rem}
+.heritage-preview-prev{left:0}.heritage-preview-next{right:0}
+.heritage-preview-close:hover,.heritage-preview-nav:hover{background:#8d6b35;color:#fff}
+@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-scene{height:clamp(220px,38vh,290px)}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:9px}.heritage-photo{max-width:64px;padding:4px}.heritage-photo img{height:48px}.heritage-photo figcaption{font-size:.58rem;padding-top:4px}.heritage-photo-preview{padding:12px}.heritage-preview-image{max-width:96vw;max-height:82vh}.heritage-preview-nav{width:36px;height:44px}.heritage-preview-prev{left:-3px}.heritage-preview-next{right:-3px}.heritage-preview-close{top:2px;right:2px}}
 @media(prefers-reduced-motion:reduce){.heritage-library *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 </style>
@@ -40666,6 +40676,28 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     photos().forEach(photo=>{const year=safeYear(photo.year)||'Por clasificar';if(!map.has(year))map.set(year,[]);map.get(year).push(photo)});
     return [...map.entries()].sort((a,b)=>a[0]==='Por clasificar'?1:b[0]==='Por clasificar'?-1:Number(b[0])-Number(a[0]));
   }
+  let previewPhotos=[],previewIndex=0;
+  const preview=document.createElement('div');
+  preview.className='heritage-photo-preview';preview.hidden=true;preview.setAttribute('role','dialog');preview.setAttribute('aria-modal','true');preview.setAttribute('aria-label','Vista preliminar de fotografía');
+  const previewStage=document.createElement('div');previewStage.className='heritage-preview-stage';
+  const previewClose=document.createElement('button');previewClose.type='button';previewClose.className='heritage-preview-close';previewClose.textContent='×';previewClose.setAttribute('aria-label','Cerrar vista preliminar');
+  const previewPrev=document.createElement('button');previewPrev.type='button';previewPrev.className='heritage-preview-nav heritage-preview-prev';previewPrev.textContent='‹';previewPrev.setAttribute('aria-label','Fotografía anterior');
+  const previewNext=document.createElement('button');previewNext.type='button';previewNext.className='heritage-preview-nav heritage-preview-next';previewNext.textContent='›';previewNext.setAttribute('aria-label','Fotografía siguiente');
+  const previewImg=document.createElement('img');previewImg.className='heritage-preview-image';previewImg.alt='';
+  const previewCaption=document.createElement('div');previewCaption.className='heritage-preview-caption';
+  previewStage.append(previewClose,previewPrev,previewNext,previewImg,previewCaption);preview.append(previewStage);document.body.append(preview);
+  function renderPreview(){
+    const photo=previewPhotos[previewIndex];if(!photo)return;
+    previewImg.src=photo.src;previewImg.alt=photo.title||'Fotografía de la escuela';
+    previewCaption.textContent=(photo.title||'Fotografía '+(previewIndex+1))+' · '+(previewIndex+1)+' / '+previewPhotos.length;
+    const multiple=previewPhotos.length>1;previewPrev.hidden=!multiple;previewNext.hidden=!multiple;
+  }
+  function openPhotoPreview(list,index){previewPhotos=list;previewIndex=index;renderPreview();preview.hidden=false;document.body.style.overflow='hidden';previewClose.focus()}
+  function closePhotoPreview(){preview.hidden=true;previewImg.removeAttribute('src');document.body.style.overflow=''}
+  function movePreview(step){if(!previewPhotos.length)return;previewIndex=(previewIndex+step+previewPhotos.length)%previewPhotos.length;renderPreview()}
+  previewClose.addEventListener('click',closePhotoPreview);previewPrev.addEventListener('click',()=>movePreview(-1));previewNext.addEventListener('click',()=>movePreview(1));
+  preview.addEventListener('click',event=>{if(event.target===preview)closePhotoPreview()});
+  document.addEventListener('keydown',event=>{if(preview.hidden)return;if(event.key==='Escape')closePhotoPreview();else if(event.key==='ArrowLeft')movePreview(-1);else if(event.key==='ArrowRight')movePreview(1)});
   function openAlbum(year){
     const album=albums().find(([y])=>y===year);if(!album)return;
     const view=$('heritageAlbumView'),title=$('heritageAlbumTitle'),count=$('heritageAlbumCount'),grid=$('heritagePhotos');
@@ -40676,7 +40708,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     grid.replaceChildren();
     album[1].forEach((photo,index)=>{
       const fig=document.createElement('figure');fig.className='heritage-photo';
-      const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía histórica de la escuela';img.loading='lazy';img.decoding='async';
+      const img=document.createElement('img');img.src=photo.src;img.alt=photo.title||'Fotografía histórica de la escuela';img.loading='lazy';img.decoding='async';img.addEventListener('click',()=>openPhotoPreview(album[1],index));
       const cap=document.createElement('figcaption');cap.textContent=photo.title||('Registro fotográfico '+String(index+1).padStart(2,'0'));
       fig.append(img,cap);grid.append(fig);
     });
