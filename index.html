@@ -2022,8 +2022,9 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .heritage-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .heritage-photo{margin:0;padding:9px;background:linear-gradient(145deg,#e5d5b3,#bca477);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.3);color:#2d2418}
 .heritage-photo img{display:block;width:100%;height:220px;object-fit:contain;background:#15191d}
+.heritage-album-view.is-unclassified .heritage-photo img{height:110px}
 .heritage-photo figcaption{padding:9px 3px 3px;font:600 .78rem Georgia,serif;overflow-wrap:anywhere}
-@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-scene{height:clamp(220px,38vh,290px)}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}}
+@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-scene{height:clamp(220px,38vh,290px)}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}.heritage-album-view.is-unclassified .heritage-photo img{height:80px}}
 @media(prefers-reduced-motion:reduce){.heritage-library *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 </style>
@@ -40656,6 +40657,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
     const view=$('heritageAlbumView'),title=$('heritageAlbumTitle'),count=$('heritageAlbumCount'),grid=$('heritagePhotos');
     if(!view||!grid)return;
     title.textContent=year==='Por clasificar'?'Por clasificar':'Álbum '+year;
+    view.classList.toggle('is-unclassified',year==='Por clasificar');
     count.textContent=album[1].length+' fotografía(s) · Colección institucional';
     grid.replaceChildren();
     album[1].forEach((photo,index)=>{
