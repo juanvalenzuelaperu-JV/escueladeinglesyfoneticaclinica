@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Escuela de Inglés y Fonética Clínica Jotavalenzuela | por el Prof. Juan Valenzuela M.</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -2060,6 +2061,15 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   .public-gallery-album strong { font-size:1.2rem; }
   .public-gallery-album span { font-size:.72rem; }
   .public-gallery-empty { display:grid; min-height:110px; place-items:center; padding:18px; color:inherit; opacity:.78; text-align:center; font-size:.9rem; }
+  /* HERITAGE 3D REAL · escena WebGL, portada articulada y hojas animadas */
+  .heritage-3d-stage{position:relative;width:min(100%,850px);height:390px;display:flex;align-items:center;justify-content:center;overflow:hidden;perspective:1400px}
+  .heritage-3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+  .heritage-3d-overlay{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;pointer-events:none}
+  .heritage-3d-overlay button{pointer-events:auto;border:1px solid #c6a45d;border-radius:22px;padding:9px 16px;background:linear-gradient(145deg,#fff2c9,#d9b66d);color:#382719;font-weight:800;cursor:pointer;box-shadow:0 4px 12px #0005}
+  .heritage-3d-overlay button:disabled{opacity:.4;cursor:not-allowed}
+  .heritage-3d-status{position:absolute;top:8px;left:0;right:0;text-align:center;color:#f5d78b;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-shadow:0 2px 5px #000}
+  .heritage-3d-loading{color:#f5dfad;font-size:.85rem;text-align:center}
+  @media(max-width:600px){.heritage-3d-stage{height:285px}.heritage-3d-overlay{gap:6px}.heritage-3d-overlay button{padding:7px 11px;font-size:.72rem}}
   @media(max-width:600px) { .public-gallery-view { min-height:300px; padding:14px; } .public-gallery-photos { min-height:250px; } .heritage-book-stage { min-height:240px; } .heritage-book-cover { height:205px; } .heritage-book-cover-frame strong { font-size:1.25rem; } .heritage-book-spread { min-height:190px; } .heritage-book-page { padding:8px; } .heritage-book-page img { height:130px; border-width:3px; } .heritage-book-page figcaption { font-size:.65rem; } .public-gallery-album { min-width:110px; padding:11px 13px; } }
 </style>
 <style id="adminExamBuilderCompactStyles">
@@ -13442,7 +13452,6 @@ function renderPublicGallery() {
   const photosContainer = document.getElementById('publicGalleryPhotos');
   const heading = document.getElementById('publicGalleryHeading');
   if (!albumsContainer || !photosContainer || !heading) return;
-
   const photos = Array.isArray(state?.marketingPhotos) ? state.marketingPhotos : [];
   const grouped = new Map();
   photos.forEach(photo => {
@@ -13452,122 +13461,133 @@ function renderPublicGallery() {
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key).push(photo);
   });
-
-  const albums = [...grouped.entries()].sort((a, b) => Number(b[0]) - Number(a[0]));
+  const albums = [...grouped.entries()].sort((a,b)=>Number(b[0])-Number(a[0]));
   albumsContainer.replaceChildren();
 
   const renderClosedCover = () => {
     heading.textContent = 'JV · HERITAGE COLLECTION';
     photosContainer.replaceChildren();
-    const stage = document.createElement('div');
-    stage.className = 'heritage-book-stage';
-    const cover = document.createElement('button');
-    cover.type = 'button';
-    cover.className = 'heritage-book-cover';
-    cover.setAttribute('aria-label', 'Selecciona un álbum en la biblioteca inferior');
-    cover.innerHTML = '<span class="heritage-book-spine"></span><span class="heritage-book-cover-frame"><small>JV · HERITAGE COLLECTION</small><strong>ÁLBUM<br>FOTOGRÁFICO</strong><span class="heritage-book-emblem">✦</span><small>MEMORIAS DE NUESTRA ESCUELA</small></span>';
-    const hint = document.createElement('p');
-    hint.className = 'heritage-book-hint';
-    hint.textContent = 'Selecciona un año para abrir su álbum';
-    stage.append(cover, hint);
-    photosContainer.append(stage);
+    const stage=document.createElement('div');stage.className='heritage-3d-stage';
+    const status=document.createElement('div');status.className='heritage-3d-status';status.textContent='BIBLIOTECA FOTOGRÁFICA';
+    const canvas=document.createElement('canvas');canvas.className='heritage-3d-canvas';canvas.setAttribute('aria-label','Álbum tridimensional cerrado');
+    const hint=document.createElement('p');hint.className='heritage-book-hint';hint.textContent='Selecciona un año en la biblioteca inferior para abrir el álbum';
+    stage.append(canvas,status);photosContainer.append(stage,hint);
+    if(!window.THREE){status.textContent='La biblioteca 3D no está disponible en este momento';return}
+    const THREE=window.THREE,renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(stage.clientWidth,stage.clientHeight,false);
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    const scene=new THREE.Scene();scene.background=null;
+    const camera=new THREE.PerspectiveCamera(34,stage.clientWidth/stage.clientHeight,.1,100);
+    camera.position.set(0,5.8,10.5);camera.lookAt(0,0,0);
+    scene.add(new THREE.HemisphereLight(0xffe9c0,0x25151a,2.0));
+    const key=new THREE.DirectionalLight(0xffd88b,3.2);key.position.set(-4,7,6);scene.add(key);
+    const book=new THREE.Group();scene.add(book);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(6.1,.28,4.35),new THREE.MeshStandardMaterial({color:0x2d1b17,roughness:.82}));
+    base.position.y=-.12;base.receiveShadow=true;book.add(base);
+    const coverMat=new THREE.MeshStandardMaterial({color:0x593524,roughness:.55,metalness:.12});
+    const coverPivot=new THREE.Group();coverPivot.position.set(-3.02,.08,0);book.add(coverPivot);
+    const cover=new THREE.Mesh(new THREE.BoxGeometry(3.02,.16,4.38),coverMat);cover.position.set(1.51,.02,0);cover.castShadow=true;coverPivot.add(cover);
+    const gold=new THREE.Mesh(new THREE.BoxGeometry(2.7,.025,3.95),new THREE.MeshStandardMaterial({color:0xc6a45d,metalness:.55,roughness:.35}));
+    gold.position.set(1.51,.11,0);coverPivot.add(gold);
+    const spine=new THREE.Mesh(new THREE.BoxGeometry(.2,.22,4.4),new THREE.MeshStandardMaterial({color:0x21130f,roughness:.7}));
+    spine.position.set(-3.02,.02,0);book.add(spine);
+    const closedGroup=new THREE.Group();scene.add(closedGroup);
+    const closedBase=new THREE.Mesh(new THREE.BoxGeometry(3.35,.48,4.65),new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.7}));closedBase.castShadow=true;closedGroup.add(closedBase);
+    const closedCover=new THREE.Mesh(new THREE.BoxGeometry(3.28,.12,4.58),new THREE.MeshStandardMaterial({color:0x593524,roughness:.48,metalness:.12}));closedCover.position.y=.3;closedCover.castShadow=true;closedGroup.add(closedCover);
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(2.72,.025,3.98),new THREE.MeshStandardMaterial({color:0xc6a45d,metalness:.55,roughness:.3}));frame.position.y=.37;closedGroup.add(frame);
+    const emblem=new THREE.Mesh(new THREE.TorusGeometry(.35,.045,8,48),new THREE.MeshStandardMaterial({color:0xd8b66d,metalness:.6,roughness:.25}));emblem.position.set(0,.43,0);closedGroup.add(emblem);
+    closedGroup.rotation.x=-.12;closedGroup.rotation.z=-.04;book.visible=false;
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.25}));floor.rotation.x=-Math.PI/2;floor.position.y=-.45;floor.receiveShadow=true;scene.add(floor);
+    const resize=()=>{const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+    const observer=new ResizeObserver(resize);observer.observe(stage);
+    let raf=0;const animate=()=>{raf=requestAnimationFrame(animate);closedGroup.rotation.y=Math.sin(performance.now()*.00035)*.09;renderer.render(scene,camera)};animate();
+    canvas.addEventListener('click',()=>{const first=albumsContainer.querySelector('[data-public-album]');if(first)first.click()});
+    stage._dispose=()=>{cancelAnimationFrame(raf);observer.disconnect();renderer.dispose()};
   };
 
-  if (!albums.length) {
-    heading.textContent = 'JV · HERITAGE COLLECTION';
-    photosContainer.replaceChildren();
-    const empty = document.createElement('div');
-    empty.className = 'public-gallery-empty';
-    empty.textContent = photos.length
-      ? 'Todavía no hay fotografías agrupadas por año. Marketing debe asignarles un año para crear los álbumes.'
-      : 'Aún no hay fotografías publicadas.';
-    photosContainer.append(empty);
-    albumsContainer.innerHTML = '<div class="public-gallery-empty">Los álbumes aparecerán aquí cuando Marketing agrupe fotografías por año.</div>';
-    return;
+  if(!albums.length){
+    heading.textContent='JV · HERITAGE COLLECTION';photosContainer.replaceChildren();
+    const empty=document.createElement('div');empty.className='public-gallery-empty';
+    empty.textContent=photos.length?'Todavía no hay fotografías agrupadas por año. Marketing debe asignarles un año para crear los álbumes.':'Aún no hay fotografías publicadas.';
+    photosContainer.append(empty);albumsContainer.innerHTML='<div class="public-gallery-empty">Los álbumes aparecerán aquí cuando Marketing agrupe fotografías por año.</div>';return;
   }
 
-  const openAlbum = (year, items) => {
-    heading.textContent = 'Álbum ' + year;
-    photosContainer.replaceChildren();
-    const book = document.createElement('div');
-    book.className = 'heritage-open-book';
-    const spread = document.createElement('div');
-    spread.className = 'heritage-book-spread';
-    const controls = document.createElement('div');
-    controls.className = 'heritage-book-controls';
-    const previous = document.createElement('button');
-    previous.type = 'button';
-    previous.textContent = '‹ Anterior';
-    const pageCount = document.createElement('span');
-    pageCount.className = 'heritage-book-page-count';
-    const next = document.createElement('button');
-    next.type = 'button';
-    next.textContent = 'Siguiente ›';
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'heritage-book-close';
-    close.textContent = 'Cerrar álbum';
-    let page = 0;
-
-    const makePage = (photo, index) => {
-      const figure = document.createElement('figure');
-      figure.className = 'heritage-book-page';
-      if (photo) {
-        const img = document.createElement('img');
-        img.src = photo.src;
-        img.alt = photo.title || ('Fotografía ' + (index + 1) + ' del álbum ' + year);
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        const caption = document.createElement('figcaption');
-        caption.textContent = photo.title || ' ';
-        figure.append(img, caption);
-      } else {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'public-gallery-empty';
-        placeholder.textContent = 'Fin del álbum';
-        figure.append(placeholder);
-      }
-      return figure;
+  const openAlbum=(year,items)=>{
+    heading.textContent='Álbum '+year;photosContainer.replaceChildren();
+    const stage=document.createElement('div');stage.className='heritage-3d-stage';
+    const canvas=document.createElement('canvas');canvas.className='heritage-3d-canvas';canvas.setAttribute('aria-label','Álbum fotográfico tridimensional');
+    const status=document.createElement('div');status.className='heritage-3d-status';status.textContent='ABRIENDO ÁLBUM '+year;
+    const controls=document.createElement('div');controls.className='heritage-3d-overlay';
+    const previous=document.createElement('button');previous.type='button';previous.textContent='‹ Anterior';
+    const counter=document.createElement('span');counter.className='heritage-book-page-count';
+    const next=document.createElement('button');next.type='button';next.textContent='Siguiente ›';
+    const close=document.createElement('button');close.type='button';close.textContent='Cerrar álbum';
+    controls.append(previous,counter,next,close);stage.append(canvas,status,controls);photosContainer.append(stage);
+    if(!window.THREE){status.textContent='No se pudo cargar el motor 3D';return}
+    const THREE=window.THREE,renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(stage.clientWidth,stage.clientHeight,false);
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(34,stage.clientWidth/stage.clientHeight,.1,100);camera.position.set(0,5.8,10.5);camera.lookAt(0,0,0);
+    scene.add(new THREE.HemisphereLight(0xfff0d4,0x392126,2.1));const light=new THREE.DirectionalLight(0xffd995,3.1);light.position.set(-4,8,7);scene.add(light);
+    const root=new THREE.Group();scene.add(root);
+    const matPage=new THREE.MeshStandardMaterial({color:0xf5ecd8,roughness:.92,side:THREE.DoubleSide});
+    const pageBase=new THREE.Mesh(new THREE.BoxGeometry(6.05,.2,4.2),new THREE.MeshStandardMaterial({color:0xe9dcc0,roughness:.9}));pageBase.position.y=-.08;pageBase.receiveShadow=true;root.add(pageBase);
+    const spine=new THREE.Mesh(new THREE.BoxGeometry(.18,.25,4.28),new THREE.MeshStandardMaterial({color:0x382017,roughness:.8}));spine.position.y=.03;root.add(spine);
+    const coverPivot=new THREE.Group();coverPivot.position.set(-3.02,.12,0);root.add(coverPivot);
+    const cover=new THREE.Mesh(new THREE.BoxGeometry(3.02,.16,4.3),new THREE.MeshStandardMaterial({color:0x593524,roughness:.5,metalness:.12}));cover.position.x=1.51;cover.castShadow=true;coverPivot.add(cover);
+    const coverInset=new THREE.Mesh(new THREE.BoxGeometry(2.72,.025,3.96),new THREE.MeshStandardMaterial({color:0xc6a45d,metalness:.55,roughness:.3}));coverInset.position.set(1.51,.1,0);coverPivot.add(coverInset);
+    const closedAngle=Math.PI,openAngle=0;coverPivot.rotation.y=closedAngle;
+    const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
+    const pageMeshes=[];let current=0,turning=false,turnStart=0,turnDirection=1,turnMesh=null,turnFrom=0;
+    const makeLeaf=(photo,index,side)=>{
+      const geometry=new THREE.PlaneGeometry(3.0,4.12,18,1);geometry.rotateX(0);
+      const positions=geometry.attributes.position;const material=new THREE.MeshStandardMaterial({map:null,color:0xf6efdf,side:THREE.DoubleSide,roughness:.9});
+      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(side==='right'?1.5:-1.5,.045,0);mesh.rotation.y=side==='right'?0:Math.PI;
+      mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.base=positions.array.slice();mesh.userData.photo=photo;mesh.userData.index=index;
+      if(photo?.src)loader.load(photo.src,texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.center.set(.5,.5);texture.rotation=0;texture.needsUpdate=true;material.map=texture;material.needsUpdate=true},undefined,()=>{});
+      return mesh;
     };
-
-    const renderSpread = () => {
-      spread.replaceChildren(
-        makePage(items[page], page),
-        makePage(items[page + 1], page + 1)
-      );
-      previous.disabled = page === 0;
-      next.disabled = page + 2 >= items.length;
-      pageCount.textContent = 'Páginas ' + (page + 1) + '–' + Math.min(page + 2, items.length) + ' de ' + items.length;
+    const leaves=[];
+    const buildPages=()=>{
+      leaves.forEach(m=>{root.remove(m);m.geometry.dispose();m.material.map?.dispose();m.material.dispose()});leaves.length=0;
+      const leftPhoto=items[current-1]||null,rightPhoto=items[current]||null;
+      const left=makeLeaf(leftPhoto,current-1,'left'),right=makeLeaf(rightPhoto,current,'right');
+      leaves.push(left,right);root.add(left,right);
     };
-    previous.addEventListener('click', () => { page = Math.max(0, page - 2); renderSpread(); });
-    next.addEventListener('click', () => { page = Math.min(Math.max(0, items.length - 2), page + 2); renderSpread(); });
-    close.addEventListener('click', () => {
-      albumsContainer.querySelectorAll('[data-public-album]').forEach(button => button.setAttribute('aria-pressed', 'false'));
-      renderClosedCover();
-    });
-    controls.append(previous, pageCount, next, close);
-    book.append(spread, controls);
-    photosContainer.append(book);
-    renderSpread();
-    albumsContainer.querySelectorAll('[data-public-album]').forEach(button => {
-      button.setAttribute('aria-pressed', button.dataset.publicAlbum === year ? 'true' : 'false');
-    });
+    const deformLeaf=(mesh,progress)=>{
+      const pos=mesh.geometry.attributes.position,base=mesh.userData.base;
+      for(let i=0;i<pos.count;i++){const x=base[i*3],y=base[i*3+1];const bend=Math.sin(Math.PI*progress)*Math.sin((x+1.5)/3*Math.PI)*.42;pos.setXYZ(i,x,y,bend)}
+      pos.needsUpdate=true;mesh.geometry.computeVertexNormals();
+    };
+    const beginTurn=dir=>{
+      if(turning)return;const target=current+dir*2;if(target<0||target>=items.length)return;
+      turning=true;turnDirection=dir;turnStart=performance.now();turnFrom=current;
+      const photo=dir>0?items[current]:items[Math.min(items.length-1,current+1)];
+      turnMesh=makeLeaf(photo,current,dir>0?'right':'left');root.add(turnMesh);
+      turnMesh.position.x=dir>0?1.5:-1.5;turnMesh.rotation.y=dir>0?0:Math.PI;
+      previous.disabled=next.disabled=true;status.textContent=dir>0?'PASANDO PÁGINA…':'VOLVIENDO PÁGINA…';
+    };
+    const finishTurn=()=>{
+      current=Math.max(0,Math.min(items.length-1,current+turnDirection*2));
+      if(turnMesh){root.remove(turnMesh);turnMesh.geometry.dispose();turnMesh.material.map?.dispose();turnMesh.material.dispose();turnMesh=null}
+      turning=false;buildPages();syncControls();status.textContent='JV · HERITAGE COLLECTION · '+year;
+    };
+    const syncControls=()=>{previous.disabled=current===0||turning;next.disabled=current+2>=items.length||turning;counter.textContent='Fotografías '+(current+1)+'–'+Math.min(current+2,items.length)+' de '+items.length};
+    previous.addEventListener('click',()=>beginTurn(-1));next.addEventListener('click',()=>beginTurn(1));
+    close.addEventListener('click',()=>{observer.disconnect();cancelAnimationFrame(raf);renderer.dispose();albumsContainer.querySelectorAll('[data-public-album]').forEach(b=>b.setAttribute('aria-pressed','false'));renderClosedCover()});
+    buildPages();syncControls();
+    const resize=()=>{const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+    const observer=new ResizeObserver(resize);observer.observe(stage);
+    let raf=0;const animate=now=>{raf=requestAnimationFrame(animate);if(turning&&turnMesh){const p=Math.min(1,(now-turnStart)/850),ease=1-Math.pow(1-p,3);const angle=turnDirection>0?-Math.PI*ease:Math.PI*ease;turnMesh.rotation.y=turnDirection>0?angle:Math.PI+angle;deformLeaf(turnMesh,ease);if(p>=1)finishTurn()}else if(!turning){const t=Math.min(1,(now-(window.__heritageOpenStart||now))/1050);coverPivot.rotation.y=closedAngle+(openAngle-closedAngle)*(1-Math.pow(1-t,3))}renderer.render(scene,camera)};
+    window.__heritageOpenStart=performance.now();animate(window.__heritageOpenStart);
+    albumsContainer.querySelectorAll('[data-public-album]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.publicAlbum===year?'true':'false'));
   };
-
   renderClosedCover();
-  albums.forEach(([year, items]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'public-gallery-album';
-    button.dataset.publicAlbum = year;
-    button.setAttribute('aria-pressed', 'false');
-    const yearLabel = document.createElement('strong');
-    yearLabel.textContent = year;
-    const count = document.createElement('span');
-    count.textContent = items.length + (items.length === 1 ? ' fotografía' : ' fotografías');
-    button.append(yearLabel, count);
-    button.addEventListener('click', () => openAlbum(year, items));
-    albumsContainer.append(button);
+  albums.forEach(([year,items])=>{
+    const button=document.createElement('button');button.type='button';button.className='public-gallery-album';button.dataset.publicAlbum=year;button.setAttribute('aria-pressed','false');
+    const label=document.createElement('strong');label.textContent=year;const count=document.createElement('span');count.textContent=items.length+(items.length===1?' fotografía':' fotografías');
+    button.append(label,count);button.addEventListener('click',()=>openAlbum(year,items));albumsContainer.append(button);
   });
 }
 function refreshAll() {
