@@ -40700,7 +40700,6 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       b.addEventListener('click',()=>openAlbum(year));fallback.append(b);
     });
     fallback.style.display='grid';
-    $('heritageBack')?.addEventListener('click',()=>{view.hidden=true;scene.scrollIntoView({behavior:'smooth',block:'center'})},{once:true});
     if(legacy)legacy.hidden=true;
     (async()=>{
       try{
@@ -40739,16 +40738,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
       }catch(error){console.info('Biblioteca 3D no disponible; se mantiene la estantería accesible.',error)}
     })();
   };
-  const upload=$('btnUploadPhoto');
-  if(upload&&!upload.dataset.heritageYearBound){
-    upload.dataset.heritageYearBound='1';
-    upload.addEventListener('click',()=>{
-      const input=$('mktPhotoYear');const year=safeYear(input?.value);
-      const originalPush=Array.prototype.push;
-      // El año se aplica a las nuevas entradas desde el controlador de carga existente.
-      window.__heritageUploadYear=year||null;
-    },true);
-  }
+  $('heritageBack')?.addEventListener('click',()=>{const albumView=$('heritageAlbumView');if(albumView)albumView.hidden=true;$('heritageScene')?.scrollIntoView({behavior:'smooth',block:'center'})});
   const originalRender=window.renderMarketingGallery;
   document.addEventListener('DOMContentLoaded',()=>{try{renderPublicGallery();renderMarketingGallery()}catch(e){console.warn(e)}});
 })();
