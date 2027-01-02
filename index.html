@@ -13541,7 +13541,7 @@ function renderPublicGallery() {
     const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
     const pageMeshes=[];let current=0,turning=false,turnStart=0,turnDirection=1,turnMesh=null,turnFrom=0;
     const makeLeaf=(photo,index,side)=>{
-      const geometry=new THREE.PlaneGeometry(3.0,4.12,18,1);geometry.rotateX(0);
+      const geometry=new THREE.PlaneGeometry(3.0,4.12,18,1);geometry.rotateX(-Math.PI/2);
       const positions=geometry.attributes.position;const material=new THREE.MeshStandardMaterial({map:null,color:0xf6efdf,side:THREE.DoubleSide,roughness:.9});
       const mesh=new THREE.Mesh(geometry,material);mesh.position.set(side==='right'?1.5:-1.5,.045,0);mesh.rotation.y=side==='right'?0:Math.PI;
       mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.base=positions.array.slice();mesh.userData.photo=photo;mesh.userData.index=index;
