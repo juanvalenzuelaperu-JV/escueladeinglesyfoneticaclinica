@@ -13745,6 +13745,11 @@ function renderPublicGallery() {
 
       leaf.style.animation = 'none';
       leaf.style.transform = 'none';
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finishCurl();
+        sync();
+        return;
+      }
       leafFront.hidden = true;
       leafBack.hidden = true;
       curlCanvas.hidden = false;
