@@ -1999,7 +1999,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 @media(max-width:560px){.adm-alumnos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.adm-alumno-name{font-size:.78rem;padding:9px 7px;min-height:52px;}.adm-alumno-detail{padding:13px;}.adm-alumno-fields{grid-template-columns:1fr;}}
 
 /* HERITAGE LIBRARY · biblioteca histórica 3D */
-.heritage-library{background:radial-gradient(ellipse at 50% 0%,#27313b 0%,#111820 52%,#090d12 100%);color:#f4ead3;padding:76px 0 88px;position:relative;overflow:hidden}
+.heritage-library{background:radial-gradient(ellipse at 50% 0%,#27313b 0%,#111820 52%,#090d12 100%);color:#f4ead3;padding:42px 0 38px;position:relative;overflow:hidden}
 .heritage-library:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 0 48%,rgba(201,161,83,.045) 48.2%,transparent 48.5%);pointer-events:none}
 .heritage-heading{position:relative;width:100%;max-width:none;text-align:right;margin:0 0 22px}
 .heritage-heading h2{color:var(--gris);font-family:inherit;font-size:.82rem;font-weight:600;line-height:1.25;letter-spacing:normal;margin:0}
@@ -2007,7 +2007,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .heritage-room:before{content:"";position:absolute;inset:8px;border:1px solid rgba(222,188,126,.19);pointer-events:none}
 .heritage-room-top,.heritage-room-bottom{display:flex;justify-content:space-between;gap:12px;color:#c9a96b;font-size:.61rem;font-weight:800;letter-spacing:.19em;padding:4px 5px 12px}
 .heritage-room-bottom{padding:12px 5px 2px;border-top:1px solid rgba(205,169,104,.25)}
-.heritage-scene{height:390px;position:relative;z-index:1;overflow:hidden;border-radius:3px;background:radial-gradient(ellipse at 50% 45%,#4b3824 0%,#251b12 65%,#120e0a 100%);box-shadow:inset 0 0 45px rgba(0,0,0,.75)}
+.heritage-scene{height:clamp(270px,calc(100vh - 470px),370px);position:relative;z-index:1;overflow:hidden;border-radius:3px;background:radial-gradient(ellipse at 50% 45%,#4b3824 0%,#251b12 65%,#120e0a 100%);box-shadow:inset 0 0 45px rgba(0,0,0,.75)}
 .heritage-scene canvas{display:block;width:100%;height:100%;outline:none}
 .heritage-shelf-fallback{display:none;position:relative;z-index:1;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;padding:22px;background:linear-gradient(#21170f,#3a2818);min-height:200px}
 .heritage-shelf-fallback button{min-height:142px;border:1px solid #b18a4e;border-radius:5px;background:linear-gradient(110deg,#182b3a,#27445a 18%,#152b3c 72%,#0d1a27);color:#f2dfb4;box-shadow:5px 8px 12px #080706;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:14px}
@@ -2023,7 +2023,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 .heritage-photo{margin:0;padding:9px;background:linear-gradient(145deg,#e5d5b3,#bca477);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.3);color:#2d2418}
 .heritage-photo img{display:block;width:100%;height:220px;object-fit:contain;background:#15191d}
 .heritage-photo figcaption{padding:9px 3px 3px;font:600 .78rem Georgia,serif;overflow-wrap:anywhere}
-@media(max-width:650px){.heritage-library{padding:54px 0}.heritage-room{padding:12px 10px}.heritage-scene{height:300px}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}}
+@media(max-width:650px){.heritage-library{padding:32px 0 28px}.heritage-heading{margin-bottom:14px}.heritage-room{padding:10px 8px}.heritage-scene{height:clamp(220px,38vh,290px)}.heritage-room-top,.heritage-room-bottom{font-size:.5rem;letter-spacing:.1em}.heritage-album-view{padding:15px}.heritage-album-toolbar{align-items:flex-start;flex-direction:column}.heritage-photos{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.heritage-photo img{height:160px}}
 @media(prefers-reduced-motion:reduce){.heritage-library *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 </style>
