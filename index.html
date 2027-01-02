@@ -13542,6 +13542,7 @@ function renderPublicGallery() {
     let current = 0;
     let turning = false;
     let pendingIndex = null;
+    let pendingDirection = 1;
     const photoAt = index => items[(index + items.length) % items.length];
     const setFace = (img, photo, index) => {
       img.src = photo.src;
@@ -13553,24 +13554,27 @@ function renderPublicGallery() {
       next.disabled = turning || items.length < 2;
     };
     const prepare = () => {
+      leaf.style.animation = 'none';
+      leaf.style.transform = 'rotateY(0deg)';
       setFace(frontImg, photoAt(current), current);
       setFace(backImg, photoAt(current + 1), (current + 1) % items.length);
-      leaf.classList.remove('turn-next', 'turn-prev');
-      leaf.style.transform = 'rotateY(0deg)';
-      leaf.style.transition = 'none';
       sync();
     };
     const turn = direction => {
       if (turning || items.length < 2) return;
       turning = true;
+      pendingDirection = direction;
       pendingIndex = (current + direction + items.length) % items.length;
       setFace(backImg, photoAt(pendingIndex), pendingIndex);
-      leaf.style.transition = '';
+      leaf.style.transform = 'rotateY(0deg)';
+      leaf.style.animation = 'none';
       void leaf.offsetWidth;
-      leaf.classList.add(direction > 0 ? 'turn-next' : 'turn-prev');
+      leaf.style.animation = direction > 0
+        ? 'heritageFlipNext 760ms cubic-bezier(.22,.72,.18,1) forwards'
+        : 'heritageFlipPrevious 760ms cubic-bezier(.22,.72,.18,1) forwards';
       sync();
     };
-    leaf.addEventListener('transitionend', event => {
+    leaf.addEventListener('animationend', event => {
       if (event.target !== leaf || !turning) return;
       current = pendingIndex;
       turning = false;
@@ -40359,6 +40363,9 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .heritage-carousel-counter{min-width:120px;color:#f2dfb6;font-size:.78rem;text-align:center}
   @media(max-width:560px){.heritage-carousel-stage{min-height:330px}.heritage-photo-viewport{height:265px}.heritage-photo-leaf{height:255px;width:min(100%,270px)}.heritage-carousel-controls{gap:6px}.heritage-carousel-nav,.heritage-carousel-close{padding:8px 11px;font-size:.72rem}}
   @media(prefers-reduced-motion:reduce){.heritage-carousel-cover,.heritage-photo-leaf{transition:none!important}}
+
+  @keyframes heritageFlipNext{from{transform:rotateY(0deg)}to{transform:rotateY(-180deg)}}
+  @keyframes heritageFlipPrevious{from{transform:rotateY(0deg)}to{transform:rotateY(180deg)}}
 </style>
 <script>
 (function(){
