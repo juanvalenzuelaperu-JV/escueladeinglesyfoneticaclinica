@@ -13539,21 +13539,20 @@ function renderPublicGallery() {
     const curlCanvas = document.createElement('canvas');
     curlCanvas.className = 'heritage-page-curl-canvas';
     curlCanvas.setAttribute('aria-hidden', 'true');
-    leaf.append(curlCanvas);
     const curlCtx = curlCanvas.getContext('2d');
-    let curlFrame = 0;
     let curlRaf = 0;
     const drawCurl = (progress, direction) => {
       const rect = viewport.getBoundingClientRect();
-      const pageW = Math.max(1, Math.round(rect.width / 2));
+      const bookW = Math.max(1, Math.round(rect.width));
+      const pageW = bookW / 2;
       const pageH = Math.max(1, Math.round(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      curlCanvas.width = Math.round(pageW * dpr);
+      curlCanvas.width = Math.round(bookW * dpr);
       curlCanvas.height = Math.round(pageH * dpr);
       curlCanvas.style.width = '100%';
       curlCanvas.style.height = '100%';
       curlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      curlCtx.clearRect(0, 0, pageW, pageH);
+      curlCtx.clearRect(0, 0, bookW, pageH);
 
       const makeTexture = image => {
         const tex = document.createElement('canvas');
@@ -13587,7 +13586,7 @@ function renderPublicGallery() {
           const horizontal = u * pageW * Math.cos(localAngle);
           const vertical = v * pageH + flex * Math.sin(v * Math.PI) * 17;
           const perspective = 1050 / (1050 - depth);
-          const hinge = direction > 0 ? 0 : pageW;
+          const hinge = pageW;
           const sign = direction > 0 ? 1 : -1;
           row.push({x: hinge + sign * horizontal * perspective, y: pageH/2 + (vertical-pageH/2)*perspective, u, v, depth, localAngle});
         }
@@ -13621,9 +13620,12 @@ function renderPublicGallery() {
       const shadow = Math.sin(progress * Math.PI);
       curlCtx.setTransform(dpr,0,0,dpr,0,0);
       curlCtx.fillStyle = 'rgba(35,20,8,' + (0.08 + shadow*0.22) + ')';
-      curlCtx.fillRect(direction>0 ? 0 : pageW-12, 0, 12, pageH);
+      const shade = curlCtx.createLinearGradient(pageW-28,0,pageW+28,0);
+      shade.addColorStop(0,'rgba(35,20,8,0)'); shade.addColorStop(.5,'rgba(35,20,8,'+(shadow*.28)+')'); shade.addColorStop(1,'rgba(35,20,8,0)');
+      curlCtx.fillStyle = shade;
+      curlCtx.fillRect(pageW-28,0,56,pageH);
     };
-    viewport.append(spread, leaf);
+    viewport.append(spread, leaf, curlCanvas);
 
     const controls = document.createElement('div');
     controls.className = 'heritage-carousel-controls';
@@ -40544,7 +40546,7 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .heritage-carousel-cover-frame strong{font:800 1.5rem/1.18 Georgia,serif;letter-spacing:.1em;text-shadow:0 2px 4px #160d09}
   .heritage-carousel-cover-mark{font-size:2.5rem;color:#d8b66d;text-shadow:0 2px 7px #160d09}
   .heritage-carousel-hint{color:#e5d2b0;font-size:.82rem;text-align:center;letter-spacing:.035em}
-  .heritage-page-curl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:8}
+  .heritage-page-curl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:8;overflow:visible}
   .heritage-page-curl-canvas[hidden]{display:none}
   .heritage-photo-carousel{width:min(100%,760px);display:flex;flex-direction:column;align-items:center;gap:15px}
   .heritage-photo-viewport{position:relative;width:min(100%,700px);height:clamp(285px,42vw,390px);display:flex;align-items:stretch;justify-content:center;perspective:1700px;isolation:isolate;filter:drop-shadow(0 15px 15px rgba(0,0,0,.3))}
