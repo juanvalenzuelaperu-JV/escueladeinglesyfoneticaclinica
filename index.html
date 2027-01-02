@@ -191,6 +191,30 @@
     .reading-featured-body { padding:10px 5px 3px; }
     .reading-featured-genre { margin-bottom:8px; }
   }
+  /* Reading Community: título adaptado al ancho de la imagen y crédito en negro. */
+  .reading-featured-body {
+    width:271px;
+    max-width:calc(100% - 5px);
+    margin-left:5px;
+  }
+  .reading-featured-book {
+    width:100%;
+    max-width:100% !important;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    word-break:normal;
+  }
+  .reading-featured-genre { width:100%; max-width:100% !important; }
+  .reading-featured-powered,
+  .reading-featured-powered span,
+  .reading-featured-powered strong {
+    color:#000;
+  }
+  .reading-featured-powered {
+    background:transparent;
+    border-color:#000;
+  }
+
   @media (prefers-reduced-motion: reduce) { .reading-featured,.reading-featured * { animation:none !important; transition:none !important; } }
 
   .seccion { padding: 84px 0; }
