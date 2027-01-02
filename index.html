@@ -13649,14 +13649,19 @@ function renderPublicGallery() {
     photosContainer.append(stage);
     activeStage = stage;
 
-    const photoSpreads = Math.ceil(items.length / 2);
-    const finalStep = photoSpreads;
+    const birdFallback = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#f5edda"/><g fill="none" stroke="#a77b35" stroke-width="3"><circle cx="120" cy="120" r="91"/><circle cx="120" cy="120" r="82"/></g><path d="M57 133c26-3 42-20 56-43 9 17 23 25 43 25-12 11-25 16-42 15 14 8 27 10 43 6-16 18-39 23-59 12-13-7-24-13-41-15zm66-46 35-28-10 36m-37 8-27-24 9 39" fill="#326b58" stroke="#245341" stroke-width="4" stroke-linejoin="round"/><path d="m154 116 48-12-39 23" fill="#b88a3f"/><circle cx="153" cy="105" r="3" fill="#211b14"/></svg>'
+    );
+    const faviconSource = () => state?.favicon || state?.iconos?.favicon || birdFallback;
+    const albumItems = [...items, {src:faviconSource(), title:'Identidad visual · Favicon'}];
+    const photoSpreads = Math.ceil(albumItems.length / 2);
+    const finalStep = photoSpreads - 1;
     let currentStep = 0;
     let turning = false;
     let pendingStep = null;
     let pendingDirection = 1;
 
-    const photoAt = index => index >= 0 && index < items.length ? items[index] : null;
+    const photoAt = index => index >= 0 && index < albumItems.length ? albumItems[index] : null;
     const setImage = (img, blank, photo, index) => {
       if (photo?.src) {
         img.src = photo.src;
@@ -13670,32 +13675,12 @@ function renderPublicGallery() {
         blank.hidden = false;
       }
     };
-    const birdFallback = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#f5edda"/><g fill="none" stroke="#a77b35" stroke-width="3"><circle cx="120" cy="120" r="91"/><circle cx="120" cy="120" r="82"/></g><path d="M57 133c26-3 42-20 56-43 9 17 23 25 43 25-12 11-25 16-42 15 14 8 27 10 43 6-16 18-39 23-59 12-13-7-24-13-41-15zm66-46 35-28-10 36m-37 8-27-24 9 39" fill="#326b58" stroke="#245341" stroke-width="4" stroke-linejoin="round"/><path d="m154 116 48-12-39 23" fill="#b88a3f"/><circle cx="153" cy="105" r="3" fill="#211b14"/></svg>'
-    );
-    const faviconSource = () => state?.favicon || state?.iconos?.favicon || birdFallback;
-    const setBird = (img, blank) => {
-      img.src = faviconSource();
-      img.alt = 'Colibrí de identidad visual de la escuela';
-      img.hidden = false;
-      blank.hidden = true;
-    };
-    const setFinalPage = () => {
-      leftPage.classList.add('is-final-page');
-      rightPage.classList.add('is-empty-page');
-      setBird(leftImg, leftBlank);
-      setImage(rightImg, rightBlank, null, -1);
-    };
-    const renderSpread = step => {
-      leftPage.classList.remove('is-final-page');
-      rightPage.classList.remove('is-empty-page');
-      setImage(leftImg, leftBlank, photoAt(step * 2), step * 2);
+     const renderSpread = step => {
+       setImage(leftImg, leftBlank, photoAt(step * 2), step * 2);
       setImage(rightImg, rightBlank, photoAt(step * 2 + 1), step * 2 + 1);
     };
     const sync = () => {
-      counter.textContent = currentStep === finalStep
-        ? 'Cierre del álbum · ' + items.length + ' fotografías'
-        : 'Doble página ' + (currentStep + 1) + ' de ' + photoSpreads;
+      counter.textContent = 'Doble página ' + (currentStep + 1) + ' de ' + photoSpreads;
       previous.disabled = turning || currentStep === 0;
       next.disabled = turning || currentStep === finalStep;
       next.setAttribute('aria-label', currentStep === finalStep ? 'Fin del álbum' : 'Pasar a la siguiente doble página');
@@ -13708,8 +13693,7 @@ function renderPublicGallery() {
     const prepare = () => {
       resetLeaf();
       leaf.hidden = true;
-      if (currentStep === finalStep) setFinalPage();
-      else renderSpread(currentStep);
+      renderSpread(currentStep);
       sync();
     };
     const turn = direction => {
@@ -13727,23 +13711,13 @@ function renderPublicGallery() {
 
       if (movingForward) {
         setImage(leafFrontImg, leafFrontBlank, photoAt(currentStep * 2 + 1), currentStep * 2 + 1);
-        if (target === finalStep) {
-          setBird(leafBackImg, leafBackBlank);
-        } else {
-          setImage(leafBackImg, leafBackBlank, photoAt(target * 2), target * 2);
-        }
+        setImage(leafBackImg, leafBackBlank, photoAt(target * 2), target * 2);
       } else {
-        if (currentStep === finalStep) {
-          setBird(leafFrontImg, leafFrontBlank);
-          setImage(leafBackImg, leafBackBlank, photoAt(target * 2 + 1), target * 2 + 1);
-        } else {
-          setImage(leafFrontImg, leafFrontBlank, photoAt(currentStep * 2), currentStep * 2);
-          setImage(leafBackImg, leafBackBlank, photoAt(target * 2 + 1), target * 2 + 1);
-        }
+        setImage(leafFrontImg, leafFrontBlank, photoAt(currentStep * 2), currentStep * 2);
+        setImage(leafBackImg, leafBackBlank, photoAt(target * 2 + 1), target * 2 + 1);
       }
 
-      if (target === finalStep) setFinalPage();
-      else renderSpread(target);
+      renderSpread(target);
 
       leaf.style.animation = 'none';
       leaf.style.transform = 'none';
@@ -13781,6 +13755,8 @@ function renderPublicGallery() {
     next.addEventListener('click', () => turn(1));
     close.addEventListener('click', makeClosedAlbum);
     prepare();
+    spread.classList.add('is-opening');
+    window.setTimeout(() => spread.classList.remove('is-opening'), 1050);
 
     const onKey = event => {
       if (!stage.isConnected) return;
@@ -40555,6 +40531,10 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   .heritage-photo-page{position:relative;width:50%;height:100%;padding:13px 12px;background:linear-gradient(90deg,#f5eedf,#fffdf5 12%,#f6efdf 100%);display:flex;align-items:center;justify-content:center;overflow:hidden}
   .heritage-photo-page-left{border-right:1px solid rgba(107,78,43,.2);box-shadow:inset -13px 0 18px -16px rgba(49,30,12,.65)}
   .heritage-photo-page-right{border-left:1px solid rgba(107,78,43,.16);box-shadow:inset 13px 0 18px -16px rgba(49,30,12,.65)}
+  .heritage-photo-viewport .heritage-photo-spread.is-opening .heritage-photo-page-left{transform-origin:right center;animation:heritageOpenLeft 980ms cubic-bezier(.2,.72,.25,1) both;backface-visibility:hidden}
+  .heritage-photo-viewport .heritage-photo-spread.is-opening .heritage-photo-page-right{transform-origin:left center;animation:heritageOpenRight 980ms cubic-bezier(.2,.72,.25,1) both;backface-visibility:hidden}
+  @keyframes heritageOpenLeft{0%{transform:rotateY(-88deg);filter:brightness(.62);box-shadow:inset -25px 0 24px rgba(30,18,8,.48)}55%{transform:rotateY(9deg);filter:brightness(.94)}100%{transform:rotateY(0);filter:brightness(1)}}
+  @keyframes heritageOpenRight{0%{transform:rotateY(88deg);filter:brightness(.62);box-shadow:inset 25px 0 24px rgba(30,18,8,.48)}55%{transform:rotateY(-9deg);filter:brightness(.94)}100%{transform:rotateY(0);filter:brightness(1)}}
   .heritage-photo-page img,.heritage-page-leaf-face img{display:block;width:100%;height:100%;object-fit:contain;background:#e7ddc9;border:6px solid #fffaf0;box-shadow:0 3px 11px rgba(57,43,27,.22)}
   .heritage-photo-page img[hidden],.heritage-page-leaf-face img[hidden]{display:none}
   .heritage-page-blank{width:100%;height:100%;background:linear-gradient(135deg,#fffdf6,#eee4d1);border:1px solid rgba(175,145,96,.18);box-shadow:inset 0 0 20px rgba(91,67,34,.07)}
