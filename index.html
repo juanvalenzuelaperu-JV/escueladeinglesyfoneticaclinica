@@ -2023,14 +2023,34 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
 @media(max-width:560px){.adm-alumnos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.adm-alumno-name{font-size:.78rem;padding:9px 7px;min-height:52px;}.adm-alumno-detail{padding:13px;}.adm-alumno-fields{grid-template-columns:1fr;}}
 
 
-  /* GALERÍA PÚBLICA · biblioteca de álbumes por año */
+  /* GALERÍA PÚBLICA · biblioteca y álbum fotográfico tridimensional */
   .public-gallery-workspace { display:grid; gap:18px; }
-  .public-gallery-view { min-height:320px; padding:22px; border-radius:18px; background:#321f25; color:#fff; box-shadow:inset 0 2px 12px rgba(0,0,0,.2); }
-  .public-gallery-view-heading { margin-bottom:16px; color:#f5d78b; font-size:1rem; font-weight:800; letter-spacing:.08em; text-align:center; text-transform:uppercase; }
-  .public-gallery-photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; align-items:start; }
-  .public-gallery-photo { min-width:0; overflow:hidden; border-radius:10px; background:#fff; color:#243449; box-shadow:0 5px 18px rgba(0,0,0,.22); }
-  .public-gallery-photo img { display:block; width:100%; height:180px; object-fit:cover; }
-  .public-gallery-photo figcaption { padding:8px 10px; font-size:.8rem; line-height:1.35; }
+  .public-gallery-view { min-height:420px; padding:22px; border-radius:18px; background:radial-gradient(ellipse at 50% 42%,#563a38 0%,#321f25 66%,#24171c 100%); color:#fff; box-shadow:inset 0 2px 18px rgba(0,0,0,.28); overflow:hidden; }
+  .public-gallery-view-heading { margin-bottom:12px; color:#f5d78b; font-size:1rem; font-weight:800; letter-spacing:.08em; text-align:center; text-transform:uppercase; }
+  .public-gallery-photos { min-height:330px; display:flex; align-items:center; justify-content:center; }
+  .heritage-book-stage { width:min(100%,760px); min-height:320px; display:flex; flex-direction:column; align-items:center; justify-content:center; perspective:1500px; }
+  .heritage-book-cover { position:relative; width:min(330px,72vw); height:245px; padding:13px 13px 13px 25px; border:0; border-radius:7px 13px 13px 7px; color:#f4dfaa; cursor:pointer; background:linear-gradient(100deg,#21130f 0%,#4a2b20 9%,#382017 16%,#593524 48%,#2d1b17 100%); box-shadow:inset 5px 0 8px rgba(0,0,0,.5),inset -2px 0 4px rgba(255,226,163,.18),12px 22px 32px rgba(0,0,0,.42),0 0 0 1px #9b7137; transform:rotateY(-13deg) rotateX(3deg); transform-style:preserve-3d; transition:transform .65s cubic-bezier(.2,.75,.2,1),filter .3s; }
+  .heritage-book-cover:hover { transform:translateY(-5px) rotateY(-8deg) rotateX(2deg); filter:brightness(1.12); }
+  .heritage-book-spine { position:absolute; left:10px; top:0; bottom:0; width:20px; border-left:2px solid rgba(219,181,103,.55); border-right:1px solid rgba(0,0,0,.6); background:linear-gradient(90deg,#21130f,#765034 48%,#2b1914); border-radius:7px 0 0 7px; }
+  .heritage-book-cover-frame { height:100%; border:2px solid #bd9853; outline:1px solid rgba(222,190,125,.42); outline-offset:5px; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; text-align:center; box-shadow:inset 0 0 22px rgba(0,0,0,.24); }
+  .heritage-book-cover-frame small { font-size:.55rem; letter-spacing:.2em; color:#e4c98d; }
+  .heritage-book-cover-frame strong { font-family:Georgia,serif; font-size:1.65rem; line-height:1.15; letter-spacing:.1em; text-shadow:0 2px 4px #160d09; }
+  .heritage-book-emblem { color:#d8b66d; font-size:2rem; text-shadow:0 2px 7px #160d09; }
+  .heritage-book-hint { margin-top:25px; color:#e5d2b0; font-size:.82rem; letter-spacing:.04em; text-align:center; }
+  .heritage-open-book { width:min(100%,850px); display:flex; flex-direction:column; align-items:center; gap:14px; animation:heritageBookOpen .75s cubic-bezier(.2,.75,.2,1) both; }
+  @keyframes heritageBookOpen { from { opacity:0; transform:rotateX(13deg) scale(.86); } to { opacity:1; transform:rotateX(0) scale(1); } }
+  .heritage-book-spread { position:relative; width:100%; min-height:270px; display:grid; grid-template-columns:1fr 1fr; perspective:1300px; filter:drop-shadow(0 18px 17px rgba(0,0,0,.34)); }
+  .heritage-book-page { min-width:0; position:relative; padding:17px; background:linear-gradient(100deg,#d8c9a8,#f6efdD 8%,#f7f0df 92%,#d7c7a4); color:#493a2b; border:1px solid #c7b58d; box-shadow:inset -9px 0 14px rgba(91,65,37,.12); }
+  .heritage-book-page:first-child { border-radius:9px 2px 2px 9px; transform-origin:right center; }
+  .heritage-book-page:last-child { border-radius:2px 9px 9px 2px; transform-origin:left center; background:linear-gradient(260deg,#d8c9a8,#f6efdd 8%,#f7f0df 92%,#d7c7a4); box-shadow:inset 9px 0 14px rgba(91,65,37,.12); }
+  .heritage-book-page::after { content:""; position:absolute; top:0; bottom:0; right:0; width:8px; background:linear-gradient(90deg,rgba(92,65,39,.1),rgba(255,255,255,.22)); pointer-events:none; }
+  .heritage-book-page img { display:block; width:100%; height:205px; object-fit:contain; background:#e5dcc8; border:5px solid #fffaf0; box-shadow:0 3px 10px rgba(57,43,27,.2); }
+  .heritage-book-page figcaption { margin-top:9px; text-align:center; font:italic .78rem Georgia,serif; color:#5b4934; }
+  .heritage-book-controls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:9px; }
+  .heritage-book-controls button { border:1px solid #c6a45d; border-radius:22px; padding:8px 15px; background:linear-gradient(145deg,#fff2c9,#d9b66d); color:#382719; font:700 .78rem inherit; cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,.18); }
+  .heritage-book-controls button:disabled { opacity:.4; cursor:not-allowed; }
+  .heritage-book-page-count { color:#f2dfb6; font-size:.76rem; min-width:90px; text-align:center; }
+  .heritage-book-close { background:linear-gradient(145deg,#5b3a2a,#2b1a15)!important; color:#f5dfad!important; }
   .public-gallery-library { padding:18px; border:1px solid #e6eaf0; border-radius:16px; background:#f1f4f8; }
   .public-gallery-library-title { margin-bottom:12px; color:#173b60; font-size:.85rem; font-weight:900; letter-spacing:.1em; text-align:center; text-transform:uppercase; }
   .public-gallery-albums { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
@@ -2040,7 +2060,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   .public-gallery-album strong { font-size:1.2rem; }
   .public-gallery-album span { font-size:.72rem; }
   .public-gallery-empty { display:grid; min-height:110px; place-items:center; padding:18px; color:inherit; opacity:.78; text-align:center; font-size:.9rem; }
-  @media(max-width:600px) { .public-gallery-view { min-height:250px; padding:14px; } .public-gallery-photos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .public-gallery-photo img { height:135px; } .public-gallery-album { min-width:110px; padding:11px 13px; } }
+  @media(max-width:600px) { .public-gallery-view { min-height:300px; padding:14px; } .public-gallery-photos { min-height:250px; } .heritage-book-stage { min-height:240px; } .heritage-book-cover { height:205px; } .heritage-book-cover-frame strong { font-size:1.25rem; } .heritage-book-spread { min-height:190px; } .heritage-book-page { padding:8px; } .heritage-book-page img { height:130px; border-width:3px; } .heritage-book-page figcaption { font-size:.65rem; } .public-gallery-album { min-width:110px; padding:11px 13px; } }
 </style>
 <style id="adminExamBuilderCompactStyles">
 #admNewExamForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -2179,7 +2199,18 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
       <div class="public-gallery-view" aria-live="polite">
         <div class="public-gallery-view-heading" id="publicGalleryHeading">Selecciona un álbum</div>
         <div id="publicGalleryPhotos" class="public-gallery-photos">
-          <div class="public-gallery-empty">Elige un año en la biblioteca inferior para explorar sus fotografías.</div>
+          <div class="heritage-book-stage">
+            <button type="button" class="heritage-book-cover" aria-label="Selecciona un álbum en la biblioteca inferior">
+              <span class="heritage-book-spine"></span>
+              <span class="heritage-book-cover-frame">
+                <small>JV · HERITAGE COLLECTION</small>
+                <strong>ÁLBUM<br>FOTOGRÁFICO</strong>
+                <span class="heritage-book-emblem">✦</span>
+                <small>MEMORIAS DE NUESTRA ESCUELA</small>
+              </span>
+            </button>
+            <p class="heritage-book-hint">Selecciona un año para abrir su álbum</p>
+          </div>
         </div>
       </div>
       <div class="public-gallery-library">
@@ -13425,55 +13456,105 @@ function renderPublicGallery() {
   const albums = [...grouped.entries()].sort((a, b) => Number(b[0]) - Number(a[0]));
   albumsContainer.replaceChildren();
 
-  // La zona superior permanece vacía hasta que el visitante elija un álbum.
-  heading.textContent = 'Selecciona un álbum';
-  photosContainer.replaceChildren();
-  const initialPrompt = document.createElement('div');
-  initialPrompt.className = 'public-gallery-empty';
-  initialPrompt.textContent = 'Las fotografías aparecerán aquí cuando selecciones uno de los álbumes inferiores.';
-  photosContainer.append(initialPrompt);
+  const renderClosedCover = () => {
+    heading.textContent = 'JV · HERITAGE COLLECTION';
+    photosContainer.replaceChildren();
+    const stage = document.createElement('div');
+    stage.className = 'heritage-book-stage';
+    const cover = document.createElement('button');
+    cover.type = 'button';
+    cover.className = 'heritage-book-cover';
+    cover.setAttribute('aria-label', 'Selecciona un álbum en la biblioteca inferior');
+    cover.innerHTML = '<span class="heritage-book-spine"></span><span class="heritage-book-cover-frame"><small>JV · HERITAGE COLLECTION</small><strong>ÁLBUM<br>FOTOGRÁFICO</strong><span class="heritage-book-emblem">✦</span><small>MEMORIAS DE NUESTRA ESCUELA</small></span>';
+    const hint = document.createElement('p');
+    hint.className = 'heritage-book-hint';
+    hint.textContent = 'Selecciona un año para abrir su álbum';
+    stage.append(cover, hint);
+    photosContainer.append(stage);
+  };
 
   if (!albums.length) {
+    heading.textContent = 'JV · HERITAGE COLLECTION';
+    photosContainer.replaceChildren();
     const empty = document.createElement('div');
     empty.className = 'public-gallery-empty';
     empty.textContent = photos.length
       ? 'Todavía no hay fotografías agrupadas por año. Marketing debe asignarles un año para crear los álbumes.'
       : 'Aún no hay fotografías publicadas.';
-    albumsContainer.append(empty);
-    heading.textContent = 'Selecciona un álbum';
-    photosContainer.replaceChildren();
-    const prompt = document.createElement('div');
-    prompt.className = 'public-gallery-empty';
-    prompt.textContent = 'Las fotografías de cada año aparecerán aquí al seleccionar su álbum.';
-    photosContainer.append(prompt);
+    photosContainer.append(empty);
+    albumsContainer.innerHTML = '<div class="public-gallery-empty">Los álbumes aparecerán aquí cuando Marketing agrupe fotografías por año.</div>';
     return;
   }
 
-  const renderAlbum = (year, items) => {
+  const openAlbum = (year, items) => {
     heading.textContent = 'Álbum ' + year;
     photosContainer.replaceChildren();
-    items.forEach((photo, index) => {
+    const book = document.createElement('div');
+    book.className = 'heritage-open-book';
+    const spread = document.createElement('div');
+    spread.className = 'heritage-book-spread';
+    const controls = document.createElement('div');
+    controls.className = 'heritage-book-controls';
+    const previous = document.createElement('button');
+    previous.type = 'button';
+    previous.textContent = '‹ Anterior';
+    const pageCount = document.createElement('span');
+    pageCount.className = 'heritage-book-page-count';
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Siguiente ›';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'heritage-book-close';
+    close.textContent = 'Cerrar álbum';
+    let page = 0;
+
+    const makePage = (photo, index) => {
       const figure = document.createElement('figure');
-      figure.className = 'public-gallery-photo';
-      const img = document.createElement('img');
-      img.src = photo.src;
-      img.alt = photo.title || ('Fotografía ' + (index + 1) + ' del álbum ' + year);
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      figure.append(img);
-      if (photo.title) {
+      figure.className = 'heritage-book-page';
+      if (photo) {
+        const img = document.createElement('img');
+        img.src = photo.src;
+        img.alt = photo.title || ('Fotografía ' + (index + 1) + ' del álbum ' + year);
+        img.loading = 'lazy';
+        img.decoding = 'async';
         const caption = document.createElement('figcaption');
-        caption.textContent = photo.title;
-        figure.append(caption);
+        caption.textContent = photo.title || ' ';
+        figure.append(img, caption);
+      } else {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'public-gallery-empty';
+        placeholder.textContent = 'Fin del álbum';
+        figure.append(placeholder);
       }
-      photosContainer.append(figure);
+      return figure;
+    };
+
+    const renderSpread = () => {
+      spread.replaceChildren(
+        makePage(items[page], page),
+        makePage(items[page + 1], page + 1)
+      );
+      previous.disabled = page === 0;
+      next.disabled = page + 2 >= items.length;
+      pageCount.textContent = 'Páginas ' + (page + 1) + '–' + Math.min(page + 2, items.length) + ' de ' + items.length;
+    };
+    previous.addEventListener('click', () => { page = Math.max(0, page - 2); renderSpread(); });
+    next.addEventListener('click', () => { page = Math.min(Math.max(0, items.length - 2), page + 2); renderSpread(); });
+    close.addEventListener('click', () => {
+      albumsContainer.querySelectorAll('[data-public-album]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+      renderClosedCover();
     });
+    controls.append(previous, pageCount, next, close);
+    book.append(spread, controls);
+    photosContainer.append(book);
+    renderSpread();
     albumsContainer.querySelectorAll('[data-public-album]').forEach(button => {
-      const selected = button.dataset.publicAlbum === year;
-      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      button.setAttribute('aria-pressed', button.dataset.publicAlbum === year ? 'true' : 'false');
     });
   };
 
+  renderClosedCover();
   albums.forEach(([year, items]) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -13485,13 +13566,10 @@ function renderPublicGallery() {
     const count = document.createElement('span');
     count.textContent = items.length + (items.length === 1 ? ' fotografía' : ' fotografías');
     button.append(yearLabel, count);
-    button.addEventListener('click', () => renderAlbum(year, items));
+    button.addEventListener('click', () => openAlbum(year, items));
     albumsContainer.append(button);
   });
-
-  // No se abre ningún álbum automáticamente; la selección es siempre manual.
 }
-
 function refreshAll() {
   renderHorariosTable();
   renderFounderPhoto();
