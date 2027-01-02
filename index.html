@@ -2071,7 +2071,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
   <div class="contenedor">
     <div class="hero-columna-izquierda">
       <div class="hero-contenido">
-        <span class="etiqueta">Inscripciones abiertas · Ciclo 2026</span>
+        <span class="etiqueta">Inscripciones abiertas · Ciclo <span id="currentAcademicYear">2027</span></span>
         <h1>Escuela de Inglés y <span>Fonética Clínica</span></h1>
         <p>Formación integral en inglés y fonética clínica aplicada. Exámenes online integrados con calificación automática y registro inmediato de notas.</p>
         <p class="hero-slogan">Por el Prof. Juan Valenzuela M. · Desarrollando tecnologías</p>
@@ -4263,7 +4263,7 @@ body.en-dashboard .slider-flecha, body.en-dashboard .slider-dots { display: none
         <ul><li><a href="https://facebook.com/inglesmasfonetica" target="_blank">Facebook: inglesmasfonetica</a></li><li>Lima, Perú</li></ul>
       </div>
     </div>
-    <div class="footer-bottom">© 2026 Escuela de Inglés y Fonética Clínica Jotavalenzuela. Todos los derechos reservados.</div>
+    <div class="footer-bottom">© <span id="currentYear">2027</span> Escuela de Inglés y Fonética Clínica Jotavalenzuela. Todos los derechos reservados.</div>
   </div>
 </footer>
 
@@ -40577,5 +40577,20 @@ console.log('Comprobante institucional preparado para Final Exam, Online Workboo
   finally{saveButton.disabled=!form.querySelector('input:not([readonly]):not(:disabled),select:not(:disabled)')?true:false;saveButton.textContent='Save Technical Profile'}
  });
  window.CAPSStudentProfileUI={open:()=>setTab('profile'),showCaptureNotice:showModal};setTab('spectrogram');
+})();
+</script>
+
+<!-- JV YEAR LABELS · actualización automática según calendario de Perú -->
+<script>
+(function () {
+  'use strict';
+  const year = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    year: 'numeric'
+  }).format(new Date());
+  const academicYear = document.getElementById('currentAcademicYear');
+  const copyrightYear = document.getElementById('currentYear');
+  if (academicYear) academicYear.textContent = year;
+  if (copyrightYear) copyrightYear.textContent = year;
 })();
 </script>
